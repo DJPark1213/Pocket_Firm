@@ -1,6 +1,6 @@
 # Pocket Firm product specification
 
-**Version 1.0 · Approved planning baseline · Implementation pending**
+**Version 1.0 · Approved planning baseline · milestone1 awaiting visual review**
 
 Pocket Firm lets one owner run a company of AI employees from a desktop office. The owner sees who is working, delegates directly or through an optional assistant, inspects evidence and intervenes when decisions exceed delegated authority.
 
@@ -914,7 +914,7 @@ Provide a standard installer with essentials included. Explain optional dependen
 
 ### T3 · Incremental delivery and feasibility
 
-Start with a playable pixel office connected to real local state. Deliver independently reviewable end-to-end increments, including E2 across the initial provider set in PF02. Test high-risk capabilities before dependent milestones. Include parallel browser isolation, background terminals, graphical isolation, metered API execution, locked-screen behavior, recovery and rendering performance. Record the environment, observed results, limitations and fallback. Keep unsupported operations unavailable.
+Start with a playable pixel office connected to real local state. Deliver independently reviewable end-to-end increments, including E2 across the initial provider set in milestone2. Test high-risk capabilities before dependent milestones. Include parallel browser isolation, background terminals, graphical isolation, metered API execution, locked-screen behavior, recovery and rendering performance. Record the environment, observed results, limitations and fallback. Keep unsupported operations unavailable.
 
 ## Acceptance scenarios
 
@@ -1016,11 +1016,11 @@ Establish visual fidelity early, defer optional animation detail and deliver usa
 
 **Implementation prerequisites and validation**
 
-1. Enforce the owner-approved cumulative **$25 USD** development testing ceiling across all milestones, providers and retries. Increases require owner approval. Use controlled cases first and authorized real inputs after they pass, starting in PF02. Keep exact build evidence outside this specification.
+1. Enforce the owner-approved cumulative **$25 USD** development testing ceiling across all milestones, providers and retries. Increases require owner approval. Use controlled cases first and authorized real inputs after they pass, starting in milestone2. Keep exact build evidence outside this specification.
 2. Validate initial hosted API connectors and R1–R5 on real hardware, including screen lock, crash recovery, isolation and cancellation. Evaluate Dot or Duet separately.
 3. Validate A1–A8 with measured workloads. Set routing benchmarks, precedence, funding and retry defaults. Test retrieval quality, SynapTrace migration, partial data and understanding accuracy against reviewed fixtures.
 4. Select isolation technologies, recovery factors, snapshot format, deletion guarantees, retention periods and supported source formats. Test offline recovery and host capacity. Validate D14–D15 against the HTML.
-5. Review PF01–PF05 for MVP readiness under the roadmap. Mobile, hosting and distributed execution remain deferred.
+5. Review milestone1–milestone5 for MVP readiness under the roadmap. Mobile, hosting and distributed execution remain deferred.
 
 ## Maintaining this specification
 

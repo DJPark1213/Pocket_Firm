@@ -1,0 +1,31 @@
+# milestone1 · Windows office review
+
+Awaiting owner visual review. First submission, build 0.1.0 at c136f110f01bc79a368653934f963d701748450e. Approximately seven minutes elapsed from initial Cargo project creation to comparison capture, excluding setup and review. No model calls or paid tests. Accepted milestones remain 0/5 for MVP and 0/11 overall.
+
+Open the local [comparison](../test-results/review.html) and toggle full width to judge labels, paths and sidebar placement. The [Windows development build](../test-results/PocketFirm-milestone1.exe) opens an empty company on first use. Use the footer to add a department and employee. Click a sign to enter, return to the lobby and click a walking employee. Close the sidebar to resume movement. Switch languages and reopen the app.
+
+## Verification
+
+- TypeScript, Vite build, Rust tests and Clippy passed. The Windows test used a separate SQLite company and real WebView2 interactions. No owner records were imported.
+- AC006 passed. Eight departments and 19 profiles reproduced the reference population. Adding 민지 raised Product to five with four visible in the lobby. The fifth profile opened from the roster. All 20 profiles, appearance, seats, department links, Korean language and company name survived restart. Duplicate department rejection and overflow navigation passed.
+- AC078 navigation passed. Selecting Mia paused her animation and closing the sidebar resumed it. See [selection](../test-results/selected.png) and [Korean after restart](../test-results/korean.png). Owner judgment of visual quality remains open. Creation controls replace the reference chat composer. Movement stays near desks. Profile editing, removal, AI work and installation are outside this build.
+
+## Local evidence and reproduction
+
+Evidence stays outside Git. At 1440 × 900 with default zoom, the comparison pairs the lobby and first department with PocketFirm-Office-Reference.html. Reference SHA-256 is 9b47b8269a2d5426c7f2e8ae17a32e9eae2edc77b345893116df5a4b28026712. Executable SHA-256 is 6DB3ECD63A3518A4233E475393B370DFA20255B0EB21A99EB88C856E5314B172.
+
+Under test-results, company-fCJ46r/before.json and after.json both hash to 1FAAFEFCF954A88E57E72377235670430C26497A93B199231759BFDCA1D55C9B. Interaction recordings are trace-1798501018637.zip and trace-1798501020803.zip. Open either with npx.cmd playwright show-trace followed by its path. Preserve this folder before rerunning since screenshots are replaced.
+
+On Windows with Node 22, Rust 1.95 MSVC, Visual Studio C++ tools and WebView2, run from the repository root. Omit Chromium installation and OFFICE_REFERENCE for application-only checks.
+
+```powershell
+npm.cmd ci
+npm.cmd run build
+cargo test --locked --manifest-path src-tauri/Cargo.toml
+cargo build --locked --manifest-path src-tauri/Cargo.toml --features custom-protocol
+npx.cmd playwright install chromium
+$env:OFFICE_REFERENCE = "$HOME\Downloads\PocketFirm-Office-Reference.html"
+npm.cmd test
+```
+
+For recovery, close the app and preserve the entire %LOCALAPPDATA%\com.pocketfirm.office directory before restoring a known backup. Reopen the saved executable. The planning baseline 051f175 had no runnable office.
