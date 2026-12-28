@@ -1,0 +1,10 @@
+.synaptrace/
+node_modules/
+dist/
+target/
+src-tauri/gen/
+*.db*
+.env*
+.test-data/
+test-results/
+*.tsbuildinfo
