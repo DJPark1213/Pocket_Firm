@@ -1,0 +1,103 @@
+# Pocket Firm implementation milestones and review
+
+**Chapter 14 · Version 1.0 · No builds submitted**
+
+The [living specification](product-spec.md) defines intended behavior. This plan sequences it. Version 1.0 establishes the plan. Build acceptance is recorded separately.
+
+## Release boundaries
+
+| Milestone | Result the owner can inspect | Depends on | Owner review |
+|---|---|---|---|
+| PF01 | Interactive pixel office on Windows with saved local state | None | Visual direction |
+| PF02 | Bilingual prototype with multiple live API connectors and a restartable assignment | PF01 | First useful workflow |
+| PF03 | Searchable decisions, evidence and deliverable revisions | PF02 | Evidence packet |
+| PF04 | Two employees working safely in parallel with independent verification | PF03 | Isolation and quality |
+| PF05 | Installable local MVP with bounded unattended work and recovery | PF04 | Daily-use decision |
+| PF06 | Customizable office, organization and employee experience | PF05 | Evidence packet |
+| PF07 | Project leadership, meetings, policy editing and simulation | PF06 | Evidence packet |
+| PF08 | Project import, full memory lifecycle and owner understanding | PF07 | Evidence packet |
+| PF09 | Advanced workstation controls and approved integrations | PF08 | Evidence packet |
+| PF10 | Sweyvi product, inventory, finance and correspondence workflow | PF09 | Evidence packet |
+| PF11 | Windows release candidate and whole-product regression | PF10 | Release decision |
+
+PF01–PF05 form the first usable release. PF06–PF11 extend it. All begin **planned** with zero accepted outcomes. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
+
+## First usable release
+
+### PF01 · Inspect the office before expanding it
+
+- Open a Windows development build offline in English and Korean. Start with an empty company. Create a real department and employee profile without invoking a model. Restart and verify the name, appearance, seating and department persist in SQLite.
+- Compare the lobby and department view with the O1 reference at matched viewport, scale and camera. Show side-by-side views to explain design choices. Judge pixel-art coherence, legibility, navigable paths, discoverable controls, sidebar behavior, localization and real counts. Layout and art may depart creatively from the reference. Pixel matching is not an acceptance threshold. Use a separate layout test company to reproduce the reference population. Never seed the owner's company with demo history.
+- Click a sign, return, select an employee mid-walk and inspect the sidebar. Verify only movement stops. Show unavailable capabilities honestly. Record the reference fingerprint, viewport, interaction recording and before/after restart evidence. Review the overall direction with the owner at PF01.
+
+### PF02 · Produce a real, reviewable report
+
+- Build at least two direct API connectors concurrently against one R1 contract. The initial engineering pair is OpenAI and Anthropic, subject to owner account availability. Test each separately with an owner-selected fixed model, protected credentials and a shared development spending cap. No subscription, automatic paid fallback, external messages or unrestricted tools. Missing credentials or funding block the live check.
+- Create a Product employee and assign a comparison of two owner-approved, non-sensitive local supplier quotations. Require source references, totals, missing terms and a recommendation. Permit reads of just those inputs and writes to a selected output folder. Keep private project data out of test calls unless specifically authorized.
+- Open the actual report outside Pocket Firm. Independently recalculate totals, trace claims to exact source passages and check that missing delivery terms remain unknown. Inspect input scope, provider, usage, cost or explicit billing uncertainty, and the evidence record. Reopen after restart without paying for regeneration.
+- Before live work, run controlled negative tests that deny an unrelated file, reject an over-cap reservation before dispatch, interrupt a request and disconnect the provider. Show accurate state, outstanding charges and effective stop behavior. Complete setup, the gray spotlight tutorial, assignment, result and error flows in both languages. Repeat the live workflow on each connector after the controlled gates pass. A simulated result cannot close a missing live check.
+
+### PF03 · Correct what the company remembers
+
+- Revise one quotation. Identify its previous version and affected conclusions, keep independent evidence, and mark the obsolete comparison stale. Request one targeted revision. Verify unaffected sections and earlier accepted versions remain accessible.
+- Search the decision offline from the office, inspect the original instruction and rejected option, and trace the change through one trajectory. Confirm no model calls during ordinary navigation. Revoke access and repeat search, suggestions and context inspection without leaking protected metadata.
+- Deliver a changed-section comparison, a source-to-result trace, a denied-access check and a saved acceptance against the exact file version.
+
+### PF04 · Demonstrate parallel work without interference
+
+- Assign two registered employees independent tasks in separate browser contexts and background terminals against a controlled local site and disposable Git repository. Confirm distinct accounts, process ownership, worktrees, ports and downloads. Test competing writes and a denied out-of-scope operation. No personal desktop handover.
+- Type and copy text on the host throughout the run. Verify no focus theft, keystroke injection or clipboard changes. Stop one session and check the other continues. Show the actual changes and test output. Introduce a failing check, reject completion, repair and have a different employee or owner verify the exact build independently.
+- Supply runtime events, isolation checks, merge diff, resource measurements and failure/recovery evidence. A shared terminal, screenshots alone or the author's unsupported assurance cannot pass.
+
+### PF05 · Decide whether to use it daily
+
+- Install on a clean Windows environment. Decline optional dependencies. Complete enabled flows in English and Korean. Schedule an authorized local task, close the office and lock the screen. On return inspect completed work, costs and missed steps. Queue an outgoing draft and a purchase without sending or committing funds.
+- Interrupt a task, restart and verify safe resumption, preservation of paused work and reconciliation of uncertain effects. Trigger a budget boundary and confirm no unauthorized expenditure. Demonstrate working stop controls and truthful failure reporting.
+- Recover an encrypted backup to an isolated clean location with AI disconnected. Compare task, decision and artifact identities and file hashes. Report unavailable external files. Verify no credentials or expired grants are silently restored, no deleted records resurface and no external action replays. Open an independent export.
+- Deliver installer, release notes, recovery rehearsal, limitations, measured resource and usage report and rollback instructions. Explicitly list unshipped features. The owner decides whether to use this build for bounded daily work.
+
+## Follow-on delivery
+
+| ID | Required demonstration and evidence |
+|---|---|
+| PF06 | Build a nested Engineering organization from an editable template, share a lab, transfer an employee, expand a floor and undo changes. Show the appearance comparison, preserved reporting and access, skill validation, reserve and independent handover. |
+| PF07 | Run direct and managed assignments, resolve a dependency in a meeting, intervene and stop work. Simulate a conflicting rule against history, test an expiring exception and verify escalation, time boundaries and protected owner recovery. Supply the decision trace and denied-action tests. |
+| PF08 | Import authorized copies of overlapping conversation and SynapTrace history twice. Show deduplication, one accepted proposal, uncertainty, a corrected gap, affected documents, suppression after restore, memory costs and the offline handover report. |
+| PF09 | Test supported native, MCP and graphical controls in isolated workspaces. Show takeover, failed cleanup quarantine, denied access and expiration of each personal handover. Record device and application compatibility. Validate an optional assistant separately or mark it unavailable. |
+| PF10 | Reconcile meeting notes, a Git change and a physical measurement. Receive a partial shipment, calculate currency-aware margins and prepare a quote, purchase and follow-up. Verify separate approval boundaries and duplicate prevention using a controlled destination and transaction sandbox. No live purchases or real banking required. |
+| PF11 | Produce a clean installer, update and recovery rehearsal. Run the full applicable scenario register on the exact release build. Report all omissions, cost, performance and known issues. Confirm no regression against approved office baselines or financial, communication, isolation and recovery controls. |
+
+## Work packages and owner checkpoints
+
+Each row lists three separately testable packages, read left to right. Attach a short demonstration, exact commit, tests, remaining issues and next package after each. Continue verified intermediate work automatically. Reserve owner decisions for the five stops below. Split reviews into individual demos so the owner can request changes to one outcome without reopening unrelated work.
+
+| Stop | Packages | Decision |
+|---|---|---|
+| 1 · PF01 | A. Windows shell and SQLite restart. B. Pixel office and navigation. C. Employee interaction and bilingual layout. | Approve visual direction and local behavior. |
+| 2 · PF02 | A. Shared connector contract and controlled tests for both providers. B. Bounded live comparisons. C. Report, cost, restart and tutorial. | Authorize expanding controlled use beyond the trial. |
+| 3 · PF03–PF04 | A. Search and revise a source. B. Isolate concurrent execution. C. Independently challenge and verify delivery. | Approve parallel work. |
+| 4 · PF05 | A. Clean installation. B. Away, stop and restart. C. Offline restore and export. | Decide whether to adopt the MVP for daily work. |
+| 5 · PF06–PF11 | Give each milestone its own demo and evidence packet. Split each into build, negative checks and verified demonstration. | Review accumulated results and decide on release at PF11. |
+
+PF06–PF10 have interim evidence reviews without routine blocking sign-off. Stop earlier for new authority, spending, sensitive data exposure, changed scope or a consequential unresolved risk. Keep personal handovers, purchase and communication approvals separate. Only explicitly optional items can move to a follow-up with a recorded reason and target.
+
+## Branches and testing
+
+Use a milestone branch such as pf/01-office. After each passing package, inspect the staged diff, automatically commit only reviewed project changes and push the branch to the configured project origin. Record the commit and verify remote status. Preserve local commits and report push failures. No automatic main merge, force push or release. Keep credentials, private data, raw evidence, local databases, .synaptrace and unrelated edits out of commits. Integrate through reviewed changes after required checks and any applicable owner stop.
+
+Use offline fixtures and failure injection first. Then run the same acceptance checks on the exact build using approved real data in an isolated workspace. Start with read-only source copies in PF02 and write only to the designated test output. Record source versions, allowed destinations, provider, costs and independently checked differences. Do not expose private material to a second provider without its own authorization. Keep irreversible transactions and external communications simulated unless specifically approved. Increase real-world scope only after the preceding checks pass.
+
+The owner approved a cumulative **$25 USD** development testing ceiling across all milestones, providers, retries and paid tests. The allowance does not reset. It is separate from A8 and gives no permission to purchase services. Reserve before dispatch, reconcile after each attempt, pause on uncertain cost or insufficient balance and require owner approval for increases. Unfunded or unavailable live tests stay blocked while offline work continues.
+
+## Coverage and review rules
+
+Use the [acceptance scenarios](product-spec.md#acceptance-scenarios) as the regression register. The [review checklist](acceptance-register.csv) assigns each existing scenario to its first full review. PF identifiers designate milestones. M1–M5 in the specification designate employee requirements. Record the exact build, evidence path and reviewer when running each case. Add new cases with fresh IDs as scope changes. Split multi-part scenarios into observable checks. Earlier milestones must enforce every safeguard relevant to what they enable. For example, PF02 needs the budget gate even though wider financial workflows arrive in PF10. Keep later capabilities disabled until verified.
+
+- **Before work** freeze scope, prerequisite build, required and optional checks, reviewer, any measured thresholds, preservation constraints and permitted spending. Run feasibility checks before depending on platform-specific behavior. Preserve baselines when requirements change.
+- **At submission** provide a launchable build or artifact, exact commit and build identifier, reproduction steps, expected and observed results, evidence links, bilingual screenshots where relevant, known defects, cost, changes since last review and recovery instructions. Keep credentials, private conversations and test copies out of the repository.
+- **At verification** run deterministic checks first and require independent inspection of consequential outcomes. Clearly label live, controlled and simulated evidence. Record pass, fail, blocked or untested for each check. Missing evidence leaves the check open. A failing or blocked mandatory check prevents acceptance.
+- **At owner checkpoints** offer Accept, Accept with optional follow-up, Request revision, Reject or Defer. Pause dependent work until the owner releases the checkpoint. Intermediate packages may advance after documented verification if all required checks pass. Any unresolved consequential issue still escalates. Milestone approval never grants permission to spend beyond a cap, send, purchase or publish.
+- **On revision** record the failing criterion, expected change and what must remain unchanged. Retest the fix and affected dependencies on the replacement build. Reopen prior acceptance if a regression invalidates it. Keep the previous recoverable build.
+- **Progress** report accepted milestones out of five for the MVP and out of eleven overall. These counts express scope, not elapsed effort. Use E7 weights only when defined before work. Record actual effort at PF01 and PF02 before forecasting dates.
+
+Mobile delivery, hosted coordination, distributed execution and broader platform support remain future work. Keep platform boundaries testable. Local model support follows hosted API validation. No roadmap item authorizes implementation or paid usage by itself.
