@@ -1,3 +1,5 @@
+#[path = "openrouter.rs"]
+pub(crate) mod openrouter;
 #[path = "model_status.rs"]
 mod model_status;
 use rusqlite::{params, Connection, OptionalExtension};

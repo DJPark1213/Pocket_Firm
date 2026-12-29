@@ -68,3 +68,13 @@ The picker accepts None even without a verified catalog. It filters provider ret
 The reference rates in src/modelRates.ts come from the six linked provider pages in that file. The public [OpenRouter catalog](https://openrouter.ai/api/v1/models) supplies fallback gateway rates and announced expirations. Prefer verified catalog rates. Keep unpriced or variable units unknown. Refresh both snapshots before relying on them for future comparisons. These estimates never enable spending.
 
 Seven provider backend tests and two isolated desktop tests passed. A separate synthetic UI check verified rate columns, key rejection and tooltips. No user credentials were used for external requests.
+
+## 2.3.2 · OpenRouter connector · Controlled checks passed
+
+The internal Windows connector uses the shared verified OpenRouter connection, a fixed catalog model and a caller-specified upstream. It disables fallback, redirects and provider data collection, requires parameter support and sends text only. The initial output ceiling is 16,384 tokens. Dynamic routing aliases and plugin suffixes are excluded. Explicit catalog-listed :free variants are allowed.
+
+Regular and streamed replies return finish state, generation ID and reported usage where available. Missing costs stay unknown. The connector never retries. Cancellation before dispatch stops the request. Interrupted responses after dispatch have uncertain billing. A blocking Windows network call may delay cancellation until it returns or times out.
+
+Nine focused Rust tests passed across the connector, inference contract, lifecycle and provider metadata. Controlled tests used in-memory SQLite, synthetic credentials and response bodies. No live HTTP dispatch, paid generation or renderer command was enabled. Live transport, authentication and billing remain unverified. Employee selection and durable accounting follow in 2.3.4 and 2.3.5.
+
+References include OpenRouter [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), [streaming](https://openrouter.ai/docs/api/reference/streaming) and [usage accounting](https://openrouter.ai/docs/guides/guides/usage-accounting).

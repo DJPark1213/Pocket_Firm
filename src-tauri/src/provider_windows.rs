@@ -1,4 +1,4 @@
-//! Windows-only user vault and metadata transport. All handles stay on the blocking worker.
+//! Windows-only user vault and HTTPS transport. All handles stay on the blocking worker.
 use super::{Provider, Result};
 use std::{
     ffi::c_void,
@@ -99,14 +99,9 @@ impl Drop for Handle {
     }
 }
 
-pub fn get(provider: Provider, path: &str, key: &str) -> Result<Vec<u8>> {
+fn open(provider: Provider, path: &str, method: &str) -> Result<(Handle, Handle, Handle)> {
     let host = wide(provider.host());
     let path = wide(path);
-    let headers = wide(&match provider {
-        Provider::Google => format!("x-goog-api-key: {key}\r\n"),
-        Provider::Anthropic => format!("x-api-key: {key}\r\nanthropic-version: 2023-06-01\r\n"),
-        _ => format!("Authorization: Bearer {key}\r\n"),
-    });
     // Synchronous WinHTTP. Never follow redirects or send ambient Windows credentials.
     unsafe {
         let session = Handle::new(WinHttpOpen(
@@ -122,7 +117,7 @@ pub fn get(provider: Provider, path: &str, key: &str) -> Result<Vec<u8>> {
         let connection = Handle::new(WinHttpConnect(session.0, host.as_ptr(), 443, 0))?;
         let req = Handle::new(WinHttpOpenRequest(
             connection.0,
-            wide("GET").as_ptr(),
+            wide(method).as_ptr(),
             path.as_ptr(),
             null(),
             null(),
@@ -137,15 +132,30 @@ pub fn get(provider: Provider, path: &str, key: &str) -> Result<Vec<u8>> {
             (&disabled as *const u32).cast(),
             4,
         ) == 0
-            || WinHttpSendRequest(
-                req.0,
-                headers.as_ptr(),
-                (headers.len() - 1) as u32,
-                null(),
-                0,
-                0,
-                0,
-            ) == 0
+        {
+            return Err("network");
+        }
+        Ok((req, connection, session))
+    }
+}
+
+pub fn get(provider: Provider, path: &str, key: &str) -> Result<Vec<u8>> {
+    let headers = wide(&match provider {
+        Provider::Google => format!("x-goog-api-key: {key}\r\n"),
+        Provider::Anthropic => format!("x-api-key: {key}\r\nanthropic-version: 2023-06-01\r\n"),
+        _ => format!("Authorization: Bearer {key}\r\n"),
+    });
+    let (req, _connection, _session) = open(provider, path, "GET")?;
+    unsafe {
+        if WinHttpSendRequest(
+            req.0,
+            headers.as_ptr(),
+            (headers.len() - 1) as u32,
+            null(),
+            0,
+            0,
+            0,
+        ) == 0
             || WinHttpReceiveResponse(req.0, null_mut()) == 0
         {
             return Err("network");
@@ -195,5 +205,82 @@ pub fn get(provider: Provider, path: &str, key: &str) -> Result<Vec<u8>> {
             bytes.extend_from_slice(&buffer[..n as usize]);
         }
         Ok(bytes)
+    }
+}
+
+// Keep parent handles alive until the request body is dropped.
+struct ChatBody {
+    request: Handle,
+    _connection: Handle,
+    _session: Handle,
+}
+impl std::io::Read for ChatBody {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let mut n = 0;
+        if unsafe {
+            WinHttpReadData(
+                self.request.0,
+                buf.as_mut_ptr().cast(),
+                buf.len().min(16384) as u32,
+                &mut n,
+            )
+        } == 0
+        {
+            return Err(std::io::Error::last_os_error());
+        }
+        Ok(n as usize)
+    }
+}
+
+pub(super) fn chat(
+    key: &str,
+    body: &[u8],
+    request: &crate::inference::Request<'_>,
+) -> super::openrouter::Reply {
+    use crate::inference::Failure;
+    let (req, connection, session) = open(Provider::OpenRouter, "/api/v1/chat/completions", "POST")
+        .map_err(|_| Failure::Unavailable)?;
+    let headers = wide(&format!(
+        "Authorization: Bearer {key}\r\nContent-Type: application/json\r\n"
+    ));
+    let len = u32::try_from(body.len()).map_err(|_| Failure::Invalid)?;
+    request.check_stop()?;
+    unsafe {
+        // Once dispatch starts a lost acknowledgement may still be billable.
+        if WinHttpSendRequest(
+            req.0,
+            headers.as_ptr(),
+            (headers.len() - 1) as u32,
+            body.as_ptr().cast(),
+            len,
+            len,
+            0,
+        ) == 0
+            || request.check_stop().is_err()
+            || WinHttpReceiveResponse(req.0, null_mut()) == 0
+        {
+            return Err(Failure::Uncertain);
+        }
+        let mut status = 0u32;
+        let mut size = 4;
+        if WinHttpQueryHeaders(
+            req.0,
+            WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER,
+            null(),
+            (&mut status as *mut u32).cast(),
+            &mut size,
+            null_mut(),
+        ) == 0
+        {
+            return Err(Failure::Uncertain);
+        }
+        Ok((
+            status,
+            Box::new(ChatBody {
+                request: req,
+                _connection: connection,
+                _session: session,
+            }),
+        ))
     }
 }
