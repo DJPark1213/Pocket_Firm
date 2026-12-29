@@ -72,6 +72,16 @@ export default function Providers({ ko }: { ko: boolean }) {
   const [remove, confirm] = useState<Provider>();
   const [busy, working] = useState(false);
   const [error, warn] = useState("");
+  const [query, setQuery] = useState("");
+  const [route, setRoute] = useState("all");
+  const [sort, setSort] = useState("default");
+  const [priced, setPriced] = useState(false);
+  function resetFilters() {
+    setQuery("");
+    setRoute("all");
+    setSort("default");
+    setPriced(false);
+  }
   const [choice, choose] = useState("");
   const [selected, select] = useState("");
   const family = families.find((f) => f.direct === selected);
@@ -216,6 +226,36 @@ export default function Providers({ ko }: { ko: boolean }) {
       ? name.startsWith(metaFamily)
       : name.startsWith("muse") || name.startsWith("llama");
   });
+  // Keep the original catalog index so filtering never changes a pending selection.
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const results = models
+    .map((m, i) => ({
+      m,
+      i,
+      r:
+        data?.connections.find((c) => c.provider === m.provider)?.prices?.[
+          m.model
+        ] ?? lookup(m.provider, m.model),
+    }))
+    .filter(({ m, r }) => {
+      if (
+        route !== "all" &&
+        (route === "gateway") !== (m.provider === "openrouter")
+      )
+        return false;
+      if (priced && (r?.input == null || r.output == null)) return false;
+      const text = (names[m.provider] + " " + m.model).toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+  if (sort === "name")
+    results.sort((a, b) => a.m.model.localeCompare(b.m.model));
+  if (sort === "input" || sort === "output") {
+    const key = sort;
+    results.sort(
+      (a, b) =>
+        (a.r?.[key] ?? Infinity) - (b.r?.[key] ?? Infinity) || a.i - b.i,
+    );
+  }
   const active =
     current &&
     eligible.some(
@@ -231,6 +271,7 @@ export default function Providers({ ko }: { ko: boolean }) {
             aria-pressed={selected === f.direct}
             disabled={busy || !!edit || !!remove}
             onClick={() => {
+              resetFilters();
               filterMeta("");
               select(selected === f.direct ? "" : f.direct);
               choose("");
@@ -255,6 +296,7 @@ export default function Providers({ ko }: { ko: boolean }) {
                   disabled={busy}
                   aria-pressed={v === metaFamily}
                   onClick={() => {
+                    resetFilters();
                     filterMeta(v);
                     choose("");
                   }}
@@ -275,6 +317,7 @@ export default function Providers({ ko }: { ko: boolean }) {
           <button
             disabled={busy || !!edit || !!remove}
             onClick={() => {
+              resetFilters();
               select("");
               choose("");
             }}
@@ -556,7 +599,70 @@ export default function Providers({ ko }: { ko: boolean }) {
                 <span>{l("Choose a model", "모델 선택")}</span>
               )}
             </summary>
-            <div className="modelMenu">
+            <div className="modelFilters">
+              <input
+                type="search"
+                aria-label={l("Search models", "모델 검색")}
+                placeholder={l(
+                  "Search model or provider",
+                  "모델 또는 제공자 검색",
+                )}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+              />
+              <select
+                aria-label={l("Connection type", "연결 유형")}
+                value={route}
+                onChange={(e) => setRoute(e.target.value)}
+              >
+                <option value="all">{l("All connections", "모든 연결")}</option>
+                <option value="gateway">OpenRouter</option>
+                <option value="direct">{l("Direct API", "직접 API")}</option>
+              </select>
+              <select
+                aria-label={l("Sort models", "모델 정렬")}
+                value={sort}
+                onChange={(e) => setSort(e.target.value)}
+              >
+                <option value="default">
+                  {l("Default order", "기본 순서")}
+                </option>
+                <option value="name">{l("Name A–Z", "이름순")}</option>
+                <option value="input">
+                  {l("Input cost ↑", "입력 단가 ↑")}
+                </option>
+                <option value="output">
+                  {l("Output cost ↑", "출력 단가 ↑")}
+                </option>
+              </select>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={priced}
+                  onChange={(e) => setPriced(e.target.checked)}
+                />
+                {l("Priced only", "가격 있는 모델만")}
+              </label>
+              <div>
+                <small aria-live="polite">
+                  {results.length} / {models.length}
+                </small>{" "}
+                <button type="button" onClick={resetFilters}>
+                  {l("Reset", "초기화")}
+                </button>
+              </div>
+            </div>
+            <div
+              className="modelMenu"
+              key={JSON.stringify([
+                query,
+                route,
+                sort,
+                priced,
+                selected,
+                metaFamily,
+              ])}
+            >
               <small>
                 {l(
                   "Input / output · USD per 1M tokens",
@@ -576,7 +682,12 @@ export default function Providers({ ko }: { ko: boolean }) {
               >
                 {l("None", "없음")}
               </button>
-              {models.map((m, i) => (
+              {!results.length && models.length > 0 && (
+                <p className="modelEmpty">
+                  {l("No matching models", "일치하는 모델이 없습니다")}
+                </p>
+              )}
+              {results.map(({ m, i }) => (
                 <button
                   key={m.provider + ":" + m.model}
                   type="button"

@@ -1415,7 +1415,7 @@ test("provider settings save and remove an isolated Windows key across restart",
       );
       await click(p, "Show all connections");
       await click(p, "OpenAI Add key");
-      const key = p.locator(".providers input");
+      const key = p.locator(".providers input[type=password]");
       assert.equal(await key.getAttribute("type"), "password");
       await key.fill("bad key");
       await click(p, "Save key");
@@ -1436,7 +1436,7 @@ test("provider settings save and remove an isolated Windows key across restart",
       assert.equal(await key.inputValue(), fake);
       await click(p, "Save key");
       await p.getByText(/Key saved/).waitFor();
-      assert.equal(await p.locator(".providers input").count(), 0);
+      assert.equal(await p.locator(".providers input[type=password]").count(), 0);
       assert.ok(!(await p.locator("body").innerText()).includes(fake));
       await shot(p, "provider-settings");
       await p.locator("header select").selectOption("ko");
