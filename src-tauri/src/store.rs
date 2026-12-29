@@ -72,7 +72,7 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
     let mut db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version < 6 {
+    if version < 7 {
         if existing {
             let backup = path.with_extension(format!("before-layout-{}.db", std::process::id()));
             db.execute("VACUUM INTO ?1", [backup.to_string_lossy().as_ref()])?;
@@ -99,9 +99,24 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
                           ALTER TABLE department ADD COLUMN korean TEXT;
                           PRAGMA user_version=5;")?;
         }
-        tx.execute_batch("ALTER TABLE employee ADD COLUMN extended_look INTEGER CHECK(extended_look BETWEEN 16 AND 19);
-                          ALTER TABLE executive ADD COLUMN extended_look INTEGER CHECK(extended_look BETWEEN 16 AND 19);
-                          PRAGMA user_version=6;")?;
+        if version == 6 {
+            for table in ["employee", "executive"] {
+                tx.execute_batch(&format!("ALTER TABLE {table} RENAME COLUMN extended_look TO old_look;
+                 ALTER TABLE {table} ADD COLUMN extended_look INTEGER CHECK(extended_look BETWEEN 16 AND 59);
+                 UPDATE {table} SET extended_look=old_look;
+                 ALTER TABLE {table} DROP COLUMN old_look;"))?;
+            }
+        } else {
+            tx.execute_batch("ALTER TABLE employee ADD COLUMN extended_look INTEGER CHECK(extended_look BETWEEN 16 AND 59);
+                          ALTER TABLE executive ADD COLUMN extended_look INTEGER CHECK(extended_look BETWEEN 16 AND 59);
+                          ")?;
+        }
+        tx.execute_batch(
+            "CREATE TABLE department_usage (
+            team INTEGER PRIMARY KEY REFERENCES department(id) ON DELETE CASCADE,
+            tokens INTEGER NOT NULL CHECK(tokens>=0)
+        ); PRAGMA user_version=7;",
+        )?;
         if furnished && version == 0 {
             for (slot, (name, theme)) in [
                 ("Engineering", 1),
@@ -209,7 +224,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
             edits,
         } => plan::save(&tx, revision, floors, additions, edits)?,
         Action::Appearance { role, look } => {
-            if look > 19
+            if look > 59
                 || tx
                     .execute(
                         "UPDATE executive SET look=?1%8,palette=(?1/8)%2, extended_look=CASE WHEN ?1>=16 THEN ?1 END WHERE role=?2",
@@ -269,7 +284,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
             look,
             team,
         } => {
-            if look > 19 {
+            if look > 59 {
                 return Err("invalid");
             }
             if tx
@@ -301,7 +316,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
         ("notes","SELECT json_object('id',id,'team',team,'author',author,'body',body,'created',created) FROM memo ORDER BY id DESC"),
         ("meetings","SELECT json_object('team',team,'topic',topic,'attendees',json(attendees)) FROM meeting ORDER BY team"),
         ("executives","SELECT json_object('role',role,'look',coalesce(extended_look,look+8*palette)) FROM executive ORDER BY role DESC"),
-        ("teams","SELECT json_object('id',id,'name',name,'theme',theme+8*family,'korean',korean,'slot',slot) FROM department JOIN placement ON team=id ORDER BY slot"),
+        ("teams","SELECT json_object('id',id,'name',name,'theme',theme+8*family,'tokensUsed',(SELECT tokens FROM department_usage WHERE team=department.id),'korean',korean,'slot',slot) FROM department JOIN placement ON team=id ORDER BY slot"),
         ("people","SELECT json_object('id',id,'team',team,'seat',seat,'name',name,'role',role,'look',coalesce(extended_look,look+8*palette)) FROM employee ORDER BY id"),
     ] {
         let mut stmt=tx.prepare(query).map_err(sql)?;
@@ -318,6 +333,59 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn upgrade_twenty_styles_and_read_department_usage() {
+        let path = std::env::temp_dir().join(format!("pf-styles-{}.db", std::process::id()));
+        let old = Connection::open(&path).unwrap();
+        for schema in [
+            include_str!("schema.sql"),
+            include_str!("layout.sql"),
+            include_str!("department.sql"),
+            include_str!("chat.sql"),
+        ] {
+            old.execute_batch(schema).unwrap();
+        }
+        old.execute_batch("CREATE TABLE floor_plan(revision INTEGER,floors TEXT);
+          INSERT INTO floor_plan VALUES(3,NULL);
+          ALTER TABLE department ADD COLUMN family INTEGER DEFAULT 0;
+          ALTER TABLE department ADD COLUMN korean TEXT;
+          INSERT INTO department(id,name,theme) VALUES(9,'Studio',1);
+          INSERT INTO placement VALUES(9,0);
+          ALTER TABLE executive ADD COLUMN palette INTEGER DEFAULT 0;
+          ALTER TABLE employee ADD COLUMN palette INTEGER DEFAULT 0;
+          ALTER TABLE executive ADD COLUMN extended_look INTEGER CHECK(extended_look BETWEEN 16 AND 19);
+          ALTER TABLE employee ADD COLUMN extended_look INTEGER CHECK(extended_look BETWEEN 16 AND 19);
+          UPDATE executive SET extended_look=18 WHERE role='ceo';
+          INSERT INTO employee VALUES(1,'Sam','Designer',3,9,0,0,19);
+          PRAGMA user_version=6;").unwrap();
+        drop(old);
+        let mut db = open(&path).unwrap();
+        let data = run(&mut db, Action::Load).unwrap();
+        assert_eq!(data["executives"][0]["look"], 18);
+        assert_eq!(data["people"][0]["look"], 19);
+        assert!(data["teams"][0]["tokensUsed"].is_null());
+        db.execute("INSERT INTO department_usage VALUES(9,320)", [])
+            .unwrap();
+        let data = run(
+            &mut db,
+            Action::Employee {
+                team: 9,
+                name: "Jo".into(),
+                role: "Developer".into(),
+                look: 59,
+            },
+        )
+        .unwrap();
+        assert_eq!(data["people"][1]["look"], 59);
+        assert_eq!(data["teams"][0]["tokensUsed"], 320);
+        drop(db);
+        std::fs::remove_file(
+            path.with_extension(format!("before-layout-{}.db", std::process::id())),
+        )
+        .unwrap();
+        std::fs::remove_file(path).unwrap();
+    }
+
     #[test]
     fn room_limits_and_team_boundaries() {
         let mut db = open(std::path::Path::new(":memory:")).unwrap();

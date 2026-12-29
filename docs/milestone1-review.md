@@ -82,8 +82,9 @@ The isolated native test checks recipient isolation, drafts, Korean text, attach
 
 ## Milestone1 follow-up for owner review
 
-- A new company starts with Engineering, Marketing & Growth, Research, Design and Finance in the approved HTML footprints. Compatible single-floor companies can preview the default office in Plan office. Apply replaces room geometry and furniture and adds missing teams. Undo or Cancel preserves the old arrangement.
+- A new company starts with Engineering, Marketing & Growth, Research, Design and Finance. The saved first-floor reference sets the default room shapes and the front station locations. Empty floor clears rooms and decor in the draft while preserving the roster, required stations and first-floor executive suite.
+- Search by room name and sort by name, tile count or staffing. Token usage remains unrecorded in the offline build. A department needs two accessible openings when applying a plan. The solver prefers cutaway sides and checks both routes. Desk counts depend on room size and staffing, while up to four employees appear per department on the overview.
 - Department presets have one name field in the current language. Built-in translations follow the language switch. Custom names are kept as entered.
 - Use the checkmark to finish placing an item within the draft. Apply saves the whole plan. Try dragging a furnishing and moving each station. Check that the original tile clears, rotation stays intact and blocked moves leave the draft unchanged. Start a new department and erase its first tile. Existing rooms still retain at least four tiles.
-- Compare all 20 appearances in the executive and employee pickers. Check the executive desks, rug, couch, sideboard and bookcase at normal window size.
-- SQLite schema 6 extends the appearance range to 20. The migration keeps existing IDs and takes a backup before updating an existing office. Earlier build measurements apply to their recorded builds.
+- Compare all 60 appearances across three pages in the executive and employee pickers. Check the executive desks, rug, couch, sideboard and bookcase at normal window size.
+- SQLite schema 7 extends the appearance range to 60. The migration keeps existing IDs and takes a backup before updating an existing office. Earlier build measurements apply to their recorded builds.

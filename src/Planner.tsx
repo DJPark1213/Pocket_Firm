@@ -154,8 +154,8 @@ export function Planner({
     "오른쪽 드래그로 모든 방을 줄일 수 있습니다. 연결된 4칸 이상을 유지하세요.",
   );
   const access = l(
-    "Keep a route from the elevator to every room, desk and station.",
-    "엘리베이터에서 모든 방, 책상 및 시설로 가는 통로를 확보하세요.",
+    "Leave two corridor entrances per department and a clear route to each desk and station.",
+    "부서마다 복도로 연결되는 출입구 두 곳과 책상 및 시설로 가는 통로를 확보하세요.",
   );
   const drawing = room(tool),
     fresh = tool === next;
@@ -169,6 +169,7 @@ export function Planner({
   const displayTeams = fresh ? [...teams, pending] : teams;
   const backing = useRef<HTMLCanvasElement | null>(null);
   const drag = useRef(-1);
+  const dragStart = useRef([0, 0]);
   const checkpoint = useRef({ draft, history });
   function choose(k = 0, j = -1) {
     if (room(k)) checkpoint.current = { draft, history };
@@ -254,35 +255,6 @@ export function Planner({
       return false;
     }
     return true;
-  }
-  // Reuse the reference footprints without changing any saved team IDs.
-  function previewDefault() {
-    const additions: Team[] = [];
-    const slots = [1, 3, 2, 4, 5].map((theme) => {
-      const existing = teams.find(
-        (t) => t.name.toLowerCase() === themes[theme].toLowerCase(),
-      );
-      if (existing) return existing.slot;
-      const slot = next - 20 + additions.length;
-      additions.push({ slot, id: -20 - slot, name: themes[theme], theme });
-      return slot;
-    });
-    const reference = initialFloors(slots.map((_, slot) => ({ slot })))[0];
-    const tiles = reference.tiles.map((v: number) =>
-      v >= 20 ? 20 + slots[v - 20] : v,
-    );
-    save({
-      ...draft,
-      added: [...added, ...additions],
-      floors: [{ ...f, tiles, turns: reference.turns }],
-    });
-    choose();
-    warn(
-      l(
-        "Preview replaces this floor’s layout and furniture. Apply to save or Undo to go back.",
-        "기본 배치와 가구를 미리 보는 중입니다. 적용하거나 실행 취소하세요.",
-      ),
-    );
   }
   function finish(exit: boolean) {
     if (fresh && (!checkNew() || !m.includes(tool))) {
@@ -388,39 +360,49 @@ export function Planner({
     const from = drag.current,
       to = locate(e);
     drag.current = -1;
-    if (from < 0 || from === to || to < 0) return;
+    if (
+      from < 0 ||
+      from === to ||
+      to < 0 ||
+      Math.hypot(
+        e.clientX - dragStart.current[0],
+        e.clientY - dragStart.current[1],
+      ) < 5
+    )
+      return;
     if (to === 4 || m[to] !== -1) {
       warn(l("Choose an empty corridor tile.", "복도의 빈 칸을 선택하세요."));
       return;
     }
     if (change(to, m[from], f.turns[from], from)) {
-      if (station(m[from])) choose();
-      else pick(to);
+      pick(to);
     }
   }
   function down(e: PointerEvent<HTMLCanvasElement>) {
     const j = locate(e);
-    if (j < 0 || busy) return;
+    if (busy) return;
     function grab(index: number) {
       tabTo(0);
       drag.current = index;
+      dragStart.current = [e.clientX, e.clientY];
       e.currentTarget.setPointerCapture(e.pointerId);
-      choose(m[index], station(m[index]) ? -1 : index);
+      choose(m[index], index);
     }
-    if (!drawing && !tool && m[j] === -1) {
+    if (!drawing && !tool && !(m[j] < -1 || station(m[j]))) {
       const r = e.currentTarget.getBoundingClientRect(),
         x = ((e.clientX - r.left) * 1000) / r.width,
         y = ((e.clientY - r.top) * 590) / r.height;
       const object = m.findIndex((k, i) => {
         if (k >= -1 && !station(k)) return false;
         const [u, v] = center(i);
-        return Math.abs(x - u) < 18 && y < v && y >= v - 34;
+        return Math.abs(x - u) < 21 && y < v && y >= v - (station(k) ? 44 : 34);
       });
       if (object >= 0) {
         grab(object);
         return;
       }
     }
+    if (j < 0) return;
     warn("");
     if (tab === 1) tabTo(0);
     if (drawing) {
@@ -448,8 +430,7 @@ export function Planner({
     }
     if (tool && j !== 4 && k === -1) {
       if (!change(j, tool, turn, picked)) return;
-      if (station(tool)) choose();
-      else pick(j);
+      pick(j);
     } else if (room(k)) {
       tabTo(0);
       choose(k);
@@ -503,7 +484,12 @@ export function Planner({
         ctx.stroke();
       }
     });
-    if (hover >= 0 && hover !== 4 && tool < -1 && m[hover] === -1) {
+    if (
+      hover >= 0 &&
+      hover !== 4 &&
+      (tool < -1 || station(tool)) &&
+      m[hover] === -1
+    ) {
       const [x, y] = center(hover),
         ghost = document.createElement("canvas");
       ghost.width = 60;
@@ -521,10 +507,49 @@ export function Planner({
 
   const cn = (active: boolean) => (active ? "chosen" : "");
   const catalog = ko ? piecesKo : pieces;
-  const rooms = [...new Set(m.filter(room))];
+  const [query, search] = useState(""),
+    [sort, orderBy] = useState("plan");
+  const options = [
+    ["plan", l("Floor order", "기본 순서")],
+    ["az", l("Name A–Z", "이름 가나다순")],
+    ["za", l("Name Z–A", "이름 역순")],
+    ["area", l("Most space", "넓은 공간순")],
+    ["-area", l("Least space", "좁은 공간순")],
+    ["staff", l("Most employees", "직원 많은 순")],
+    ["-staff", l("Fewest employees", "직원 적은 순")],
+    ["tokens", l("Most tokens used", "토큰 사용량 높은 순")],
+    ["-tokens", l("Fewest tokens used", "토큰 사용량 낮은 순")],
+  ];
+  const staff = (k: number) =>
+    office.people.filter(
+      (p) => p.team === teams.find((t) => t.slot + 20 === k)?.id,
+    ).length;
+  const area = (k: number) => m.filter((v) => v === k).length;
+  const tokens = (k: number) =>
+    teams.find((t) => t.slot + 20 === k)?.tokensUsed;
+  const recorded = teams.some((t) => t.tokensUsed != null);
+  const compare = (a: number, b: number) => {
+    const byName = title(a).localeCompare(title(b), office.language);
+    if (sort === "plan") return 0;
+    if (sort.endsWith("tokens")) {
+      const x = tokens(a),
+        y = tokens(b);
+      if (x == null || y == null) return Number(x == null) - Number(y == null);
+      return (y - x) * (sort.startsWith("-") ? -1 : 1) || byName;
+    }
+    if (sort === "az" || sort === "za") return sort === "az" ? byName : -byName;
+    const value = sort.endsWith("area") ? area : staff;
+    return (value(b) - value(a)) * (sort.startsWith("-") ? -1 : 1) || byName;
+  };
+  const matches = (k: number) =>
+    title(k).toLowerCase().includes(query.trim().toLowerCase());
+  const rooms = [...new Set(m.filter(room))].filter(matches).sort(compare);
   const unplaced = teams.filter(
     (t) => !floors.some((v) => v.tiles.includes(t.slot + 20)),
   );
+  const available = [12, 13, ...unplaced.map((t) => t.slot + 20)]
+    .filter((k) => !m.includes(k) && matches(k))
+    .sort(compare);
   return (
     <main className="planner">
       <div className="workspace">
@@ -539,8 +564,8 @@ export function Planner({
                 : tool
                   ? l("Click open space to place", "빈 공간을 클릭해 배치")
                   : l(
-                      "Select a room to reshape it. Drag furniture or stations to move them.",
-                      "방을 선택해 모양을 바꾸거나 가구와 시설을 드래그하세요.",
+                      "Select a room to reshape it. Click furniture or a station, then click its destination.",
+                      "방을 선택해 모양을 바꾸거나 가구와 시설을 클릭한 다음 옮길 위치를 클릭하세요.",
                     )
             }
             onContextMenu={(e) => e.preventDefault()}
@@ -581,18 +606,20 @@ export function Planner({
                   <path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6" />
                 </svg>
               </button>
-              <button
-                aria-label={l("Remove", "제거")}
-                title={l("Remove", "제거")}
-                onClick={() => {
-                  change(picked, -1);
-                  choose();
-                }}
-              >
-                <svg viewBox="0 0 24 24">
-                  <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
-                </svg>
-              </button>
+              {!station(tool) && (
+                <button
+                  aria-label={l("Remove", "제거")}
+                  title={l("Remove", "제거")}
+                  onClick={() => {
+                    change(picked, -1);
+                    choose();
+                  }}
+                >
+                  <svg viewBox="0 0 24 24">
+                    <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+                  </svg>
+                </button>
+              )}
               <button
                 aria-label={l("Confirm placement", "배치 확정")}
                 title={l("Confirm placement", "배치 확정")}
@@ -664,8 +691,8 @@ export function Planner({
               <button
                 onClick={() => {
                   const tiles = Array(144).fill(-1);
-                  tiles[112] = 16;
-                  tiles[113] = 17;
+                  tiles[137] = 16;
+                  tiles[138] = 17;
                   save({
                     ...draft,
                     page: floors.length,
@@ -682,6 +709,25 @@ export function Planner({
                 }}
               >
                 ＋ {l("Add floor", "층 추가")}
+              </button>
+              <button
+                title={l(
+                  "Keep teams, elevator, stations and Exec Office",
+                  "부서, 엘리베이터, 시설 및 대표실 유지",
+                )}
+                onClick={() => {
+                  const tiles = m.map((v) => (v === 14 || station(v) ? v : -1));
+                  save(
+                    update({
+                      ...f,
+                      tiles,
+                      turns: f.turns.map((v, j) => (station(tiles[j]) ? v : 0)),
+                    }),
+                  );
+                  choose();
+                }}
+              >
+                {l("Empty floor", "층 비우기")}
               </button>
               {page > 0 && (
                 <button
@@ -832,16 +878,37 @@ export function Planner({
               <button className="chosen" onClick={() => choose(next)}>
                 ＋ {l("New department", "새 부서")}
               </button>
-              {floors.length === 1 &&
-                teams.every((t) =>
-                  [1, 3, 2, 4, 5].some(
-                    (i) => themes[i].toLowerCase() === t.name.toLowerCase(),
-                  ),
-                ) && (
-                  <button onClick={previewDefault}>
-                    {l("Preview default office", "기본 사무실 미리 보기")}
-                  </button>
-                )}
+              <input
+                type="search"
+                placeholder={l("Search rooms", "공간 검색")}
+                aria-label={l("Search rooms", "공간 검색")}
+                value={query}
+                onChange={(e) => search(e.target.value)}
+              />
+              <select
+                aria-label={l("Sort rooms", "공간 정렬")}
+                value={sort}
+                onChange={(e) => orderBy(e.target.value)}
+              >
+                {options.map(([key, label]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+              {sort.endsWith("tokens") && !recorded && (
+                <small>
+                  {l(
+                    "No token usage recorded. Showing floor order.",
+                    "토큰 사용 기록이 없어 기본 순서로 표시합니다.",
+                  )}
+                </small>
+              )}
+              {!rooms.length && !available.length && (
+                <span>
+                  {l("No matching rooms", "일치하는 공간이 없습니다")}
+                </span>
+              )}
               {tool !== 0 && (
                 <button onClick={() => choose()}>
                   {station(tool) ? title(tool) : catalog[-tool - 2]} ×
@@ -854,19 +921,19 @@ export function Planner({
               )}
               {rooms.map((k) => (
                 <button key={k} onClick={() => choose(k)}>
-                  {title(k)} <small>{m.filter((v) => v === k).length} ◇</small>
+                  {title(k)}{" "}
+                  <small>
+                    {sort.endsWith("tokens")
+                      ? (tokens(k)?.toLocaleString() ?? "—")
+                      : sort.endsWith("staff")
+                        ? staff(k) + l(" people", "명")
+                        : area(k) + " ◇"}
+                  </small>
                 </button>
               ))}
-              {[12, 13]
-                .filter((k) => !m.includes(k))
-                .map((k) => (
-                  <button key={k} onClick={() => choose(k)}>
-                    ＋ {title(k)}
-                  </button>
-                ))}
-              {unplaced.map((t) => (
-                <button key={t.slot} onClick={() => choose(t.slot + 20)}>
-                  ＋ {localized(t)}
+              {available.map((k) => (
+                <button key={k} onClick={() => choose(k)}>
+                  ＋ {title(k)}
                 </button>
               ))}
               <div className="planTabs">
@@ -878,7 +945,7 @@ export function Planner({
                       "빈 공간을 클릭해 이동",
                     )}
                     className={cn(tool === k)}
-                    onClick={() => choose(k)}
+                    onClick={() => choose(k, m.indexOf(k))}
                   >
                     {title(k)}
                   </button>

@@ -157,6 +157,18 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
       .locator('.looks [aria-pressed=true][aria-label="Style 20"]')
       .waitFor();
     await shot(p, "styles");
+    const styles = p.locator(".looks button");
+    assert.equal(await styles.count(), 20);
+    await p.getByLabel("Next styles").click();
+    await shot(p, "styles2");
+    await p.getByLabel("Next styles").click();
+    await p.getByLabel("Style 60", { exact: true }).click();
+    await p
+      .locator('.looks [aria-pressed=true][aria-label="Style 60"]')
+      .waitFor();
+    await shot(p, "styles3");
+    await p.getByLabel("Previous styles").click();
+    await p.getByLabel("Style 21", { exact: true }).waitFor();
     await close(p);
     await p.getByText("CEO · Away").waitFor();
     await p.getByLabel("Personal assistant", { exact: true }).click();
@@ -299,7 +311,7 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     await p.locator("aside").waitFor({ state: "hidden" });
     before = await snapshot(p);
     assert.equal(before.people.length, 20);
-    assert.equal(before.executives.find((e) => e.role === "ceo").look, 19);
+    assert.equal(before.executives.find((e) => e.role === "ceo").look, 59);
     assert.ok(before.people.some((e) => e.look === 15));
     assert.equal(before.name, "스튜디오");
     await writeFile(join(tmp, "before.json"), JSON.stringify(before));
@@ -411,7 +423,7 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
       );
       await writeFile(
         join(output, "review.html"),
-        '<!doctype html><meta charset="UTF-8"><title>Office review</title><style>body{background:#20192d;color:#ffedc9;font:16px system-ui;margin:2%}main{display:grid;grid-template-columns:1fr 1fr;gap:1em}img{width:100%}h2{font-size:16px}button{padding:.6em}body.large main{display:block}</style><h1>Pocket Firm · milestone1</h1><p>1440 × 900 · Populated views use an isolated test company. Actual companies start empty.</p><button onclick="document.body.classList.toggle(\'large\')">Toggle side-by-side / full width</button><main>' +
+        '<!doctype html><meta charset="UTF-8"><title>Office review</title><style>body{background:#20192d;color:#ffedc9;font:16px system-ui;margin:2%}main{display:grid;grid-template-columns:1fr 1fr;gap:1em}img{width:100%}h2{font-size:16px}button{padding:.6em}body.large main{display:block}</style><h1>Pocket Firm · milestone1</h1><p>1440 × 900 · Populated views use an isolated test company. New companies start with five departments.</p><button onclick="document.body.classList.toggle(\'large\')">Toggle side-by-side / full width</button><main>' +
           tiles.join("") +
           "</main>",
       );
@@ -496,8 +508,18 @@ test(
       await click("Done");
       await click("Database");
       await tile(100);
-      await click("Operations");
+      await click("Confirm placement");
+      await tile(100);
+      await click("Rotate");
+      await tile(99);
+      await click("Confirm placement");
+      await p.mouse.click(
+        point(6, 11)[0],
+        point(6, 11)[1] - (30 * b.height) / 590,
+      );
+      await click("Rotate");
       await tile(101);
+      await click("Confirm placement");
       await click("Reading bench");
       await tile(89);
       await p.mouse.move(...point(5, 7));
@@ -509,6 +531,10 @@ test(
       await click("Confirm placement");
       assert.equal(await p.locator(".pickMenu").count(), 0);
       await tile(90);
+      await tile(91);
+      await click("Confirm placement");
+      await tile(91);
+      await tile(90);
       await click("Remove");
       await click("↶ Undo");
       await click("Apply");
@@ -516,7 +542,10 @@ test(
       saved = await snapshot(p);
       const last = saved.floors.at(-1);
       assert.equal(last.name, "Studio");
-      assert.equal(last.tiles[100], 16);
+      assert.equal(last.tiles[99], 16);
+      assert.equal(last.tiles[100], -1);
+      assert.equal(last.turns[99], 1);
+      assert.equal(last.turns[101], 1);
       assert.equal(last.tiles[101], 17);
       assert.equal(last.tiles[89], -1);
       assert.equal(last.tiles[90], -3);
@@ -1008,30 +1037,42 @@ test("default office uses the five HTML departments and localized labels", async
   );
 });
 
-test("preview keeps existing teams and only replaces the plan on Apply", async () => {
-  const root = await mkdtemp(join(output, "preview-"));
-  await start(async (p) => {
-    for (const [name, theme] of [
-      ["Engineering", 1],
-      ["Marketing & Growth", 3],
-    ]) {
-      await dept(p, name, theme);
-      await p.locator(".toolbar button").first().click();
-    }
-    const before = await snapshot(p);
-    const click = (name) =>
-      p.getByRole("button", { name, exact: true }).click();
-    await click("Plan office");
-    await click("Preview default office");
-    await click("Cancel");
-    assert.deepEqual(await snapshot(p), before);
-    await click("Plan office");
-    await click("Preview default office");
-    await click("Apply");
-    await p.locator(".board").waitFor();
-    const after = await snapshot(p);
-    assert.equal(after.teams.length, 5);
-    assert.deepEqual(after.teams.slice(0, 2), before.teams);
-    assert.equal(after.floors.length, 1);
-  }, root);
+test("room filters and empty floor preserve the roster", async () => {
+  const root = await mkdtemp(join(output, "filters-"));
+  await start(
+    async (p) => {
+      const click = (name) =>
+        p.getByRole("button", { name, exact: true }).click();
+      const before = await snapshot(p);
+      await click("Plan office");
+      assert.equal(await p.getByText("Preview default office").count(), 0);
+      await p.getByLabel("Sort rooms").selectOption("az");
+      await p.getByLabel("Search rooms").fill("engin");
+      await p
+        .locator(".planBody button")
+        .filter({ hasText: "Engineering" })
+        .waitFor();
+      assert.equal(
+        await p
+          .locator(".planBody button")
+          .filter({ hasText: "Research" })
+          .count(),
+        0,
+      );
+      await p.getByLabel("Search rooms").clear();
+      await click("Floors");
+      await click("Empty floor");
+      await click("Apply");
+      await p.locator(".board").waitFor();
+      const data = await snapshot(p);
+      assert.deepEqual(data.teams, before.teams);
+      assert.ok(
+        data.floors[0].tiles.every((k) => [-1, 14, 16, 17].includes(k)),
+      );
+    },
+    root,
+    false,
+    false,
+    false,
+  );
 });

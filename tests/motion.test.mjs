@@ -29,3 +29,40 @@ test("paused routes stay reserved and every employee gets a turn", () => {
   }
   assert.ok(walkers.every((w) => w.trips > 0));
 });
+
+import { paintOffice, initialFloors } from "../src/isometric.js";
+test("both doors reach the hallway and desk capacity scales with staffing", () => {
+  const teams = [1, 3, 2, 4, 5].map((theme, slot) => ({
+    theme,
+    slot,
+    name: String(slot),
+  }));
+  const canvas = {
+    getContext: () => new Proxy({}, { get: (o, k) => o[k] ?? (() => {}) }),
+  };
+  const plan = initialFloors(teams)[0];
+  const solve = (n) =>
+    paintOffice(
+      canvas,
+      0,
+      teams.map((team) => ({
+        team,
+        people: Array.from({ length: n }, (_, i) => ({ look: i })),
+      })),
+      [],
+      plan,
+    );
+  const sparse = solve(0),
+    busy = solve(20);
+  for (const id of [20, 21, 22, 23, 24]) {
+    const room = busy.layouts[id];
+    assert.equal(room.doors.length, 2);
+    assert.ok(room.seats.length > sparse.layouts[id].seats.length);
+    for (const [index, d] of room.doors.entries()) {
+      assert.ok(room.paths[index].includes(d.n));
+      assert.ok(room.paths[index].includes(d.k));
+      assert.ok(!room.blocked.has(d.n));
+    }
+  }
+  assert.equal(busy.hits.filter((h) => h.person).length, 20);
+});

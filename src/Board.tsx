@@ -4,6 +4,7 @@ import { useState, useLayoutEffect, useRef } from "react";
 
 export type Team = {
   original?: string;
+  tokensUsed?: number | null;
   korean?: string | null;
   slot: number;
   id: number;

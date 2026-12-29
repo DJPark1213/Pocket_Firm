@@ -58,6 +58,61 @@ const unavailable: Record<string, string> = {
   Boardroom: "회의실",
   "Creative Room": "아이디어룸",
 };
+function Styles({
+  look,
+  slot,
+  ko,
+  choose,
+  busy = false,
+}: {
+  look: number;
+  slot?: number;
+  ko: boolean;
+  choose: (i: number) => void;
+  busy?: boolean;
+}) {
+  const [page, show] = useState(() => Math.floor(look / 20));
+  return (
+    <>
+      <div className="looks">
+        {Array.from({ length: 20 }, (_, offset) => {
+          const i = page * 20 + offset;
+          return (
+            <button
+              key={i}
+              type="button"
+              aria-label={(ko ? "스타일 " : "Style ") + (i + 1)}
+              disabled={busy}
+              aria-pressed={look === i}
+              onClick={() => choose(i)}
+            >
+              <Portrait look={i} slot={slot} />
+            </button>
+          );
+        })}
+      </div>
+      <div className="stylePages">
+        <button
+          type="button"
+          aria-label={ko ? "이전 스타일" : "Previous styles"}
+          disabled={!page}
+          onClick={() => show(page - 1)}
+        >
+          ‹
+        </button>
+        <span>{page + 1} / 3</span>
+        <button
+          type="button"
+          aria-label={ko ? "다음 스타일" : "Next styles"}
+          disabled={page === 2}
+          onClick={() => show(page + 1)}
+        >
+          ›
+        </button>
+      </div>
+    </>
+  );
+}
 function App() {
   const [data, setData] = useState<Office>();
   const [panel, setPanel] = useState("owner");
@@ -196,7 +251,7 @@ function App() {
   };
   const hire = () => {
     if (members.length >= 32) return;
-    setLook(people.length % 20);
+    setLook(people.length % 60);
     open("hire");
   };
   function inspect(person: Person) {
@@ -581,21 +636,15 @@ function App() {
                     </article>
                   )}
                   <h3>{l("Appearance", "외모")}</h3>
-                  <div className="looks">
-                    {Array.from({ length: 20 }, (_, look) => (
-                      <button
-                        key={look}
-                        aria-label={l("Style ", "스타일 ") + (look + 1)}
-                        disabled={busy}
-                        aria-pressed={e.look === look}
-                        onClick={() =>
-                          save({ kind: "appearance", role: panel, look })
-                        }
-                      >
-                        <Portrait look={look} />
-                      </button>
-                    ))}
-                  </div>
+                  <Styles
+                    key={e.role}
+                    look={e.look}
+                    ko={ko}
+                    busy={busy}
+                    choose={(look) =>
+                      save({ kind: "appearance", role: panel, look })
+                    }
+                  />
                 </div>
               ))}
             {panel === "Administration" && (
@@ -713,17 +762,12 @@ function App() {
                 {field(l("Role", "직무"), "role")}
                 <fieldset>
                   <legend>{l("Appearance", "외모")}</legend>
-                  {Array.from({ length: 20 }, (_, i) => (
-                    <button
-                      key={i}
-                      type="button"
-                      onClick={() => setLook(i)}
-                      aria-label={l("Style ", "스타일 ") + (i + 1)}
-                      aria-pressed={i === look}
-                    >
-                      <Portrait look={i} slot={room?.slot} />
-                    </button>
-                  ))}
+                  <Styles
+                    look={look}
+                    slot={room?.slot}
+                    ko={ko}
+                    choose={setLook}
+                  />
                 </fieldset>
                 {action(l("Save employee", "직원 저장"))}
               </form>

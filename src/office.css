@@ -427,3 +427,28 @@ aside textarea {
 .room.iso .sign {
   font-size: clamp(11px, 1.25cqw, 17px);
 }
+
+fieldset:has(.looks) {
+  display: block;
+}
+.stylePages {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  margin: 10px 0;
+}
+.stylePages button {
+  font-size: 22px;
+  line-height: 1;
+  padding: 4px 14px;
+}
+.stylePages span {
+  font-weight: 700;
+  font-size: 13px;
+}
+.looks button {
+  display: grid;
+  place-content: center;
+  min-width: 0;
+}
