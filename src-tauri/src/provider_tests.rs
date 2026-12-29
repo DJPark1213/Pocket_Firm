@@ -120,3 +120,9 @@ fn windows_vault_and_late_check() {
         0
     );
 }
+
+#[test]
+fn jev_is_not_a_chat_default() {
+    let mut db = Connection::open_in_memory().unwrap();
+    assert_eq!(set_default(&mut db, OpenRouter, "typesafe/jev"), Err("model"));
+}

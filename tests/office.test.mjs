@@ -1345,6 +1345,24 @@ test("provider settings save and remove an isolated Windows key across restart",
     async (p) => {
       await click(p, "Office settings");
       await click(p, "Systems");
+      for (const [name, count] of [
+        ["GPT", 2],
+        ["Claude", 2],
+        ["Gemini", 1],
+        ["Grok", 1],
+        ["Llama", 1],
+        ["Jev", 1],
+      ]) {
+        await p.locator(".familyGrid button").filter({ hasText: name }).click();
+        assert.equal(await p.locator(".providers article").count(), count);
+        await p.getByLabel("OpenRouter Add key").waitFor();
+      }
+      await p.getByText(/Decision checks only/).waitFor();
+      assert.equal(
+        await p.getByText("Default employee model", { exact: true }).count(),
+        0,
+      );
+      await click(p, "Show all connections");
       await click(p, "OpenAI Add key");
       const key = p.locator(".providers input");
       assert.equal(await key.getAttribute("type"), "password");

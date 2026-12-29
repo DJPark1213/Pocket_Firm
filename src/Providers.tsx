@@ -25,6 +25,36 @@ type Request =
   | ({ kind: "defaultModel" } & Choice);
 const call = (request: Request) => invoke<Data>("providers", { request });
 
+const families = [
+  {
+    name: "GPT",
+    maker: "OpenAI",
+    prefix: "openai/gpt",
+    direct: "openai",
+    color: "#207761",
+  },
+  {
+    name: "Claude",
+    maker: "Anthropic",
+    prefix: "anthropic/claude",
+    direct: "anthropic",
+    color: "#b45634",
+  },
+  {
+    name: "Gemini",
+    maker: "Google",
+    prefix: "google/gemini",
+    color: "#466bc5",
+  },
+  { name: "Grok", maker: "xAI", prefix: "x-ai/grok", color: "#443954" },
+  {
+    name: "Llama",
+    maker: "Meta AI",
+    prefix: "meta-llama/llama",
+    color: "#237cab",
+  },
+  { name: "Jev", maker: "TypeSafe", prefix: "typesafe/jev", color: "#914d99" },
+];
 export default function Providers({ ko }: { ko: boolean }) {
   const l = (en: string, kr: string) => (ko ? kr : en);
   const [data, load] = useState<Data>();
@@ -33,6 +63,8 @@ export default function Providers({ ko }: { ko: boolean }) {
   const [busy, working] = useState(false);
   const [error, warn] = useState("");
   const [choice, choose] = useState("");
+  const [selected, select] = useState("");
+  const family = families.find((f) => f.name === selected);
   const input = useRef<HTMLInputElement>(null);
   const messages: Record<string, string> = {
     disconnected: l("No key", "키 없음"),
@@ -104,16 +136,72 @@ export default function Providers({ ko }: { ko: boolean }) {
   const current = data?.defaultModel;
   const available =
     data?.connections.filter((c) => c.health === "verified") ?? [];
-  const models = available.flatMap((c) =>
+  const catalog = available.flatMap((c) =>
     c.models.map((model) => ({ provider: c.provider, model })),
   );
+  const eligible = catalog.filter(
+    (m) => !m.model.toLowerCase().startsWith("typesafe/jev"),
+  );
+  const models = family
+    ? eligible.filter((m) =>
+        m.provider === "openrouter"
+          ? m.model.toLowerCase().startsWith(family.prefix)
+          : m.provider === family.direct &&
+            m.model.toLowerCase().startsWith(family.name.toLowerCase()),
+      )
+    : eligible;
   const active =
     current &&
-    models.some(
+    eligible.some(
       (m) => m.model === current.model && m.provider === current.provider,
     );
   return (
     <div className="providers" aria-busy={busy}>
+      <div className="familyGrid">
+        {families.map((f) => (
+          <button
+            key={f.name}
+            aria-pressed={selected === f.name}
+            disabled={busy || !!edit || !!remove}
+            onClick={() => {
+              select(selected === f.name ? "" : f.name);
+              choose("");
+              warn("");
+            }}
+          >
+            <i style={{ background: f.color }} />
+            <span>
+              {f.name}
+              <small>{f.maker}</small>
+            </span>
+          </button>
+        ))}
+      </div>
+      {family && (
+        <div className="familyInfo">
+          <b>{family.name}</b> ·{" "}
+          {family.direct
+            ? l("OpenRouter or direct API", "OpenRouter 또는 직접 API")
+            : l("Shared OpenRouter key", "OpenRouter 공유 키")}
+          {selected === "Jev" && (
+            <small>
+              {l(
+                "Decision checks only. Employee chat is unavailable for Jev.",
+                "판단 전용입니다. 직원 채팅에 사용할 수 없습니다.",
+              )}
+            </small>
+          )}
+          <button
+            disabled={busy || !!edit || !!remove}
+            onClick={() => {
+              select("");
+              choose("");
+            }}
+          >
+            {l("Show all connections", "모든 연결 보기")}
+          </button>
+        </div>
+      )}
       <p>
         {l(
           "Keys stay in Windows Credential Manager. Check connection contacts only the selected service for metadata. No generation or credit purchases.",
@@ -130,182 +218,212 @@ export default function Providers({ ko }: { ko: boolean }) {
         </p>
       )}
       {!data && !error && <p>{l("Loading…", "불러오는 중…")}</p>}
-      {data?.connections.map((c) => {
-        const p = c.provider,
-          saved = c.health !== "disconnected";
-        const description =
-          p === "openrouter"
-            ? l("Shared gateway", "공유 게이트웨이")
-            : l("Direct API", "직접 API");
-        return (
-          <article key={p}>
-            <strong>{names[p]}</strong>{" "}
-            <small>
-              {description} · {messages[c.health]}
-            </small>
-            {c.checked && (
+      {data?.connections
+        .filter(
+          (c) =>
+            !family ||
+            c.provider === "openrouter" ||
+            c.provider === family.direct,
+        )
+        .map((c) => {
+          const p = c.provider,
+            saved = c.health !== "disconnected";
+          const description =
+            p === "openrouter"
+              ? l("Shared gateway", "공유 게이트웨이")
+              : l("Direct API", "직접 API");
+          return (
+            <article key={p}>
+              <strong>{names[p]}</strong>{" "}
               <small>
-                {l("Last check", "최근 확인")} ·{" "}
-                {new Date(c.checked * 1000).toLocaleString(
-                  ko ? "ko-KR" : "en-US",
-                )}
+                {description} · {messages[c.health]}
               </small>
-            )}
-            {edit === p ? (
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault();
-                  const key = input.current!.value.trim();
-                  input.current!.value = "";
-                  void run({ kind: "save", provider: p, key });
-                }}
-              >
-                <label>
-                  {names[p]} API {l("key", "키")}
-                  <input
-                    type="password"
-                    ref={input}
-                    autoFocus
-                    autoComplete="off"
-                    spellCheck={false}
-                    maxLength={2048}
-                    required
-                    disabled={busy}
-                  />
-                </label>
-                <div>
-                  <button disabled={busy} className="primary">
-                    {l("Save key", "키 저장")}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => show(undefined)}
-                  >
-                    {l("Cancel", "취소")}
-                  </button>
-                </div>
-              </form>
-            ) : remove === p ? (
-              <>
-                <p>
-                  {l(
-                    "Remove this local key? This does not revoke it at the provider.",
-                    "로컬 키를 삭제할까요? 제공자 계정의 키는 유지됩니다.",
-                  )}
-                </p>
+              {c.checked && (
                 <small>
-                  {l("Linked employees", "연결된 직원")} {c.employees} ·{" "}
-                  {l("Assignments", "배정")} {c.assignments}
+                  {l("Last check", "최근 확인")} ·{" "}
+                  {new Date(c.checked * 1000).toLocaleString(
+                    ko ? "ko-KR" : "en-US",
+                  )}
                 </small>
-                <div>
-                  <button
-                    className="fire"
-                    disabled={busy}
-                    onClick={() => run({ kind: "disconnect", provider: p })}
-                  >
-                    {l("Remove key", "키 삭제")}
-                  </button>
-                  <button disabled={busy} onClick={() => confirm(undefined)}>
-                    {l("Cancel", "취소")}
-                  </button>
-                </div>
-              </>
-            ) : (
-              <div>
-                <button
-                  disabled={busy}
-                  aria-label={
-                    names[p] +
-                    " " +
-                    (saved
-                      ? l("Replace key", "키 교체")
-                      : l("Add key", "키 추가"))
-                  }
-                  onClick={() => {
-                    warn("");
-                    confirm(undefined);
-                    show(p);
+              )}
+              {edit === p ? (
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const key = input.current!.value.trim();
+                    input.current!.value = "";
+                    void run({ kind: "save", provider: p, key });
                   }}
                 >
-                  {saved
-                    ? l("Replace key", "키 교체")
-                    : l("Add key", "키 추가")}
-                </button>
-                {saved && (
-                  <>
-                    <button
+                  <label>
+                    {names[p]} API {l("key", "키")}
+                    <input
+                      type="password"
+                      ref={input}
+                      autoFocus
+                      autoComplete="off"
+                      spellCheck={false}
+                      maxLength={2048}
+                      required
                       disabled={busy}
-                      onClick={() => run({ kind: "check", provider: p })}
-                    >
-                      {l("Check connection", "연결 확인")}
+                    />
+                  </label>
+                  <div>
+                    <button disabled={busy} className="primary">
+                      {l("Save key", "키 저장")}
                     </button>
                     <button
+                      type="button"
                       disabled={busy}
-                      onClick={() => {
-                        show(undefined);
-                        confirm(p);
-                      }}
+                      onClick={() => show(undefined)}
                     >
-                      {l("Disconnect", "연결 해제")}
+                      {l("Cancel", "취소")}
                     </button>
-                  </>
-                )}
-              </div>
-            )}
-          </article>
-        );
-      })}
-      <b>{l("Default employee model", "기본 직원 모델")}</b>
-      {current && (
-        <p>
-          {names[current.provider]} · {current.model}{" "}
-          {!active && l("(Unavailable)", "(사용 불가)")}
-        </p>
-      )}
-      {models.length > 0 ? (
-        <>
-          <select
-            aria-label={l("Model", "모델")}
-            disabled={busy}
-            value={choice}
-            onChange={(e) => choose(e.target.value)}
-          >
-            <option value="">{l("Choose a model", "모델 선택")}</option>
-            {models.map(({ provider, model }, i) => (
-              <option key={i} value={i}>
-                {names[provider]} · {model}
-              </option>
-            ))}
-          </select>
-          <button
-            disabled={busy || !choice}
-            onClick={() =>
-              run({ kind: "defaultModel", ...models[Number(choice)] })
-            }
-          >
-            {l("Set default", "기본값 지정")}
-          </button>
-        </>
-      ) : (
-        <p>
+                  </div>
+                </form>
+              ) : remove === p ? (
+                <>
+                  <p>
+                    {l(
+                      "Remove this local key? This does not revoke it at the provider.",
+                      "로컬 키를 삭제할까요? 제공자 계정의 키는 유지됩니다.",
+                    )}
+                  </p>
+                  <small>
+                    {l("Linked employees", "연결된 직원")} {c.employees} ·{" "}
+                    {l("Assignments", "배정")} {c.assignments}
+                  </small>
+                  <div>
+                    <button
+                      className="fire"
+                      disabled={busy}
+                      onClick={() => run({ kind: "disconnect", provider: p })}
+                    >
+                      {l("Remove key", "키 삭제")}
+                    </button>
+                    <button disabled={busy} onClick={() => confirm(undefined)}>
+                      {l("Cancel", "취소")}
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <div>
+                  <button
+                    disabled={busy}
+                    aria-label={
+                      names[p] +
+                      " " +
+                      (saved
+                        ? l("Replace key", "키 교체")
+                        : l("Add key", "키 추가"))
+                    }
+                    onClick={() => {
+                      warn("");
+                      confirm(undefined);
+                      show(p);
+                    }}
+                  >
+                    {saved
+                      ? l("Replace key", "키 교체")
+                      : l("Add key", "키 추가")}
+                  </button>
+                  {saved && (
+                    <>
+                      <button
+                        disabled={busy}
+                        onClick={() => run({ kind: "check", provider: p })}
+                      >
+                        {l("Check connection", "연결 확인")}
+                      </button>
+                      <button
+                        disabled={busy}
+                        onClick={() => {
+                          show(undefined);
+                          confirm(p);
+                        }}
+                      >
+                        {l("Disconnect", "연결 해제")}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      {selected === "Jev" ? (
+        <small>
           {l(
-            "Check a connection to list models.",
-            "연결을 확인하면 모델 목록이 표시됩니다.",
+            "Decision processing is off. Connecting a key does not activate Jev.",
+            "판단 처리는 꺼져 있습니다. 키를 연결해도 Jev는 활성화되지 않습니다.",
           )}
-        </p>
+        </small>
+      ) : (
+        <>
+          <b>{l("Default employee model", "기본 직원 모델")}</b>
+          {current && (
+            <p>
+              {names[current.provider]} · {current.model}{" "}
+              {!active && l("(Unavailable)", "(사용 불가)")}
+            </p>
+          )}
+          {models.length > 0 ? (
+            <>
+              <select
+                aria-label={l("Model", "모델")}
+                disabled={busy}
+                value={choice}
+                onChange={(e) => choose(e.target.value)}
+              >
+                <option value="">{l("Choose a model", "모델 선택")}</option>
+                {models.map(({ provider, model }, i) => (
+                  <option key={i} value={i}>
+                    {names[provider]} · {model}
+                  </option>
+                ))}
+              </select>
+              <button
+                disabled={busy || !choice}
+                onClick={() =>
+                  run({ kind: "defaultModel", ...models[Number(choice)] })
+                }
+              >
+                {l("Set default", "기본값 지정")}
+              </button>
+            </>
+          ) : (
+            <p>
+              {family &&
+              available.some(
+                (c) =>
+                  c.provider === "openrouter" || c.provider === family.direct,
+              )
+                ? l(
+                    "No matching models in the checked catalog.",
+                    "확인한 목록에 해당 모델이 없습니다.",
+                  )
+                : l(
+                    "Check a connection to list models.",
+                    "연결을 확인하면 모델 목록이 표시됩니다.",
+                  )}
+            </p>
+          )}
+          {current && (
+            <button
+              disabled={busy}
+              onClick={() => run({ kind: "clearDefault" })}
+            >
+              {l("Clear default", "기본값 해제")}
+            </button>
+          )}
+          <small>
+            {l(
+              "Model access and task capabilities require separate verification. Execution is off.",
+              "모델 접근과 작업 기능은 별도 검증이 필요합니다. 실행은 비활성 상태입니다.",
+            )}
+          </small>
+        </>
       )}
-      {current && (
-        <button disabled={busy} onClick={() => run({ kind: "clearDefault" })}>
-          {l("Clear default", "기본값 해제")}
-        </button>
-      )}
-      <small>
-        {l(
-          "Model access and task capabilities require separate verification. Execution is off.",
-          "모델 접근과 작업 기능은 별도 검증이 필요합니다. 실행은 비활성 상태입니다.",
-        )}
-      </small>
     </div>
   );
 }

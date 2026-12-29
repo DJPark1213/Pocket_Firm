@@ -193,6 +193,9 @@ fn check(
 }
 
 fn set_default(db: &mut Connection, p: Provider, model: &str) -> Result<()> {
+    if model.to_ascii_lowercase().starts_with("typesafe/jev") {
+        return Err("model");
+    }
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(storage)?;
