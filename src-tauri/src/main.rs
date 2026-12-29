@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod chat;
+mod runtime;
 mod store;
 #[tauri::command]
 fn conversation(
@@ -19,9 +20,23 @@ fn material(id: i64, state: tauri::State<State>) -> Result<tauri::ipc::Response,
         .map_err(|_| "storage")?;
     Ok(tauri::ipc::Response::new(bytes))
 }
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 use tauri::Manager;
-struct State(Mutex<rusqlite::Connection>);
+struct State(Arc<Mutex<rusqlite::Connection>>);
+
+#[tauri::command]
+async fn runtime(
+    request: runtime::Request,
+    state: tauri::State<'_, State>,
+) -> Result<serde_json::Value, &'static str> {
+    let storage = Arc::clone(&state.0);
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut db = storage.lock().map_err(|_| "storage")?;
+        runtime::run(&mut db, request)
+    })
+    .await
+    .map_err(|_| "worker")?
+}
 
 #[tauri::command]
 fn office(
@@ -43,13 +58,17 @@ fn main() {
             std::fs::create_dir_all(&root)?;
             let furnished =
                 !cfg!(debug_assertions) || std::env::var_os("POCKET_FIRM_TEST_EMPTY").is_none();
-            app.manage(State(Mutex::new(store::open_with_defaults(
-                &root.join("office.db"),
-                furnished,
-            )?)));
+            let mut db = store::open_with_defaults(&root.join("office.db"), furnished)?;
+            runtime::recover(&mut db)?;
+            app.manage(State(Arc::new(Mutex::new(db))));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![office, conversation, material])
+        .invoke_handler(tauri::generate_handler![
+            office,
+            conversation,
+            material,
+            runtime
+        ])
         .run(tauri::generate_context!())
         .expect("Unable to start Pocket Firm");
 }

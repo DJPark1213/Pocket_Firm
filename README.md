@@ -6,6 +6,8 @@ Pocket Firm is a Windows desktop app for managing a local company in a pixel-art
 
 [Living product specification](docs/product-spec.md) · [Open decisions](docs/product-spec.md#open-decisions) · [Roadmap](docs/implementation-roadmap.md) · [Milestone review](docs/milestone1-review.md) · [Acceptance register](docs/acceptance-register.csv)
 
-## Next milestone
+## milestone2 · In progress
+
+**2.1 — Local runtime foundation.** Open Menu → Operations → Assignments to save a draft for an existing employee, inspect its history or archive it. Drafts stay offline. [Review notes](docs/milestone2-review.md)
 
 milestone2 will introduce a restartable reporting assignment with scoped file access, provider controls and spending limits. Progress stands at 1 of 5 MVP milestones and 1 of 11 overall.

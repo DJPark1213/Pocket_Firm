@@ -1,3 +1,4 @@
+import Assignments from "./Assignments";
 import { roleLabel } from "./Roles";
 import { useState, type ReactNode } from "react";
 import { Portrait, type Person, type Office, type Team } from "./Board";
@@ -235,7 +236,9 @@ export function Workspace({
   return (
     <>
       <Tabs labels={labels[panel]} active={tab} change={select} />
-      {panel === "Database" ? (
+      {panel === "Operations" && tab === 1 ? (
+        <Assignments office={data} />
+      ) : panel === "Database" ? (
         tab === 2 ? (
           <History chat={chat} thread={thread} />
         ) : tab === 1 ? (

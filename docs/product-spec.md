@@ -437,6 +437,16 @@ Share authorized provider connections through the Vault. Isolate employee and as
 
 Recommend presets at creation. Only the owner sets or changes the employee's one fixed model and fixed reasoning effort. Show unsupported controls explicitly. Expose supported advanced sampling, context, output, tool and format settings. No adaptive employee routing, specialist model calls or automatic upgrades. Reassess capabilities after owner-approved changes. Offer budgeted, isolated comparisons on equivalent assignments with quality, elapsed time, cost, retries and verified outcomes. Use observed performance for recommendations only.
 
+#### Provider access and billing
+
+Default to OpenRouter for unified billing. Offer direct OpenAI and Anthropic connections alongside it. Verify availability for GPT, Claude, Gemini, Grok, Meta Llama and TypeSafe Jev before enabling each capability. Evaluate Jev separately against deterministic checks for typed decisions. It cannot authorize spending or permissions. Additional direct connectors depend on a demonstrated need.
+
+The owner can include or exclude each billing account from automatic recharge at any time. Default to off. Require explicit standing authorization specifying a low-balance threshold, purchase amount and independent monthly purchase ceiling. Payment methods stay with providers. Show confirmed provider state separately from requested changes. If controls cannot be verified, show the provider dashboard and manual funding path. Never promise a local switch has stopped external charges without confirmation.
+
+For pooled credits, provide independent model eligibility controls before dispatch. Excluding a model pauses new requests through that pool without changing its assigned model or silently switching connections. One shared balance cannot be recharged separately by model. For independently funded accounts, disabling recharge permits use of remaining credits within budget unless access is also withdrawn.
+
+Use one company spending pool with optional department, project, employee and assignment ceilings and an owner-controlled reserve. Recharging never increases spending authority. Distinguish purchases, fees, available credit, reserved usage and actual consumption.
+
 ### R2 · Bounded execution and parallel sessions
 
 A registered employee persists across temporary task sessions. Allow multiple visible parallel sessions under the same identity, fixed model, authority and aggregate limits. Link each to an objective, workspace, spend and outcome. A local scheduler coordinates dependencies and exclusive resources. No hidden or temporary subagents. Another session of the same employee cannot supply independent acceptance. Seek help from existing staff, reassign or request a hire if needed.

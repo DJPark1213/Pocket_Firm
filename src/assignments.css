@@ -1,0 +1,25 @@
+.assignments textarea {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  font: inherit;
+  color: #342540;
+  background: white;
+  border: 1px solid #dfd4d7;
+  border-radius: 8px;
+  padding: 10px;
+  margin: 6px 0 12px;
+}
+.assignments .line {
+  margin-top: 22px;
+}
+.assignments article p {
+  white-space: pre-wrap;
+  color: #342540;
+}
+.assignments article button {
+  margin-top: 10px;
+}
+.assignments article small {
+  margin-top: 4px;
+}

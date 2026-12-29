@@ -1299,3 +1299,39 @@ test("profile edits, department roles, firing and historic identity", async () =
     );
   }, root);
 });
+
+test("runtime drafts stay offline across restart and archive", async () => {
+  const root = await mkdtemp(join(output, "runtime-"));
+  const click = (p, name) =>
+    p.getByRole("button", { name, exact: true }).click();
+  const objective = "Compare two quotations · 견적 비교";
+  await start(async (p) => {
+    await dept(p, "Product", 0);
+    await add(p, "Ari", "Analyst", 0);
+    await click(p, "Menu");
+    await click(p, "Operations");
+    await click(p, "Assignments");
+    await p.locator(".assignments select").selectOption({ index: 1 });
+    await p.getByLabel("Objective").fill(objective);
+    await click(p, "Save draft");
+    await p.getByText(objective, { exact: true }).waitFor();
+    await shot(p, "runtime-draft");
+    await click(p, "한국어");
+    await p.getByText("English", { exact: true }).waitFor();
+  }, root);
+  await start(async (p) => {
+    await click(p, "메뉴");
+    await click(p.locator("#drawer"), "운영");
+    await click(p, "배정");
+    await p.getByText(objective, { exact: true }).waitFor();
+    await click(p, "초안 보관");
+    await p
+      .getByText(objective, { exact: true })
+      .waitFor({ state: "detached" });
+    await click(p, "보관함");
+    await p.getByText(objective, { exact: true }).waitFor();
+    await p.locator(".assignments summary").click();
+    assert.equal(await p.locator(".assignments details small").count(), 2);
+    await shot(p, "runtime-history-ko");
+  }, root);
+});

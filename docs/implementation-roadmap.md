@@ -20,7 +20,7 @@ The [living specification](product-spec.md) defines intended behavior. This plan
 | milestone10 | Sweyvi product, inventory, finance and correspondence workflow | milestone9 | Evidence packet |
 | milestone11 | Windows release candidate and whole-product regression | milestone10 | Release decision |
 
-milestone1–milestone5 form the first usable release. milestone6–milestone11 extend it. One milestone is accepted out of five for the MVP and eleven overall. milestone2 is next. Rulebook and Security controls will ship alongside their planned functionality. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
+milestone1–milestone5 form the first usable release. milestone6–milestone11 extend it. One milestone is accepted out of five for the MVP and eleven overall. [milestone2.1](milestone2-review.md) is implemented. The next increment is provider settings and credential management. Rulebook and Security controls will ship alongside their planned functionality. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
 
 ## First usable release
 
@@ -32,6 +32,8 @@ milestone1–milestone5 form the first usable release. milestone6–milestone11 
 
 ### milestone2 · Produce a real, reviewable report
 
+- Add OpenRouter as the default shared billing option alongside the two direct connectors. Verify GPT, Claude, Gemini, Grok and Meta Llama capabilities individually. Evaluate TypeSafe Jev for typed decisions separately. Keep the direct connector acceptance runs.
+- In Settings, separate account recharge from model access to pooled credits. Test owner opt-in, exclusion during queued work, remaining-credit use, unconfirmed provider changes and purchase ceilings with controlled cases. Keep payments provider-managed. No automatic purchases are authorized for testing.
 - Build at least two direct API connectors concurrently against one R1 contract. The initial engineering pair is OpenAI and Anthropic, subject to owner account availability. Test each separately with an owner-selected fixed model, protected credentials and a shared development spending cap. No subscription, automatic paid fallback, external messages or unrestricted tools. Missing credentials or funding block the live check.
 - Create a Product employee and assign a comparison of two owner-approved, non-sensitive local supplier quotations. Require source references, totals, missing terms and a recommendation. Permit reads of just those inputs and writes to a selected output folder. Keep private project data out of test calls unless specifically authorized.
 - Open the actual report outside Pocket Firm. Independently recalculate totals, trace claims to exact source passages and check that missing delivery terms remain unknown. Inspect input scope, provider, usage, cost or explicit billing uncertainty, and the evidence record. Reopen after restart without paying for regeneration.
@@ -86,6 +88,8 @@ milestone6–milestone10 have interim evidence reviews without routine blocking 
 Use a milestone branch such as milestone1. After each passing package, inspect the staged diff, automatically commit only reviewed project changes and push the branch to the configured project origin. Record the commit and verify remote status. Preserve local commits and report push failures. No automatic main merge, force push or release. Keep credentials, private data, raw evidence, local databases, .synaptrace and unrelated edits out of commits. Integrate through reviewed changes after required checks and any applicable owner stop.
 
 Use offline fixtures and failure injection first. Then run the same acceptance checks on the exact build using approved real data in an isolated workspace. Start with read-only source copies in milestone2 and write only to the designated test output. Record source versions, allowed destinations, provider, costs and independently checked differences. Do not expose private material to a second provider without its own authorization. Keep irreversible transactions and external communications simulated unless specifically approved. Increase real-world scope only after the preceding checks pass.
+
+Milestone2 has a **$5 USD** allocation within the cumulative ceiling. Expanding this allocation requires owner approval. Use targeted checks for each change.
 
 The owner approved a cumulative **$25 USD** development testing ceiling across all milestones, providers, retries and paid tests. The allowance does not reset. It is separate from A8 and gives no permission to purchase services. Reserve before dispatch, reconcile after each attempt, pause on uncertain cost or insufficient balance and require owner approval for increases. Unfunded or unavailable live tests stay blocked while offline work continues.
 
