@@ -196,7 +196,7 @@ function App() {
   };
   const hire = () => {
     if (members.length >= 32) return;
-    setLook(people.length % 16);
+    setLook(people.length % 20);
     open("hire");
   };
   function inspect(person: Person) {
@@ -582,7 +582,7 @@ function App() {
                   )}
                   <h3>{l("Appearance", "외모")}</h3>
                   <div className="looks">
-                    {Array.from({ length: 16 }, (_, look) => (
+                    {Array.from({ length: 20 }, (_, look) => (
                       <button
                         key={look}
                         aria-label={l("Style ", "스타일 ") + (look + 1)}
@@ -713,7 +713,7 @@ function App() {
                 {field(l("Role", "직무"), "role")}
                 <fieldset>
                   <legend>{l("Appearance", "외모")}</legend>
-                  {Array.from({ length: 16 }, (_, i) => (
+                  {Array.from({ length: 20 }, (_, i) => (
                     <button
                       key={i}
                       type="button"

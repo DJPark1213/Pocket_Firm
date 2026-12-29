@@ -33,13 +33,36 @@ section {
 .pickMenu {
   position: absolute;
   display: flex;
-  transform: translate(-50%, -155%);
+  gap: 3px;
+  padding: 3px;
+  z-index: 2;
   background: #342841;
   border-radius: 9px;
   box-shadow: 0 3px 14px #17092866;
 }
 .pickMenu button {
-  white-space: nowrap;
+  padding: 0;
+  width: 27px;
+  height: 27px;
+  display: grid;
+  place-items: center;
+  border-radius: 6px;
+}
+.pickMenu svg {
+  width: 16px;
+  height: 16px;
+  stroke: currentColor;
+  stroke-width: 2;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.pickMenu button:nth-child(2) {
+  color: #ffada5;
+}
+.pickMenu button:last-child {
+  background: #88e1b8;
+  color: #182c2d;
 }
 .planSide {
   width: clamp(290px, 25vw, 370px);

@@ -41,7 +41,12 @@ fn main() {
                 .map(std::path::PathBuf::from)
                 .unwrap_or(root);
             std::fs::create_dir_all(&root)?;
-            app.manage(State(Mutex::new(store::open(&root.join("office.db"))?)));
+            let furnished =
+                !cfg!(debug_assertions) || std::env::var_os("POCKET_FIRM_TEST_EMPTY").is_none();
+            app.manage(State(Mutex::new(store::open_with_defaults(
+                &root.join("office.db"),
+                furnished,
+            )?)));
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![office, conversation, material])

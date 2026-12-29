@@ -16,7 +16,13 @@ const output = resolve("test-results");
 await mkdir(output, { recursive: true });
 const tmp = await mkdtemp(join(output, "company-"));
 const logs = [];
-async function start(run, root = tmp, audio = false, trace = true) {
+async function start(
+  run,
+  root = tmp,
+  audio = false,
+  trace = true,
+  empty = true,
+) {
   // An isolated WebView2 profile and SQLite location keep automation away from the real company.
   const server = createServer();
   server.listen(0, "127.0.0.1");
@@ -27,6 +33,7 @@ async function start(run, root = tmp, audio = false, trace = true) {
     windowsHide: true,
     env: {
       ...process.env,
+      ...(empty ? { POCKET_FIRM_TEST_EMPTY: "1" } : {}),
       POCKET_FIRM_TEST_DIR: root,
       WEBVIEW2_USER_DATA_FOLDER: join(root, "profile-" + port),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
@@ -145,9 +152,9 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     assert.equal(await p.locator(".sprite").count(), 2);
     await p.getByLabel("CEO", { exact: true }).click();
     await p.getByText("At desk · Set away").click();
-    await p.getByLabel("Style 16", { exact: true }).click();
+    await p.getByLabel("Style 20", { exact: true }).click();
     await p
-      .locator('.looks [aria-pressed=true][aria-label="Style 16"]')
+      .locator('.looks [aria-pressed=true][aria-label="Style 20"]')
       .waitFor();
     await shot(p, "styles");
     await close(p);
@@ -292,7 +299,7 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     await p.locator("aside").waitFor({ state: "hidden" });
     before = await snapshot(p);
     assert.equal(before.people.length, 20);
-    assert.equal(before.executives.find((e) => e.role === "ceo").look, 15);
+    assert.equal(before.executives.find((e) => e.role === "ceo").look, 19);
     assert.ok(before.people.some((e) => e.look === 15));
     assert.equal(before.name, "스튜디오");
     await writeFile(join(tmp, "before.json"), JSON.stringify(before));
@@ -465,7 +472,7 @@ test(
       await click("Reset");
       await click("＋ New department");
       await p.getByLabel("Department preset").selectOption("11");
-      await p.getByLabel("Korean name").fill("스튜디오 연구소");
+      assert.equal(await p.getByLabel("Korean name").count(), 0);
       await p.getByPlaceholder("Department name").fill("Studio Labs");
       const b = await p.locator(".planMap canvas").boundingBox();
       const point = (x, y) => [
@@ -498,6 +505,10 @@ test(
       await p.mouse.move(...point(6, 7), { steps: 5 });
       await p.mouse.up();
       await p.locator(".pickMenu button").first().click();
+      await shot(p, "placement");
+      await click("Confirm placement");
+      assert.equal(await p.locator(".pickMenu").count(), 0);
+      await tile(90);
       await click("Remove");
       await click("↶ Undo");
       await click("Apply");
@@ -514,7 +525,7 @@ test(
       assert.equal(saved.teams.at(-1).theme, 11);
       await click("한국어");
       await p
-        .getByText(/스튜디오 연구소/)
+        .getByText(/정보 보안/)
         .first()
         .waitFor();
       await click("English");
@@ -523,8 +534,8 @@ test(
         .locator(".planBody button")
         .filter({ hasText: "Studio Labs" })
         .click();
-      await p.getByLabel("English name").fill("Security Lab");
-      await p.getByLabel("Korean name").fill("보안 연구소");
+      await p.getByPlaceholder("Department name").fill("Security Lab");
+
       await click("Done");
       await click("＋ New department");
       await p.getByPlaceholder("Department name").fill("Sibling");
@@ -534,7 +545,7 @@ test(
       await click("Apply");
       await p.locator(".board").waitFor();
       saved = await snapshot(p);
-      assert.equal(saved.teams.at(-2).korean, "보안 연구소");
+      assert.equal(saved.teams.at(-2).korean, "정보 보안");
       assert.equal(saved.teams.at(-2).name, "Security Lab");
       assert.equal(
         saved.floors
@@ -974,3 +985,53 @@ test(
     );
   },
 );
+
+test("default office uses the five HTML departments and localized labels", async () => {
+  const root = await mkdtemp(join(output, "default-"));
+  await start(
+    async (p) => {
+      const data = await snapshot(p);
+      assert.deepEqual(
+        data.teams.map((t) => t.name),
+        ["Engineering", "Marketing & Growth", "Research", "Design", "Finance"],
+      );
+      assert.equal(data.people.length, 0);
+      await shot(p, "default-office");
+      await p.getByText("한국어", { exact: true }).click();
+      await p.getByLabel("엔지니어링 · 0").waitFor();
+      await p.getByLabel("재무 · 0").waitFor();
+    },
+    root,
+    false,
+    false,
+    false,
+  );
+});
+
+test("preview keeps existing teams and only replaces the plan on Apply", async () => {
+  const root = await mkdtemp(join(output, "preview-"));
+  await start(async (p) => {
+    for (const [name, theme] of [
+      ["Engineering", 1],
+      ["Marketing & Growth", 3],
+    ]) {
+      await dept(p, name, theme);
+      await p.locator(".toolbar button").first().click();
+    }
+    const before = await snapshot(p);
+    const click = (name) =>
+      p.getByRole("button", { name, exact: true }).click();
+    await click("Plan office");
+    await click("Preview default office");
+    await click("Cancel");
+    assert.deepEqual(await snapshot(p), before);
+    await click("Plan office");
+    await click("Preview default office");
+    await click("Apply");
+    await p.locator(".board").waitFor();
+    const after = await snapshot(p);
+    assert.equal(after.teams.length, 5);
+    assert.deepEqual(after.teams.slice(0, 2), before.teams);
+    assert.equal(after.floors.length, 1);
+  }, root);
+});

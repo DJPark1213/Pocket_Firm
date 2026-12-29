@@ -115,8 +115,7 @@ export function Planner({
   const [tab, tabTo] = useState(0),
     [tool, select] = useState(creating ? next : 0),
     [erase, eraser] = useState(false);
-  const [korean, translate] = useState(""),
-    [name, rename] = useState(""),
+  const [name, rename] = useState(""),
     [theme, style] = useState(-1),
     [picked, pick] = useState(-1),
     [turn, rotate] = useState(0);
@@ -163,8 +162,8 @@ export function Planner({
   const pending: Team = {
     id: -next,
     slot: next - 20,
-    name: name.trim(),
-    korean: korean.trim() || null,
+    name: ko && name.trim() === themesKo[theme] ? themes[theme] : name.trim(),
+    korean: ko && theme >= 0 ? name.trim() : (themesKo[theme] ?? null),
     theme: Math.max(0, theme),
   };
   const displayTeams = fresh ? [...teams, pending] : teams;
@@ -181,7 +180,7 @@ export function Planner({
     ask(false);
     if (k === next) {
       rename("");
-      translate("");
+
       style(-1);
     }
   }
@@ -255,6 +254,35 @@ export function Planner({
       return false;
     }
     return true;
+  }
+  // Reuse the reference footprints without changing any saved team IDs.
+  function previewDefault() {
+    const additions: Team[] = [];
+    const slots = [1, 3, 2, 4, 5].map((theme) => {
+      const existing = teams.find(
+        (t) => t.name.toLowerCase() === themes[theme].toLowerCase(),
+      );
+      if (existing) return existing.slot;
+      const slot = next - 20 + additions.length;
+      additions.push({ slot, id: -20 - slot, name: themes[theme], theme });
+      return slot;
+    });
+    const reference = initialFloors(slots.map((_, slot) => ({ slot })))[0];
+    const tiles = reference.tiles.map((v: number) =>
+      v >= 20 ? 20 + slots[v - 20] : v,
+    );
+    save({
+      ...draft,
+      added: [...added, ...additions],
+      floors: [{ ...f, tiles, turns: reference.turns }],
+    });
+    choose();
+    warn(
+      l(
+        "Preview replaces this floor’s layout and furniture. Apply to save or Undo to go back.",
+        "기본 배치와 가구를 미리 보는 중입니다. 적용하거나 실행 취소하세요.",
+      ),
+    );
   }
   function finish(exit: boolean) {
     if (fresh && (!checkNew() || !m.includes(tool))) {
@@ -533,11 +561,15 @@ export function Planner({
             <div
               className="pickMenu"
               style={{
-                left: center(picked)[0] / 10 + "%",
-                top: center(picked)[1] / 5.9 + "%",
+                left:
+                  "min(calc(" +
+                  center(picked)[0] / 10 +
+                  "% + 18px), 100% - 96px)",
+                top: "max(0px, calc(" + center(picked)[1] / 5.9 + "% - 78px))",
               }}
             >
               <button
+                aria-label={l("Rotate", "회전")}
                 title={l("Rotate", "회전")}
                 onClick={() => {
                   const t = (turn + 1) % 4;
@@ -545,15 +577,30 @@ export function Planner({
                   rotate(t);
                 }}
               >
-                ↻
+                <svg viewBox="0 0 24 24">
+                  <path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6" />
+                </svg>
               </button>
               <button
+                aria-label={l("Remove", "제거")}
+                title={l("Remove", "제거")}
                 onClick={() => {
                   change(picked, -1);
                   choose();
                 }}
               >
-                {l("Remove", "제거")}
+                <svg viewBox="0 0 24 24">
+                  <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+                </svg>
+              </button>
+              <button
+                aria-label={l("Confirm placement", "배치 확정")}
+                title={l("Confirm placement", "배치 확정")}
+                onClick={() => choose()}
+              >
+                <svg viewBox="0 0 24 24">
+                  <path d="M4 12l5 5L20 6" />
+                </svg>
               </button>
             </div>
           )}
@@ -604,17 +651,7 @@ export function Planner({
                   onChange={(e) => save(update({ ...f, name: e.target.value }))}
                 />
               </label>
-              <label>
-                {l("Floor name in Korean", "한국어 층 이름")}
-                <input
-                  maxLength={36}
-                  value={f.korean ?? ""}
-                  placeholder={f.name}
-                  onChange={(e) =>
-                    save(update({ ...f, korean: e.target.value }))
-                  }
-                />
-              </label>
+
               {floors.map((v, i) => (
                 <button
                   className={cn(i === page)}
@@ -681,12 +718,17 @@ export function Planner({
                     onChange={(e) => {
                       const t = Number(e.target.value);
                       if (current) {
-                        revise({ theme: Math.max(0, t) });
+                        revise({
+                          theme: Math.max(0, t),
+                          ...(t >= 0
+                            ? { name: themes[t], korean: themesKo[t] }
+                            : { korean: null }),
+                        });
                         return;
                       }
                       style(t);
-                      translate(themesKo[t] ?? "");
-                      rename(themes[t] ?? "");
+
+                      rename((ko ? themesKo : themes)[t] ?? "");
                     }}
                   >
                     <option value={-1}>
@@ -699,37 +741,35 @@ export function Planner({
                     ))}
                   </select>
                   <label>
-                    {l("English name", "영문 이름")}
+                    {l("Department name", "부서 이름")}
                     <input
                       maxLength={36}
                       placeholder={l("Department name", "부서 이름")}
-                      value={current?.name ?? name}
+                      value={
+                        current
+                          ? ko
+                            ? (current.korean ??
+                              themesKo[themes.indexOf(current.name)] ??
+                              current.name)
+                            : current.name
+                          : name
+                      }
                       onChange={(e) =>
                         current
-                          ? revise({
-                              name: e.target.value,
-                              korean:
-                                current.korean ||
-                                themesKo[themes.indexOf(current.name)] ||
-                                null,
-                            })
+                          ? revise(
+                              ko &&
+                                (current.korean != null ||
+                                  themes.includes(current.name))
+                                ? { korean: e.target.value }
+                                : {
+                                    name: e.target.value,
+                                    korean:
+                                      current.korean ??
+                                      themesKo[themes.indexOf(current.name)] ??
+                                      null,
+                                  },
+                            )
                           : rename(e.target.value)
-                      }
-                    />
-                  </label>
-                  <label>
-                    {l("Korean name", "한국어 이름")}
-                    <input
-                      maxLength={36}
-                      placeholder={
-                        themesKo[themes.indexOf(current?.name ?? name)] ||
-                        l("Optional", "선택 사항")
-                      }
-                      value={current ? (current.korean ?? "") : korean}
-                      onChange={(e) =>
-                        current
-                          ? revise({ korean: e.target.value || null })
-                          : translate(e.target.value)
                       }
                     />
                   </label>
@@ -792,6 +832,16 @@ export function Planner({
               <button className="chosen" onClick={() => choose(next)}>
                 ＋ {l("New department", "새 부서")}
               </button>
+              {floors.length === 1 &&
+                teams.every((t) =>
+                  [1, 3, 2, 4, 5].some(
+                    (i) => themes[i].toLowerCase() === t.name.toLowerCase(),
+                  ),
+                ) && (
+                  <button onClick={previewDefault}>
+                    {l("Preview default office", "기본 사무실 미리 보기")}
+                  </button>
+                )}
               {tool !== 0 && (
                 <button onClick={() => choose()}>
                   {station(tool) ? title(tool) : catalog[-tool - 2]} ×
@@ -875,8 +925,8 @@ export function Planner({
                 pick(-1);
                 eraser(false);
                 if (restore) {
-                  rename(restore.name);
-                  translate(restore.korean ?? "");
+                  rename(ko ? restore.korean || restore.name : restore.name);
+
                   style(restore.theme);
                 }
               } else choose();

@@ -82,7 +82,8 @@ The isolated native test checks recipient isolation, drafts, Korean text, attach
 
 ## Milestone1 follow-up for owner review
 
-- Choose from 20 department presets or enter a custom name. In Plan office, select a department to change its style and English and Korean labels. Built-in names use a local dictionary. Custom text falls back to the primary name when the second label is empty. Floor names also accept an optional Korean label.
-- Try dragging a furnishing and moving each station. Check that the original tile clears, rotation stays intact and blocked moves leave the draft unchanged. Start a new department and erase its first tile. Existing rooms still retain at least four tiles.
-- Compare all 16 appearances in the executive and employee pickers. Check the two executive desks and the rug at normal window size.
-- SQLite schema 5 adds appearance and department variants and Korean department labels. The migration keeps existing IDs and takes a backup before updating an existing office. Earlier build measurements apply to their recorded builds.
+- A new company starts with Engineering, Marketing & Growth, Research, Design and Finance in the approved HTML footprints. Compatible single-floor companies can preview the default office in Plan office. Apply replaces room geometry and furniture and adds missing teams. Undo or Cancel preserves the old arrangement.
+- Department presets have one name field in the current language. Built-in translations follow the language switch. Custom names are kept as entered.
+- Use the checkmark to finish placing an item within the draft. Apply saves the whole plan. Try dragging a furnishing and moving each station. Check that the original tile clears, rotation stays intact and blocked moves leave the draft unchanged. Start a new department and erase its first tile. Existing rooms still retain at least four tiles.
+- Compare all 20 appearances in the executive and employee pickers. Check the executive desks, rug, couch, sideboard and bookcase at normal window size.
+- SQLite schema 6 extends the appearance range to 20. The migration keeps existing IDs and takes a backup before updating an existing office. Earlier build measurements apply to their recorded builds.

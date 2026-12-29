@@ -62,12 +62,17 @@ fn clean(text: &str) -> Result<&str, &'static str> {
     }
 }
 
+#[cfg(test)]
 pub fn open(path: &std::path::Path) -> rusqlite::Result<Connection> {
+    open_with_defaults(path, false)
+}
+
+pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::Result<Connection> {
     let existing = path.is_file();
     let mut db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version < 5 {
+    if version < 6 {
         if existing {
             let backup = path.with_extension(format!("before-layout-{}.db", std::process::id()));
             db.execute("VACUUM INTO ?1", [backup.to_string_lossy().as_ref()])?;
@@ -86,12 +91,38 @@ pub fn open(path: &std::path::Path) -> rusqlite::Result<Connection> {
         if version < 4 {
             tx.execute_batch(include_str!("chat.sql"))?;
         }
-        // Keep the original constrained look IDs and all employee references intact.
-        tx.execute_batch("ALTER TABLE employee ADD COLUMN palette INTEGER NOT NULL DEFAULT 0 CHECK(palette IN (0,1));
+        if version < 5 {
+            // Keep the original constrained look IDs and all employee references intact.
+            tx.execute_batch("ALTER TABLE employee ADD COLUMN palette INTEGER NOT NULL DEFAULT 0 CHECK(palette IN (0,1));
                           ALTER TABLE executive ADD COLUMN palette INTEGER NOT NULL DEFAULT 0 CHECK(palette IN (0,1));
                           ALTER TABLE department ADD COLUMN family INTEGER NOT NULL DEFAULT 0 CHECK(family BETWEEN 0 AND 2);
                           ALTER TABLE department ADD COLUMN korean TEXT;
                           PRAGMA user_version=5;")?;
+        }
+        tx.execute_batch("ALTER TABLE employee ADD COLUMN extended_look INTEGER CHECK(extended_look BETWEEN 16 AND 19);
+                          ALTER TABLE executive ADD COLUMN extended_look INTEGER CHECK(extended_look BETWEEN 16 AND 19);
+                          PRAGMA user_version=6;")?;
+        if furnished && version == 0 {
+            for (slot, (name, theme)) in [
+                ("Engineering", 1),
+                ("Marketing & Growth", 3),
+                ("Research", 2),
+                ("Design", 4),
+                ("Finance", 5),
+            ]
+            .iter()
+            .enumerate()
+            {
+                tx.execute(
+                    "INSERT INTO department(name,theme) VALUES(?,?)",
+                    params![name, theme],
+                )?;
+                tx.execute(
+                    "INSERT INTO placement(team,slot) VALUES(?,?)",
+                    params![tx.last_insert_rowid(), slot],
+                )?;
+            }
+        }
         tx.commit()?;
     }
     Ok(db)
@@ -178,10 +209,10 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
             edits,
         } => plan::save(&tx, revision, floors, additions, edits)?,
         Action::Appearance { role, look } => {
-            if look > 15
+            if look > 19
                 || tx
                     .execute(
-                        "UPDATE executive SET look=?1%8,palette=?1/8 WHERE role=?2",
+                        "UPDATE executive SET look=?1%8,palette=(?1/8)%2, extended_look=CASE WHEN ?1>=16 THEN ?1 END WHERE role=?2",
                         params![look, role],
                     )
                     .map_err(sql)?
@@ -238,7 +269,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
             look,
             team,
         } => {
-            if look > 15 {
+            if look > 19 {
                 return Err("invalid");
             }
             if tx
@@ -250,7 +281,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
             {
                 return Err("full");
             }
-            tx.execute("INSERT INTO employee(name,role,look,palette,team,seat) SELECT ?1,?2,?3%8,?3/8,?4,coalesce(max(seat)+1,0) FROM employee WHERE team=?4",params![clean(&name)?,clean(&role)?,look,team]).map_err(sql)?;
+            tx.execute("INSERT INTO employee(name,role,look,palette,extended_look,team,seat) SELECT ?1,?2,?3%8,(?3/8)%2,CASE WHEN ?3>=16 THEN ?3 END,?4,coalesce(max(seat)+1,0) FROM employee WHERE team=?4",params![clean(&name)?,clean(&role)?,look,team]).map_err(sql)?;
         }
     }
     let mut result = tx
@@ -269,9 +300,9 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
     for (key,query) in [
         ("notes","SELECT json_object('id',id,'team',team,'author',author,'body',body,'created',created) FROM memo ORDER BY id DESC"),
         ("meetings","SELECT json_object('team',team,'topic',topic,'attendees',json(attendees)) FROM meeting ORDER BY team"),
-        ("executives","SELECT json_object('role',role,'look',look+8*palette) FROM executive ORDER BY role DESC"),
+        ("executives","SELECT json_object('role',role,'look',coalesce(extended_look,look+8*palette)) FROM executive ORDER BY role DESC"),
         ("teams","SELECT json_object('id',id,'name',name,'theme',theme+8*family,'korean',korean,'slot',slot) FROM department JOIN placement ON team=id ORDER BY slot"),
-        ("people","SELECT json_object('id',id,'team',team,'seat',seat,'name',name,'role',role,'look',look+8*palette) FROM employee ORDER BY id"),
+        ("people","SELECT json_object('id',id,'team',team,'seat',seat,'name',name,'role',role,'look',coalesce(extended_look,look+8*palette)) FROM employee ORDER BY id"),
     ] {
         let mut stmt=tx.prepare(query).map_err(sql)?;
         let mut list=vec![];

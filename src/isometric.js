@@ -60,6 +60,10 @@ export function actor(ctx, uniform, time) {
         "#273641",
         "#705942",
         "#37445a",
+        "#292133",
+        "#572e29",
+        "#252338",
+        "#725044",
       ][a.i];
     rect(x - 12, y, 25, 4, "#48263955");
     for (let j of [-1, 1])
@@ -83,6 +87,10 @@ export function actor(ctx, uniform, time) {
               "#eab685",
               "#b96e48",
               "#ffcfad",
+              "#aa6441",
+              "#ffbd89",
+              "#824c38",
+              "#edaa76",
             ][a.i - 8]
           : a.i % 3 === 1
             ? "#ce875c"
@@ -103,7 +111,7 @@ export function actor(ctx, uniform, time) {
     rect(x - 1, v - 11, 2, 7, ink);
     rect(x + 4, v - 9, 4, 4, cream);
     rect(x + 4, v - 9, 4, 1, accent);
-    if (a.i === 3 || a.i === 7) {
+    if (a.i === 3) {
       rect(x - 13, v - 26, 5, 16, hair);
       rect(x + 8, v - 26, 5, 16, hair);
     }
@@ -111,7 +119,7 @@ export function actor(ctx, uniform, time) {
     rect(x - 12, v - 32, 25, 8, hair);
     rect(x - 8, v - 36, 17, 6, hair);
     rect(x - 11, v - 27, 5, 9, hair);
-    if (a.i < 8 && a.i % 2 === 0) rect(x - 13, v - 39, 10, 9, hair);
+    if ([0, 2, 6].includes(a.i)) rect(x - 13, v - 39, 10, 9, hair);
     if (a.i === 2 || a.i === 6) rect(x - 13, v - 33, 27, 7, colors[a.i % 8]);
 
     const shine = shade(hair, 36);
@@ -136,6 +144,54 @@ export function actor(ctx, uniform, time) {
     // Silhouettes stay inside the 40 x 50 portrait and walking footprint.
     const patch = (dx, dy, w, h, c = hair) => rect(x + dx, v + dy, w, h, c);
     switch (a.i) {
+      case 4: // auburn side part
+        patch(-11, -33, 24, 9);
+        patch(-9, -35, 11, 3, shine);
+        patch(2, -35, 2, 6, ink);
+        patch(8, -28, 4, 10);
+        patch(-5, -17, 11, 2);
+        break;
+      case 7: // undercut
+        patch(-12, -30, 25, 6);
+        patch(-7, -38, 16, 5);
+        patch(-4, -37, 8, 2, shine);
+        patch(-8, -14, 17, 3);
+        break;
+      case 16: // bald crown, silver temples and moustache
+        patch(-12, -36, 25, 12, skin);
+        patch(-10, -36, 19, 2, "#d99769");
+        for (const dx of [-12, 9]) patch(dx, -29, 4, 9, "#d5c7c1");
+        patch(-6, -17, 13, 3);
+        patch(-2, -18, 5, 2);
+        break;
+      case 17: // copper quiff and full beard
+        patch(-10, -39, 14, 7);
+        patch(-14, -37, 8, 6);
+        patch(-10, -38, 7, 2, shine);
+        patch(-10, -20, 3, 8);
+        patch(8, -20, 3, 8);
+        patch(-9, -16, 19, 5);
+        patch(-5, -12, 11, 3);
+        patch(-4, -17, 9, 3, skin);
+        break;
+      case 18: // high top with a shaved stripe
+        patch(-10, -40, 21, 14);
+        patch(-10, -39, 21, 2, shine);
+        patch(-12, -30, 25, 5, shine);
+        patch(-13, -28, 6, 2, skin);
+        patch(-4, -15, 9, 4);
+        break;
+      case 19: // swept back hair and salt-and-pepper jaw
+        patch(-10, -37, 23, 7);
+        patch(2, -40, 11, 5);
+        patch(-6, -35, 15, 2, shine);
+        for (const dx of [-11, 8]) {
+          patch(dx, -29, 4, 7, "#c5b6ac");
+          patch(dx, -19, 4, 7, "#776568");
+        }
+        patch(-7, -14, 15, 3, "#776568");
+        patch(-3, -14, 7, 3, "#b9aaa1");
+        break;
       case 8: // curls
         for (let j = -14; j <= 10; j += 6) {
           patch(j, -35 + (j % 4), 7, 10);
@@ -978,6 +1034,43 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             })
           )
             break;
+        }
+        if (i === 14) {
+          // Reserve the whole footprint and protect both seats and the entry.
+          for (const kind of ["shelf", "sofa", "sideboard"]) {
+            const width = kind === "sofa" ? 3 : 2,
+              depth = kind === "shelf" ? 2 : 1;
+            for (const n of order) {
+              const x = fx(n),
+                y = fy(n);
+              if (inside(cell(x, y - 1)) && inside(cell(x - 1, y))) continue;
+              const footprint = Array.from({ length: width * depth }, (_, k) =>
+                cell(x + (k % width), y + Math.floor(k / width)),
+              );
+              const [u, v] = O(x + width / 2, y + depth / 2);
+              if (
+                seats.some((seat) => {
+                  const [a, b] = O(...pos(seat));
+                  return v > b - 6 && v - b < 58 && Math.abs(a - u) < 52;
+                })
+              )
+                continue;
+              if (
+                fit(footprint, -1, () => {
+                  if (kind === "shelf") prop(x + 1, y + 1, "library");
+                  else if (kind === "sofa") couch(x + 0.7, y + 0.5, "#28635f");
+                  else
+                    put(x + 1, y + 0.5, () => {
+                      slab(x + 0.06, y + 0.06, 1.88, 0.88, 1, 10, "#713f38");
+                      slab(x + 0.04, y + 0.04, 1.92, 0.92, 11, 2, "#ecb767");
+                      slab(x + 0.34, y + 0.3, 0.28, 0.28, 13, 6, "#fbebcd");
+                      slab(x + 1.1, y + 0.2, 0.56, 0.48, 13, 3, "#265653");
+                    });
+                })
+              )
+                break;
+            }
+          }
         }
         let plants = 0;
         for (let n of order)
