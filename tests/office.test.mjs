@@ -1415,7 +1415,19 @@ test("provider settings save and remove an isolated Windows key across restart",
       await click(p, "Save key");
       await p.locator(".providers [role=status]").waitFor();
       assert.equal(await key.inputValue(), "");
-      await key.fill(fake);
+      const paste = (text) => key.evaluate((field, value) => {
+        const clipboardData = new DataTransfer();
+        clipboardData.setData("text/plain", value);
+        field.dispatchEvent(new ClipboardEvent("paste", { clipboardData, cancelable: true, bubbles: true }));
+      }, text);
+      await paste("OPENAI_API_KEY=" + fake + "\nOTHER_KEY=bad");
+      assert.equal(await key.inputValue(), "");
+      await paste("sk-or-wrong-provider-test");
+      await click(p, "Check & save");
+      await p.getByText(/valid API key/).waitFor({timeout:3000});
+      assert.equal(await key.inputValue(), "");
+      await paste("  " + fake + "\n");
+      assert.equal(await key.inputValue(), fake);
       await click(p, "Save key");
       await p.getByText(/Key saved/).waitFor();
       assert.equal(await p.locator(".providers input").count(), 0);

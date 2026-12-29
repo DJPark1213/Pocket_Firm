@@ -12,7 +12,7 @@ fn fixed_hosts_metadata_only() {
     )
     .is_err());
     for key in ["", "abc", "longenough\r\nheader", "space in credential"] {
-        assert_eq!(validate(key), Err("format"))
+        assert_eq!(validate(OpenAI, key), Err("format"))
     }
     let paths = std::cell::RefCell::new(Vec::new());
     for p in [OpenRouter, OpenAI, Anthropic] {
@@ -87,6 +87,16 @@ fn windows_vault_and_late_check() {
         assert_eq!(set_default(&mut db, OpenAI, "chat-test"), Err("model"));
         id
     };
+    assert_eq!(
+        check_and_save(&store, OpenAI, "replacement-test-only", |_, _, _| Err(
+            "invalid"
+        )),
+        Err("invalid")
+    );
+    assert_eq!(
+        reference(&store.lock().unwrap(), OpenAI).unwrap(),
+        Some(old.clone())
+    );
     let verified = check(&store, OpenAI, |_, _, _| {
         Ok(br#"{"data":[{"id":"chat-test"}]}"#.to_vec())
     })
@@ -159,4 +169,41 @@ fn expanded_catalogs() {
     }
     let mut db = Connection::open_in_memory().unwrap();
     assert_eq!(set_default(&mut db, Typesafe, "jev-test"), Err("model"));
+}
+
+#[test]
+#[cfg(windows)]
+fn checked_paste_only_commits_after_matching_metadata() {
+    let store = Arc::new(Mutex::new(
+        crate::store::open(std::path::Path::new(":memory:")).unwrap(),
+    ));
+    for wrong in [
+        "sk-ant-synthetic-only",
+        "OPENROUTER_API_KEY=test",
+        "fake\nsecond-secret",
+    ] {
+        assert_eq!(
+            check_and_save(&store, OpenRouter, wrong, |_, _, _| panic!(
+                "invalid input dispatched"
+            )),
+            Err("format")
+        );
+    }
+    let saved = check_and_save(&store, OpenRouter, FAKE, |provider, path, key| {
+        assert_eq!(provider, OpenRouter);
+        assert_eq!(key, FAKE);
+        match path {
+            "/api/v1/key" => Ok(br#"{"data":{"limit":null}}"#.to_vec()),
+            "/api/v1/models" => Ok(br#"{"data":[{"id":"example/model"}]}"#.to_vec()),
+            _ => panic!("unexpected endpoint"),
+        }
+    })
+    .unwrap();
+    assert!(!saved.to_string().contains(FAKE));
+    let mut db = store.lock().unwrap();
+    assert_eq!(saved["connections"][0]["health"], "verified");
+    assert_eq!(saved["connections"][0]["models"][0], "example/model");
+    let id = reference(&db, OpenRouter).unwrap().unwrap();
+    assert_eq!(platform::read(OpenRouter, &id).unwrap(), FAKE);
+    change(&mut db, OpenRouter, None).unwrap();
 }

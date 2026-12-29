@@ -20,7 +20,7 @@ The [living specification](product-spec.md) defines intended behavior. This plan
 | milestone10 | Sweyvi product, inventory, finance and correspondence workflow | milestone9 | Evidence packet |
 | milestone11 | Windows release candidate and whole-product regression | milestone10 | Release decision |
 
-milestone1–milestone5 form the first usable release. milestone6–milestone11 extend it. One milestone is accepted out of five for the MVP and eleven overall. [milestone2.1 through 2.2.1](milestone2-review.md) cover runtime storage, provider settings and local owner login. The adaptive company overview and 20 department themes are approved. Next is **milestone2.3**, the inference connector contract and controlled tests for two providers. Live provider authentication is unverified. The guided office tour and Settings replay (U1, AC031) remain open for a later milestone2 increment once the controls they explain are available. Rulebook and Security controls will ship alongside their planned functionality. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
+milestone1–milestone5 form the first usable release. milestone6–milestone11 extend it. One milestone is accepted out of five for the MVP and eleven overall. [milestone2.1 through 2.2.1](milestone2-review.md) cover runtime storage, provider settings and local owner login. The adaptive company overview and 20 department themes are approved. The internal connector contract and manual key checks shipped in 2.3.1. Next is **milestone2.3.2**, OpenRouter first. Live provider authentication is unverified. The guided office tour and Settings replay (U1, AC031) remain open for a later milestone2 increment once the controls they explain are available. Rulebook and Security controls will ship alongside their planned functionality. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
 
 ## First usable release
 
@@ -105,3 +105,18 @@ Use the [acceptance scenarios](product-spec.md#acceptance-scenarios) as the regr
 - **Progress** report accepted milestones out of five for the MVP and out of eleven overall. These counts express scope, not elapsed effort. Use E7 weights only when defined before work. Record actual effort at milestone1 and milestone2 before forecasting dates.
 
 Mobile delivery, hosted coordination, distributed execution and broader platform support remain future work. Keep platform boundaries testable. Local model support follows hosted API validation. No roadmap item authorizes implementation or paid usage by itself.
+
+## Milestone2.3 · Review gates
+
+Each increment requires focused tests and recorded results before its own commit and push. Use controlled responses first. Live metadata checks require explicit permission. Paid testing waits for enforced budgets, permissions and owner authorization.
+
+| Increment | Scope | Required check |
+|---|---|---|
+| 2.3.1 | Internal contract and manual key entry | Masked paste, failure preserves old key, vault restart, fixed profiles and cancellation |
+| 2.3.2 | OpenRouter first, default shared connection | Controlled catalog, streaming, usage, credit errors and routing restrictions |
+| 2.3.3 | Direct connectors, starting with OpenAI and Anthropic | Run AC079 separately from OpenRouter, verify each additional adapter independently |
+| 2.3.4 | Employee defaults, optional unconfigured hires, explicit overrides and supported advanced controls | Persist profiles, retain active runs, deny silent substitution |
+| 2.3.5 | Accounting and failures | Verify retry attribution, unknown charges, cancellation and interruption |
+| 2.3.6 | Integrated controlled execution | Test the full offline workflow before live gates |
+
+Direct connections remain owner-selectable. Never import credentials automatically. Manual entry is the approved workflow.

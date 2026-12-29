@@ -29,7 +29,7 @@ fn storage(_: rusqlite::Error) -> &'static str {
     "storage"
 }
 
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Clone, Copy, Deserialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Provider {
     OpenRouter,
@@ -69,14 +69,38 @@ impl Provider {
 pub enum Request {
     List,
     Save { provider: Provider, key: String },
+    CheckAndSave { provider: Provider, key: String },
     Disconnect { provider: Provider },
     Check { provider: Provider },
     DefaultModel { provider: Provider, model: String },
     ClearDefault,
 }
 
-fn validate(key: &str) -> Result<()> {
+fn validate(p: Provider, key: &str) -> Result<()> {
     if !(12..=2048).contains(&key.len()) || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err("format");
+    }
+    if key
+        .split_once('=')
+        .is_some_and(|(name, _)| name.to_ascii_uppercase().ends_with("KEY"))
+        || key.starts_with(['"', '\''])
+    {
+        return Err("format");
+    }
+    let expected = if key.starts_with("sk-or-") {
+        Some(Provider::OpenRouter)
+    } else if key.starts_with("sk-ant-") {
+        Some(Provider::Anthropic)
+    } else if key.starts_with("sk-proj-") {
+        Some(Provider::OpenAI)
+    } else if key.starts_with("xai-") {
+        Some(Provider::Xai)
+    } else if key.starts_with("AIza") {
+        Some(Provider::Google)
+    } else {
+        None
+    };
+    if expected.is_some_and(|target| target != p) {
         return Err("format");
     }
     Ok(())
@@ -118,12 +142,37 @@ fn list(db: &Connection) -> Result<Value> {
 }
 
 fn change(db: &mut Connection, p: Provider, key: Option<&str>) -> Result<()> {
+    replace(db, p, key, None)
+}
+
+fn check_and_save(
+    store: &Storage,
+    p: Provider,
+    key: &str,
+    get: impl Fn(Provider, &str, &str) -> Result<Vec<u8>>,
+) -> Result<Value> {
+    let old = {
+        let db = store.lock().map_err(|_| "storage")?;
+        reference(&db, p)?
+    };
+    let catalog = metadata(p, key, get)?;
+    let mut db = store.lock().map_err(|_| "storage")?;
+    replace(&mut db, p, Some(key), Some((old, catalog)))?;
+    list(&db)
+}
+
+fn replace(
+    db: &mut Connection,
+    p: Provider,
+    key: Option<&str>,
+    verified: Option<(Option<String>, Vec<String>)>,
+) -> Result<()> {
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(storage)?;
     let old = reference(&tx, p)?;
     if let Some(key) = key {
-        validate(key)?;
+        validate(p, key)?;
         let id: String = tx
             .query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))
             .map_err(storage)?;
@@ -132,6 +181,12 @@ fn change(db: &mut Connection, p: Provider, key: Option<&str>) -> Result<()> {
  WHERE provider=excluded.provider",params![p.name(),id]).map_err(storage)?;
         if count != 1 {
             return Err("storage");
+        }
+        if let Some((expected, models)) = verified {
+            if old != expected {
+                return Err("stale");
+            }
+            tx.execute("UPDATE provider_connections SET health='verified', enabled=1, checked_at=unixepoch(), catalog=?1 WHERE provider=?2 AND vault_ref=?3", params![json!(models).to_string(),p.name(),id]).map_err(storage)?;
         }
         platform::write(p, &id, key)?;
         if tx.commit().is_err() {
@@ -153,7 +208,7 @@ fn metadata(
     key: &str,
     get: impl Fn(Provider, &str, &str) -> Result<Vec<u8>>,
 ) -> Result<Vec<String>> {
-    validate(key)?;
+    validate(p, key)?;
     let path = match p {
         Provider::OpenRouter => {
             let auth: Value =
@@ -240,6 +295,9 @@ fn set_default(db: &mut Connection, p: Provider, model: &str) -> Result<()> {
 pub async fn providers(request: Request, state: tauri::State<'_, crate::State>) -> Result<Value> {
     let store = state.active()?;
     tauri::async_runtime::spawn_blocking(move || {
+        if let Request::CheckAndSave { provider, key } = request {
+            return check_and_save(&store, provider, &key, platform::get);
+        }
         if let Request::Check { provider } = request {
             return check(&store, provider, platform::get);
         }
@@ -256,7 +314,7 @@ pub async fn providers(request: Request, state: tauri::State<'_, crate::State>) 
                 )
                 .map_err(storage)?;
             }
-            Request::Check { .. } => unreachable!(),
+            Request::Check { .. } | Request::CheckAndSave { .. } => unreachable!(),
         }
         list(&db)
     })

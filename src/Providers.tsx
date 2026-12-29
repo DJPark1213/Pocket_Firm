@@ -24,7 +24,7 @@ type Connection = {
 type Data = { connections: Connection[]; defaultModel: Choice | null };
 type Request =
   | { kind: "list" | "clearDefault" }
-  | { kind: "save"; provider: Provider; key: string }
+  | { kind: "save" | "checkAndSave"; provider: Provider; key: string }
   | { kind: "disconnect" | "check"; provider: Provider }
   | ({ kind: "defaultModel" } & Choice);
 const call = (request: Request) => invoke<Data>("providers", { request });
@@ -282,7 +282,15 @@ export default function Providers({ ko }: { ko: boolean }) {
                       e.preventDefault();
                       const key = input.current!.value.trim();
                       input.current!.value = "";
-                      void run({ kind: "save", provider: p, key });
+                      const offline =
+                        (e.nativeEvent as SubmitEvent).submitter?.getAttribute(
+                          "value",
+                        ) === "offline";
+                      void run({
+                        kind: offline ? "save" : "checkAndSave",
+                        provider: p,
+                        key,
+                      });
                     }}
                   >
                     <label>
@@ -293,13 +301,46 @@ export default function Providers({ ko }: { ko: boolean }) {
                         autoFocus
                         autoComplete="off"
                         spellCheck={false}
-                        maxLength={2048}
+                        autoCapitalize="none"
+                        autoCorrect="off"
+                        onPaste={(e) => {
+                          const value = e.clipboardData
+                            .getData("text/plain")
+                            .trim();
+                          e.preventDefault();
+                          const field = e.currentTarget;
+                          field.value = "";
+                          if (
+                            !/^[!-~]{12,2048}$/.test(value) ||
+                            /^[a-z0-9_]*KEY=/i.test(value)
+                          ) {
+                            warn("format");
+                            return;
+                          }
+                          field.value = value;
+                          warn("");
+                        }}
                         required
                         disabled={busy}
                       />
                     </label>
+                    <small>
+                      {l(
+                        "Check & save sends the key to " +
+                          names[p] +
+                          " to fetch model information. Save key stores it offline without checking.",
+                        "확인 후 저장을 선택하면 " +
+                          names[p] +
+                          "에 키를 보내 모델 정보를 확인합니다. 키 저장은 연결 확인 없이 로컬에 저장합니다.",
+                      )}
+                    </small>
                     <div>
-                      <button disabled={busy} className="primary">
+                      <button type="submit" disabled={busy} className="primary">
+                        {busy
+                          ? l("Working…", "처리 중…")
+                          : l("Check & save", "확인 후 저장")}
+                      </button>
+                      <button type="submit" value="offline" disabled={busy}>
                         {l("Save key", "키 저장")}
                       </button>
                       <button

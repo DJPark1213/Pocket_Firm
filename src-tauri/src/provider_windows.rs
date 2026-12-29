@@ -41,7 +41,7 @@ pub(crate) fn write_secret(mut name: Vec<u16>, key: &str) -> Result<()> {
 }
 pub fn read(provider: Provider, id: &str) -> Result<String> {
     let key = read_secret(target(provider, id)?)?;
-    super::validate(&key)?;
+    super::validate(provider, &key)?;
     Ok(key)
 }
 pub(crate) fn read_secret(name: Vec<u16>) -> Result<String> {

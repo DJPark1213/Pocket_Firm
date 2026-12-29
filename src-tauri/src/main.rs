@@ -2,6 +2,7 @@
 mod auth;
 mod chat;
 mod companies;
+mod inference;
 use companies::State;
 mod providers;
 mod runtime;

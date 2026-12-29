@@ -20,7 +20,7 @@ Windows debug executable SHA-256 `3833A1D4CA211C2BF7751C481E89E97DF242F49E2DEC69
 
 Open Settings → Systems → AI providers. Each connection has one key slot. Save and Replace write to Windows Credential Manager for the signed-in Windows user. SQLite schema 10 holds an opaque reference, last check, model IDs and selected default. A backup alone does not contain keys. Disconnect removes the local key. Revoke a key at its provider if necessary. If Windows refuses deletion, the app reports a cleanup warning.
 
-Only Check connection initiates HTTPS metadata requests. Direct connections use the [OpenAI model list](https://platform.openai.com/docs/api-reference/models/list) and [Anthropic model list](https://platform.claude.com/docs/en/api/models/list). OpenRouter checks the [current key](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key) before retrieving its [catalog](https://www.openrouter.ai/docs/api_reference/models). A listed model may still require separate access or capability checks. A default is a preference for later employee setup. It cannot start generation or authorize purchases.
+In 2.2 only Check connection initiated HTTPS metadata requests. Direct connections use the [OpenAI model list](https://platform.openai.com/docs/api-reference/models/list) and [Anthropic model list](https://platform.claude.com/docs/en/api/models/list). OpenRouter checks the [current key](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-key) before retrieving its [catalog](https://www.openrouter.ai/docs/api_reference/models). A listed model may still require separate access or capability checks. A default is a preference for later employee setup. It cannot start generation or authorize purchases.
 
 Windows debug SHA-256 `55A60A114C5785C61257AB8206004B9AE9ED195CF9ED9197A94142125B20F025`.
 
@@ -52,3 +52,11 @@ The desktop company overview and planning preview use the same adaptive placemen
 - Ten focused tests passed with `node --test tests/hybrid.test.mjs tests/motion.test.mjs`. Coverage includes theme stability across slots, fixture limits and access, hybrid and narrow layouts, door routes, staffing, chair visibility and shared spaces.
 - The Windows development build passed the isolated default-office check with `node --test --test-name-pattern="default office uses the five HTML departments" tests/office.test.mjs`. Reviewed the default office and adjusted signs to clear the equipment.
 - This visual change leaves inference disabled. The next review covers controlled connector tests under AC079. Budget enforcement and live delivery remain separate gates under AC080 and AC081.
+
+## 2.3.1 · Connector contract and manual key checks
+
+The internal Rust contract defines fixed profiles, request scope, supported settings, response usage, streaming callbacks, cancellation and deadlines. No generation command is exposed. Controlled connectors exercise the contract only. The two real direct adapters still need AC079.
+
+Add key and Replace key accept manual entry. Check & save requests metadata from the selected host before storing a replacement. Save key is offline. No environment file import. The app clears the submitted field but does not alter the system clipboard.
+
+Seven filtered Rust tests (inference::tests and providers::tests) and two isolated desktop tests (provider key lifecycle and sidebar width) passed. Tested with synthetic keys and controlled metadata. No live credentials, external provider calls or charges. Live access remains unverified.
