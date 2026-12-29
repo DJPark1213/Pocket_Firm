@@ -1,3 +1,4 @@
+import { DepartmentPanel } from "./DepartmentPanel";
 import { Planner, floorsOf } from "./Planner";
 import { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
@@ -43,7 +44,6 @@ function App() {
   }, []);
   const [planning, plan] = useState<"new" | "plan" | null>(null);
   const [floor, setFloor] = useState(0);
-  const [page, setPage] = useState(0);
   const [slot, setSlot] = useState(0);
   const [look, setLook] = useState(0);
   const [selected, select] = useState<Person>();
@@ -83,20 +83,27 @@ function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, [busy]);
   const message =
-    error === "duplicate"
-      ? l(
-          "That name or suite is already taken.",
-          "이미 사용 중인 이름 또는 사무실입니다.",
-        )
-      : error === "invalid"
+    error === "full"
+      ? l("Department full · 32 seats", "정원 마감 · 32석")
+      : error === "stale"
         ? l(
-            "Check the name and role. Blank fields are not allowed.",
-            "이름과 직무를 확인하세요. 빈칸은 허용되지 않습니다.",
+            "This record changed. Reload the office.",
+            "정보가 변경되었습니다. 다시 불러오세요.",
           )
-        : l(
-            "Could not confirm local changes. Reload before retrying.",
-            "변경 사항을 확인할 수 없습니다. 다시 불러온 후 시도하세요.",
-          );
+        : error === "duplicate"
+          ? l(
+              "That name or suite is already taken.",
+              "이미 사용 중인 이름 또는 사무실입니다.",
+            )
+          : error === "invalid"
+            ? l(
+                "Check the name and role. Blank fields are not allowed.",
+                "이름과 직무를 확인하세요. 빈칸은 허용되지 않습니다.",
+              )
+            : l(
+                "Could not confirm local changes. Reload before retrying.",
+                "변경 사항을 확인할 수 없습니다. 다시 불러온 후 시도하세요.",
+              );
   if (!data)
     return (
       <main className="loading">
@@ -112,12 +119,14 @@ function App() {
     );
   const { teams, people, language, name } = data;
   const room = teams.find((d) => d.id === roomId);
+  const session =
+    selected && data.meetings.find((m) => m.attendees.includes(selected.id));
   const members = people.filter((p) => p.team === roomId);
   const floors = floorsOf(data);
   const maxFloor = floors.length - 1;
-  const last = room ? Math.max(0, Math.ceil(members.length / 8) - 1) : maxFloor;
-  const current = room ? page : floor;
-  const navigate = room ? setPage : setFloor;
+  const last = room ? 0 : maxFloor;
+  const current = floor;
+  const navigate = setFloor;
   const firstFree = () => {
     let i = 0;
     while (teams.some((d) => d.slot === i)) i++;
@@ -127,7 +136,6 @@ function App() {
     setRoom(d.id);
     const location = floors.findIndex((f) => f.tiles.includes(d.slot + 20));
     if (location >= 0) setFloor(location);
-    setPage(0);
     open("roster");
   };
   const lobby = () => {
@@ -135,12 +143,12 @@ function App() {
     open("");
   };
   const hire = () => {
+    if (members.length >= 32) return;
     setLook(people.length % 8);
     open("hire");
   };
   function inspect(person: Person) {
     open("employee", person);
-    if (room) setPage(Math.floor(person.seat / 8));
   }
   const pageTitle = room ? room.name : l("Office lobby", "사무실 로비");
   const org = l("Organization", "조직도");
@@ -149,6 +157,8 @@ function App() {
   const employee = l("Add employee", "직원 추가");
   const titles: Record<string, string> = {
     roster: room?.name ?? "",
+    meetings: room?.name ?? "",
+    board: room?.name ?? "",
     employee: selected?.name ?? "",
     hire: employee,
     department: add,
@@ -282,7 +292,7 @@ function App() {
               </button>
             )}
             <small>
-              {room ? l("Room ", "방 ") + (current + 1) : floors[current]?.name}
+              {room ? members.length + " / 32" : floors[current]?.name}
             </small>
             {last > 0 && (
               <button
@@ -449,36 +459,11 @@ function App() {
                 )}
               </>
             )}
-            {panel === "roster" && room && (
-              <>
-                <small>
-                  {themeNames[room.theme]} · {l("Employees", "직원")}{" "}
-                  {members.length}
-                </small>
-                <button className="primary wide" onClick={hire}>
-                  ＋ {employee}
-                </button>
-                {members.map((p) => (
-                  <button key={p.id} className="row" onClick={() => inspect(p)}>
-                    <Portrait look={p.look} slot={room.slot} />
-                    <span>
-                      {p.name}
-                      <small>
-                        {p.role} · {caption(p)}
-                      </small>
-                    </span>
-                    ›
-                  </button>
-                ))}
-                {!members.length && (
-                  <p>
-                    {l(
-                      "This room is ready for its first employee.",
-                      "첫 직원을 추가해 주세요.",
-                    )}
-                  </p>
-                )}
-              </>
+            {room && ["roster", "meetings", "board"].includes(panel) && (
+              <DepartmentPanel
+                office={data}
+                {...{ room, members, panel, busy, open, inspect, hire, save }}
+              />
             )}
             {panel === "hire" && (
               <form onSubmit={submit}>
@@ -517,12 +502,18 @@ function App() {
                   </span>
                 </article>
                 <article>
-                  <b>{l("Idle", "대기 중")}</b>
+                  <b>
+                    {session
+                      ? l("In meeting", "회의 중")
+                      : l("Idle", "대기 중")}
+                  </b>
                   <p>
-                    {l(
-                      "No assignment. This local profile has no AI provider connected.",
-                      "배정된 업무가 없습니다. 이 로컬 프로필에 연결된 AI 제공자가 없습니다.",
-                    )}
+                    {session
+                      ? session.topic
+                      : l(
+                          "No assignment. This local profile has no AI provider connected.",
+                          "배정된 업무가 없습니다. 이 로컬 프로필에 연결된 AI 제공자가 없습니다.",
+                        )}
                   </p>
                 </article>
                 <button
@@ -530,7 +521,6 @@ function App() {
                   onClick={() => {
                     const t = teams.find((d) => d.id === selected.team)!;
                     enter(t);
-                    setPage(Math.floor(selected.seat / 8));
                   }}
                 >
                   {l("Show department", "부서 보기")} →
@@ -560,6 +550,7 @@ function App() {
         <span>{room ? room.name : name}</span>
         <button
           className="primary"
+          disabled={busy || (!!room && members.length >= 32)}
           onClick={() => {
             if (room) hire();
             else {
@@ -573,7 +564,9 @@ function App() {
             }
           }}
         >
-          ＋ {room ? employee : add}
+          {room && members.length >= 32
+            ? l("Department full", "정원 마감")
+            : "＋ " + (room ? employee : add)}
         </button>
       </footer>
     </>

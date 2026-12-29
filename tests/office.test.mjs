@@ -239,23 +239,18 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     await p.emulateMedia({ reducedMotion: "no-preference" });
     await p.getByLabel("Product · 5").click();
     await close(p);
-    const walker = p.locator(".walker").first();
-    const clock = () =>
-      walker.evaluate((el) => el.getAnimations()[0].currentTime);
-    const t = await clock();
-    await wait(250);
-    assert.ok((await clock()) > t);
-    await walker.click({ force: true });
+    await p.mouse.move(1, 1);
+    await moved(mia);
+    await mia.click();
     await p.getByRole("heading", { name: "Mia" }).waitFor();
     await p.mouse.move(1, 1);
-    await wait(100);
-    const frozen = await clock();
-    await wait(300);
-    assert.equal(await clock(), frozen);
+    const frozen = await position(mia);
+    await wait(350);
+    assert.equal(await position(mia), frozen);
     await shot(p, "selected");
     await close(p);
-    await wait(300);
-    assert.ok((await clock()) > frozen);
+    await p.mouse.move(1, 1);
+    await moved(mia);
     await p.getByText("한국어", { exact: true }).click();
     await p.locator("html[lang=ko]").waitFor({ state: "attached" });
     await p.locator("header button").last().click();
@@ -281,9 +276,7 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     await close(p);
     for (const n of ["A", "B", "C", "D"]) await add(p, n, "QA", 2);
     await p.locator("aside .row").waitFor();
-    assert.equal(await p.locator(".room .walker").count(), 1);
-    await p.getByRole("button", { name: "이전" }).click();
-    assert.equal(await p.locator(".room .walker").count(), 8);
+    assert.equal(await p.locator(".room .sprite").count(), 9);
     await p.locator(".toolbar button").first().click();
     await p.locator("footer button").click();
     await p.locator("[name=name]").fill("product");
@@ -568,5 +561,94 @@ test(
       },
       await mkdtemp(join(output, "scale-")),
     );
+  },
+);
+test(
+  "department interiors, meetings and informal notes",
+  { timeout: 90000 },
+  async () => {
+    const root = await mkdtemp(join(output, "department-"));
+    const click = (p, name) =>
+      p.getByRole("button", { name, exact: true }).click();
+    await start(async (p) => {
+      const invoke = (action) =>
+        p.evaluate(
+          (action) => window.__TAURI_INTERNALS__.invoke("office", { action }),
+          action,
+        );
+      for (const [slot, name] of [
+        "Engineering",
+        "Research",
+        "Design",
+        "Marketing",
+      ].entries()) {
+        const o = await invoke({
+          kind: "department",
+          slot,
+          name,
+          theme: [1, 2, 4, 3][slot],
+        });
+        for (let i = 0; i < [32, 16, 8, 1][slot]; i++)
+          await invoke({
+            kind: "employee",
+            team: o.teams[slot].id,
+            name: "Person " + (i + 1),
+            role: "Specialist",
+            look: i % 8,
+          });
+      }
+      await p.reload();
+      for (const [name, n] of [
+        ["Marketing", 1],
+        ["Design", 8],
+        ["Research", 16],
+        ["Engineering", 32],
+      ]) {
+        await click(p, name + " · " + n);
+        await p.locator(".room .sprite").first().waitFor();
+        assert.equal(await p.locator(".room .sprite").count(), n);
+        assert.equal(await p.locator("aside .row").count(), n);
+        assert.equal(await p.locator(".toolbar [aria-label=Next]").count(), 0);
+        await shot(p, "team-" + n);
+        if (n !== 32) await p.locator(".toolbar button").first().click();
+      }
+      assert.ok(await p.locator("footer button").isDisabled());
+      await click(p, "Bulletin board");
+      await p.locator("aside select").selectOption({ index: 2 });
+      await p
+        .locator("aside textarea")
+        .fill("Ideas for Friday\n금요일 아이디어");
+      await click(p, "Post note");
+      await p.locator(".memo").waitFor();
+      await shot(p, "team-board");
+      await click(p, "Meeting room");
+      await p.getByPlaceholder("Meeting topic").fill("Weekly design review");
+      for (let i = 0; i < 8; i++) await p.getByRole("checkbox").nth(i).check();
+      assert.ok(await p.getByRole("checkbox").nth(8).isDisabled());
+      await click(p, "Start meeting");
+      await p.getByText("Weekly design review").waitFor();
+      await shot(p, "team-meeting");
+      await click(p, "Person 1");
+      await p.getByText("In meeting", { exact: true }).waitFor();
+      await p.getByText("Weekly design review").waitFor();
+      assert.equal(await p.locator(".room .sprite").count(), 32);
+      const state = await snapshot(p);
+      assert.equal(state.meetings[0].attendees.length, 8);
+      assert.equal(state.notes[0].author, state.people[1].id);
+    }, root);
+    await start(async (p) => {
+      await click(p, "Engineering · 32");
+      await click(p, "Meetings");
+      await p.getByText("Weekly design review").waitFor();
+      await click(p, "End meeting");
+      await p.getByPlaceholder("Meeting topic").waitFor();
+      await click(p, "Board");
+      await p.getByText(/금요일 아이디어/).waitFor();
+      await click(p, "Remove");
+      await p.locator(".memo").waitFor({ state: "detached" });
+      const state = await snapshot(p);
+      assert.deepEqual(state.meetings, []);
+      assert.deepEqual(state.notes, []);
+    }, root);
   },
 );

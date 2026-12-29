@@ -1,7 +1,6 @@
 import { floorsOf, groupsFor, type Floor } from "./Planner";
 import { actor, paintOffice, uniformFor } from "./isometric";
-import { useState, useLayoutEffect, useRef, type CSSProperties } from "react";
-import { studio } from "./art";
+import { useState, useLayoutEffect, useRef } from "react";
 
 export type Team = { slot: number; id: number; name: string; theme: number };
 export type Person = {
@@ -13,6 +12,14 @@ export type Person = {
   look: number;
 };
 export type Office = {
+  meetings: { team: number; topic: string; attendees: number[] }[];
+  notes: {
+    team: number;
+    author: number | null;
+    body: string;
+    id: number;
+    created: number;
+  }[];
   teams: Team[];
   floors: Floor[] | null;
   revision: number;
@@ -41,77 +48,6 @@ export function Portrait({ look, slot }: { look: number; slot?: number }) {
   }, [look, slot]);
   return <canvas aria-hidden ref={ref} width="40" height="52" />;
 }
-function Walker({
-  person,
-  uniform,
-  x,
-  y,
-  w,
-  h,
-  selected,
-  onClick,
-}: {
-  uniform: string;
-  person: Person;
-  x: number;
-  y: number;
-  w: number;
-  h: number;
-  selected: boolean;
-  onClick: () => void;
-}) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const host = useRef<HTMLButtonElement>(null);
-  useLayoutEffect(() => {
-    const ctx = ref.current!.getContext("2d")!;
-
-    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
-    function paint() {
-      const anim = host.current?.getAnimations()[0];
-      const time = Number(anim?.currentTime ?? 0) / 1000;
-      if (document.hidden) return;
-      const walking =
-        !!anim && anim.playState === "running" && !reduce.matches && !selected;
-      ctx.clearRect(0, 0, 40, 52);
-      actor(
-        ctx,
-        uniform,
-        walking ? time : 0,
-      )({ i: person.look, x: 20, y: 46, path: walking ? [1] : [] });
-    }
-    paint();
-    if (!selected) {
-      const tick = setInterval(paint, 140);
-      return () => clearInterval(tick);
-    }
-  }, [person.look, selected, uniform]);
-  return (
-    <button
-      ref={host}
-      className="walker"
-      aria-label={person.name + " · " + person.role}
-      aria-pressed={selected}
-      style={
-        {
-          left: (x / w) * 100 + "%",
-          top: ((y - 44) / h) * 100 + "%",
-          width: ((w === 640 ? 72 : 52) / w) * 100 + "%",
-          animationDuration: 3 + (person.id % 4) + "s",
-          animationDirection: person.id % 2 ? "alternate" : "alternate-reverse",
-        } as CSSProperties
-      }
-      onClick={onClick}
-    >
-      <canvas ref={ref} width="40" height="52" />
-      <span>{person.name}</span>
-    </button>
-  );
-}
-const seat = (index: number) => [
-  (index % 2) * 92 + (index % 4 >= 2 ? 482 : 66),
-  index >= 4 ? 280 : 150,
-];
-
 type Hit = {
   x: number;
   y: number;
@@ -120,14 +56,8 @@ type Hit = {
   color?: string;
   person?: Person | Office["executives"][number];
 };
-export default function Board(props: Props) {
-  return props.room ? (
-    <Interior {...props} room={props.room} />
-  ) : (
-    <Overview {...props} />
-  );
-}
-function Overview({
+export default function Board({
+  room,
   office,
   page,
   enter,
@@ -150,6 +80,14 @@ function Overview({
     16: ["Database", ko ? "데이터베이스" : "Database"],
     17: ["Operations", ko ? "운영" : "Operations"],
   };
+  if (room) {
+    labels[12] = ["meetings", ko ? "회의실" : "Meeting room"];
+    const count = office.notes.filter((n) => n.team === room.id).length;
+    labels[13] = [
+      "board",
+      (ko ? "게시판" : "Bulletin board") + (count ? " · " + count : ""),
+    ];
+  }
   useLayoutEffect(() => {
     const plan = floorsOf(office)[page];
     if (!plan) return;
@@ -159,7 +97,12 @@ function Overview({
       groupsFor(office, office.teams),
       office.executives,
       plan,
-      { animate: true },
+      {
+        animate: true,
+        inMeeting: new Set(office.meetings.flatMap((m) => m.attendees)),
+        room,
+        attendees: office.meetings.find((m) => m.team === room?.id)?.attendees,
+      },
     );
     if (!scene || typeof scene === "boolean") return;
     setScene(scene);
@@ -190,7 +133,7 @@ function Overview({
       }
     }, 65);
     return () => clearInterval(clock);
-  }, [office, page]);
+  }, [office, page, room]);
   function go(h?: Hit) {
     if (h?.person)
       return "id" in h.person ? inspect(h.person) : open(h.person.role);
@@ -198,7 +141,7 @@ function Overview({
     if (h?.key !== undefined) open(labels[h.key][0]);
   }
   return (
-    <div className="board iso">
+    <div className={room ? "board iso room" : "board iso"}>
       <canvas
         width="1000"
         height="590"
@@ -264,82 +207,6 @@ function Overview({
             )}
           </button>
         );
-      })}
-    </div>
-  );
-}
-function Interior({
-  office,
-  room,
-  page,
-  selected,
-  inspect,
-}: Props & { room: Team }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const w = 640,
-    h = 360,
-    ko = office.language === "ko";
-  const inRoom = office.people
-    .filter((p) => p.team === room.id)
-    .slice(page * 8, page * 8 + 8);
-  useLayoutEffect(() => {
-    const ctx = ref.current!.getContext("2d")!;
-    const brush = studio(ctx);
-    ctx.clearRect(0, 0, w, h);
-    if (room) {
-      brush.room(room.theme);
-      inRoom.forEach((p, i) => {
-        const [x, y] = seat(i);
-        brush.station(x, y, p.look);
-      });
-    }
-  }, [office, room, page]);
-  const pos = (
-    x: number,
-    y: number,
-    width: number,
-    height: number,
-  ): CSSProperties => ({
-    left: (x / w) * 100 + "%",
-    top: (y / h) * 100 + "%",
-    width: (width / w) * 100 + "%",
-    height: (height / h) * 100 + "%",
-  });
-  function walker(person: Person, x: number, y: number) {
-    return (
-      <Walker
-        key={person.id}
-        uniform={uniformFor(room.slot)}
-        {...{ person, x, y, w, h }}
-        selected={person.id === selected}
-        onClick={() => inspect(person)}
-      />
-    );
-  }
-  return (
-    <div className={"board " + (room ? "room" : "")}>
-      <canvas className="map" ref={ref} width={w} height={h} aria-hidden />
-      <div className="roomLabel" style={pos(205, 12, 230, 22)}>
-        {room.name} · {ko ? "방" : "Room"} {page + 1}
-      </div>
-      <div className="roomLabel" style={pos(273, 54, 94, 15)}>
-        {ko ? "회의실" : "Meeting room"}
-      </div>
-      <div className="roomLabel" style={pos(282, 229, 76, 15)}>
-        {ko ? "휴게실" : "Lounge"}
-      </div>
-      {[0, 1, 2, 3].map((i) => (
-        <div
-          className="roomLabel"
-          key={i}
-          style={pos(i % 2 ? 468 : 52, i < 2 ? 58 : 188, 120, 15)}
-        >
-          {ko ? "좌석" : "Desks"} {8 * page + 2 * i + 1}–{8 * page + 2 * i + 2}
-        </div>
-      ))}
-      {inRoom.map((p, i) => {
-        const [x, y] = seat(i);
-        return walker(p, x, y);
       })}
     </div>
   );

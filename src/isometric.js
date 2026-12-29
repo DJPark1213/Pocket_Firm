@@ -387,41 +387,45 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     let dx = s === 1 ? 0.83 : 0,
       dy = s === -1 ? 0.83 : 0;
 
-    const person = occupants[i]?.[index];
-    const [px, py] = pos(seat);
-    if (person && i !== 14 && options.animate) {
-      const [u, v] = O(px, py);
-      const hit = { x: u, y: v - 17, person };
-      hits.push(hit);
-      const path = layouts[i].paths[index].slice().reverse();
-      const door = path.indexOf(layouts[i].door.n);
-      actors.push({
-        hit,
-        x: px,
-        y: py,
-        homeSide: s,
-        side: s,
-        color: c,
-        route: path.slice(0, door + 2),
-      });
-      put(px, py, () => chair(px, py, shade(c, -20)));
-    } else if (person) {
-      const [u, v] = O(px, py);
-      hits.push({ x: u, y: v - 17, person });
-      put(px, py, (u, v) => {
-        g.save();
-        if (i === 14) {
-          B(u - 12, v - 20, 25, 18, "#604661");
-          B(u - 12, v - 8, 25, 7, "#98728b");
-          R(u - 1, v - 1, 3, 4, ink);
-          R(u - 7, v + 2, 15, 2, ink);
-        }
-        g.translate(u, v - (i === 14 ? 5 : 2));
-        g.scale(s * 0.77, 0.77);
-        actor(g, c, 0)({ i: person.look, x: 0, y: 0, path: [] });
-        g.restore();
-      });
-    } else put(px, py, () => chair(px, py, c));
+    if (seat !== null) {
+      const person = occupants[i]?.[index];
+      const [px, py] = pos(seat);
+      if (person && i !== 14 && options.animate) {
+        const [u, v] = O(px, py);
+        const hit = { x: u, y: v - 17, person };
+        hits.push(hit);
+        const path = layouts[i].paths[index].slice().reverse();
+        const door = path.indexOf(layouts[i].door.n);
+        actors.push({
+          hit,
+          x: px,
+          y: py,
+          homeSide: s,
+          side: s,
+          color: c,
+          route: options.inMeeting?.has(person.id)
+            ? []
+            : path.slice(0, door + 2),
+        });
+        put(px, py, () => chair(px, py, shade(c, -20)));
+      } else if (person) {
+        const [u, v] = O(px, py);
+        hits.push({ x: u, y: v - 17, person });
+        put(px, py, (u, v) => {
+          g.save();
+          if (i === 14) {
+            B(u - 12, v - 20, 25, 18, "#604661");
+            B(u - 12, v - 8, 25, 7, "#98728b");
+            R(u - 1, v - 1, 3, 4, ink);
+            R(u - 7, v + 2, 15, 2, ink);
+          }
+          g.translate(u, v - (i === 14 ? 5 : 2));
+          g.scale(s * 0.77, 0.77);
+          actor(g, c, 0)({ i: person.look, x: 0, y: 0, path: [] });
+          g.restore();
+        });
+      } else put(px, py, () => chair(px, py, c));
+    }
     put(x, y, (u, v) => {
       let w = s === 1 ? 1 : 1.55,
         d = s === 1 ? 1.55 : 1;
@@ -1039,6 +1043,243 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       });
   }
 
+  // Four pods share one continuous 24×24 interior. Front rows use the lower
+  // doorway and back rows use the side aisle, keeping both rows clear of desks.
+  function department(i) {
+    const c = colors[i],
+      t = types[i],
+      tint = tints[i],
+      members = occupants[i],
+      n = Math.min(32, members.length);
+    const attendees = options.attendees || [];
+    function feature(t, x, y, c) {
+      if (t === 14) {
+        table(x, y + 1, 3, 1.7);
+        prop(x + 4, y + 1, "library");
+        return;
+      }
+      if (t === 15) {
+        board(x, y, 1);
+        table(x, y + 2, 3, 1.6);
+        return;
+      }
+      if (t === 16 || t === 17) {
+        for (let a = 0; a < 3; a++)
+          prop(x + a * 1.5, y + 1, t === 16 ? "server" : "boxes");
+        return;
+      }
+      if (t === 12) {
+        table(x + 0.35, y + 1.5, 3.7, 1.7);
+        for (let j of [1, 2.3, 3.5])
+          for (let b of [0.9, 3.9])
+            put(x + j, y + b, () => chair(x + j, y + b, c));
+        return;
+      }
+      if (t === 13 || t === 1) {
+        rug(x - 0.3, y - 0.3, 4.6, 2.35, c);
+        prop(x + 1.6, y + 1, "film");
+        lamp(x + 3.6, y + 0.6);
+        return;
+      }
+      if (t === 2) {
+        vault(x - 0.25, y - 0.25);
+        prop(x + 2.5, y + 0.5, "vault");
+        return;
+      }
+      if (t === 3 || t === 5) {
+        couch(x + 0.5, y + 0.55, c);
+        tree(x + 3.5, y + 0.25);
+        return;
+      }
+      if (t === 4 || t === 11) {
+        board(x + 0.3, y + 0.2, 2);
+        return;
+      }
+      for (let a = 0; a < 3; a++)
+        prop(
+          x + 0.2 + a * 1.35,
+          y + 0.35,
+          {
+            0: "server",
+            6: "library",
+            7: "boxes",
+            8: "tools",
+            9: "lock",
+            10: "library",
+          }[t] || "library",
+        );
+    }
+
+    slab(0, 0, 24, 24, -17, 10, ink);
+    slab(0, 0, 24, 24, -7, 8, "#c18e70");
+    floorTile(0, 0, 24, 24, "#e6c6a3");
+    windowRun(0, 0, 24, 1);
+    windowRun(0, 0, 24, -1);
+
+    function floorRoom(x, y, w, h, col) {
+      floorTile(x, y, w, h, col);
+      slab(x, y, w, 0.14, 1, 2, c);
+      slab(x, y, 0.14, h, 1, 2, c);
+    }
+    function glass(x, y, w, h) {
+      if (x) wall(x, y, h, -1, 1, true);
+      if (y) wall(x, y, w, 1, 1, true);
+      wall(x + w, y, h, -1, 0, true);
+      wall(x, y + h, w, 1, 0, true);
+    }
+    let pods = [
+      [0, 0],
+      [11, 0],
+      [0, 10],
+      [11, 10],
+    ];
+    for (let [p, [x, y]] of pods.entries()) {
+      floorRoom(x, y, 9, 8, p === 0 || p === 3 ? tint : shade(tint, 9));
+      glass(x, y, 9, 8);
+      let count = Math.floor(n / 4) + (p < n % 4 ? 1 : 0);
+      let idsHere = Array.from({ length: count }, (_, m) => p + 4 * m);
+      if (p === 0 || p === 3) tree(x + 0.65, y + 0.8);
+      if (p === 1 || p === 2) lamp(x + 0.7, y + 0.8);
+      if (count <= 4) {
+        if (p === 0) feature(t, x + 1.25, y + 0.95, c);
+        else if (p === 1) {
+          board(x + 2.7, y + 0.7, t % 4);
+          prop(x + 7.7, y + 1, t === 0 ? "tools" : "library");
+        } else if (p === 2) {
+          couch(x + 1.7, y + 1.2, c);
+          table(x + 1.8, y + 2.1, 2, 1);
+          tree(x + 7.7, y + 1);
+        } else {
+          prop(x + 1.4, y + 1, t === 2 ? "vault" : "library");
+          prop(x + 2.7, y + 1, t === 0 ? "server" : "library");
+          board(x + 4.8, y + 0.65, t % 4);
+        }
+      }
+      if (!count) {
+        rug(x + 1, y + 4, 6.9, 2.9, shade(tint, -21));
+        table(x + 2.7, y + 4.6, 3.5, 1.5);
+      }
+      for (let [m, id] of idsHere.entries()) {
+        const a = x + 1.5 + (m % 4) * 2,
+          b = y + (m < 4 ? 5.5 : 1.5);
+        station(a, b, -1, t === 0 && p === 1 ? "tools" : desk(t), c, null);
+        const person = members[id],
+          attendance = attendees.indexOf(person.id);
+        const sx = a,
+          sy = b + 1;
+        put(sx, sy, () => chair(sx, sy, shade(c, -10)));
+        if (attendance >= 0) continue;
+        const start = Math.floor(sx) + 24 * Math.floor(sy);
+        const route = [start, start + 24];
+        const target = x + (m < 4 ? 4 : 8);
+        while (route.at(-1) % 24 !== target)
+          route.push(route.at(-1) + Math.sign(target - (route.at(-1) % 24)));
+        route.push(route.at(-1) + (m < 4 ? 24 : 1));
+        const hit = { person, x: 0, y: 0 };
+        hits.push(hit);
+        actors.push({
+          hit,
+          x: sx,
+          y: sy,
+          color: c,
+          route,
+          side: -1,
+          homeSide: -1,
+        });
+      }
+    }
+    floorRoom(21, 0, 3, 18, shade(tint, -4));
+    for (let row of [0, 6, 12]) {
+      wall(21, row, 6, -1, 1, true);
+      if (row) wall(21, row, 3, 1, 0, false);
+      for (let a of [1, 2.45, 3.9])
+        prop(
+          23,
+          row + a,
+          {
+            0: row === 0 ? "server" : "tools",
+            1: "library",
+            2: "vault",
+            7: "boxes",
+            10: "tools",
+            15: "library",
+          }[t] || "library",
+        );
+    }
+    wall(21, 18, 3, 1, 0);
+    floorRoom(0, 19, 8, 5, "#b6dcd4");
+    glass(0, 19, 8, 5);
+    table(1.8, 20.65, 4.6, 1.55);
+    for (let a of [2.2, 3.45, 4.7, 5.95])
+      for (let b of [20.06, 22.88]) put(a, b, () => chair(a, b, "#54817e"));
+    tree(0.6, 23.3);
+    tree(7.4, 19.75);
+    floorRoom(9, 19, 6, 5, "#f5d9a6");
+    wall(9, 19, 5, -1, 0, true);
+    wall(15, 19, 5, -1, 0, true);
+    put(12, 20, () => {
+      slab(10, 19.86, 4, 0.28, 0, 5, "#986552");
+      panel(10, 20, 4, 1, 80, 37, "#b2774d");
+      for (let f = 0; f < 10; f++) {
+        let X = 10.24 + (f % 5) * 0.72,
+          z = f < 5 ? 23 : 9;
+        plane(
+          X,
+          20,
+          z,
+          1,
+          11,
+          11,
+          ["#ffefa1", "#f5ac94", "#b6dfd3", "#fff0e0"][f % 4],
+        );
+        plane(X + 0.2, 20, z + 10, 1, 3, 2, ink);
+      }
+    });
+    tree(9.6, 23.3);
+    lamp(14.4, 20);
+    table(11, 22.4, 2.4, 1);
+    floorRoom(16, 19, 8, 5, "#efc3a5");
+    wall(16, 19, 5, -1, 1, true);
+    wall(16, 19, 8, 1, 1, true);
+    rug(17, 19.7, 5.5, 3.8, "#d08d74");
+    couch(17.6, 20.5, c);
+    couch(20.1, 20.5, c);
+    table(18.3, 21.55, 3, 1.15);
+    tree(23.3, 23.2);
+    lamp(22.8, 20.6);
+    for (let [x, y] of [
+      [9.6, 1],
+      [10.3, 17.35],
+      [0.75, 9.2],
+      [20.5, 8.65],
+    ])
+      tree(x, y);
+
+    attendees.forEach((id, index) => {
+      const person = members.find((p) => p.id === id);
+      if (!person) return;
+      const x = 2.2 + (index % 4) * 1.25,
+        y = index < 4 ? 20.06 : 22.88;
+      const hit = { person, x: 0, y: 0 };
+      hits.push(hit);
+      actors.push({
+        hit,
+        x,
+        y,
+        color: c,
+        route: [],
+        side: index < 4 ? 1 : -1,
+        homeSide: 1,
+      });
+    });
+    for (const [x, key] of [
+      [4, 12],
+      [12, 13],
+    ]) {
+      const [a, b] = O(x, 24, -50);
+      hits.push({ x: a, y: b, key });
+    }
+  }
   if (options.icon) {
     const [x, y] = O(1, 1);
     g.translate(C.width / 2 - x, C.height - 12 - y);
@@ -1047,83 +1288,87 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     return;
   }
   const m = plan.tiles;
-  const { rooms: layouts, error } = solve(m);
+  const { rooms: layouts, error } = options.room
+    ? { rooms: {}, error: null }
+    : solve(m);
   if (options.check)
     return !error && (!layouts[14] || layouts[14].seats.length === 2);
   const invalid = !!error;
   g.clearRect(0, 0, 1000, 590);
   q = [];
-  slab(0, 0, 24, 24, -18, 11, ink);
-  slab(0, 0, 24, 24, -7, 7, "#c39972");
-  floorTile(0, 0, 24, 24, "#e1c5a3");
-  windowRun(0, 0, 24, 1);
-  windowRun(0, 0, 24, -1);
-  panel(8, 0, 0, 1, 40, 55, "#55516a");
-  for (let a of [8.15, 9]) panel(a, 0, 1, 1, 17, 39, "#a5b1c0");
-  let [u, v] = O(9, 0, 46);
-  g.font = "bold 9px monospace";
-  g.fillStyle = paper;
-  g.fillText(floor + 1 + "F", u - 5, v + 3);
+  if (options.room) department(20 + options.room.slot);
+  else {
+    slab(0, 0, 24, 24, -18, 11, ink);
+    slab(0, 0, 24, 24, -7, 7, "#c39972");
+    floorTile(0, 0, 24, 24, "#e1c5a3");
+    windowRun(0, 0, 24, 1);
+    windowRun(0, 0, 24, -1);
+    panel(8, 0, 0, 1, 40, 55, "#55516a");
+    for (let a of [8.15, 9]) panel(a, 0, 1, 1, 17, 39, "#a5b1c0");
+    let [u, v] = O(9, 0, 46);
+    g.font = "bold 9px monospace";
+    g.fillStyle = paper;
+    g.fillText(floor + 1 + "F", u - 5, v + 3);
 
-  for (let j = 0; j < 144; j++) if (m[j] < -1) decor(j, m[j], plan.turns[j]);
-  for (let j = 0; j < 144; j++)
-    if (m[j] >= 0 && !fixture(m[j]))
-      floorTile(X(j) * 2, Y(j) * 2, 2, 2, tints[m[j]]);
-  for (let i of ids(m)) {
-    let a = cells(m, i),
-      c = colors[i],
-      t = types[i],
-      core = anchor(m, i);
-    if (fixture(i)) {
-      let x = X(a[0]) * 2,
-        y = Y(a[0]) * 2;
-      prop(x + 1, y + 1, i === 16 ? "server" : "boxes");
+    for (let j = 0; j < 144; j++) if (m[j] < -1) decor(j, m[j], plan.turns[j]);
+    for (let j = 0; j < 144; j++)
+      if (m[j] >= 0 && !fixture(m[j]))
+        floorTile(X(j) * 2, Y(j) * 2, 2, 2, tints[m[j]]);
+    for (let i of ids(m)) {
+      let a = cells(m, i),
+        c = colors[i],
+        t = types[i],
+        core = anchor(m, i);
+      if (fixture(i)) {
+        let x = X(a[0]) * 2,
+          y = Y(a[0]) * 2;
+        prop(x + 1, y + 1, i === 16 ? "server" : "boxes");
 
-      let [u, v] = O(x + 1, y + 1, i === 16 ? 54 : 38);
-      hits.push({ x: u, y: v, key: i });
-      continue;
-    }
-    let edges = a.flatMap((j) =>
-      near(j)
-        .map((n, d) => ({ j, n, d }))
-        .filter((e) => m[e.n] !== i),
-    );
-
-    for (let e of edges) {
-      let { j, d, n } = e;
-      if (
-        (n < 0 && d % 2 === 0) ||
-        (n >= 0 && m[n] >= 0 && !fixture(m[n]) && d % 2 === 0)
-      )
+        let [u, v] = O(x + 1, y + 1, i === 16 ? 54 : 38);
+        hits.push({ x: u, y: v, key: i });
         continue;
-      let x = 2 * X(j) + (d === 1 ? 2 : 0),
-        y = 2 * Y(j) + (d === 3 ? 2 : 0);
-      wall(
-        x,
-        y,
-        2,
-        d < 2 ? -1 : 1,
-        d % 2 ? 0 : 1,
-        !invalid && j === tile(layouts[i].door.n) && d === layouts[i].door.d,
+      }
+      let edges = a.flatMap((j) =>
+        near(j)
+          .map((n, d) => ({ j, n, d }))
+          .filter((e) => m[e.n] !== i),
       );
+
+      for (let e of edges) {
+        let { j, d, n } = e;
+        if (
+          (n < 0 && d % 2 === 0) ||
+          (n >= 0 && m[n] >= 0 && !fixture(m[n]) && d % 2 === 0)
+        )
+          continue;
+        let x = 2 * X(j) + (d === 1 ? 2 : 0),
+          y = 2 * Y(j) + (d === 3 ? 2 : 0);
+        wall(
+          x,
+          y,
+          2,
+          d < 2 ? -1 : 1,
+          d % 2 ? 0 : 1,
+          !invalid && j === tile(layouts[i].door.n) && d === layouts[i].door.d,
+        );
+      }
+      if (!core) continue;
+      let [x, y, r] = core;
+      if (!invalid) for (let obj of layouts[i].objects) obj();
+      let [a1, b1] = O(x + r, y + r, 35 + 10 * r);
+      if (i === 20) b1 -= 46;
+      else if (i === 24) b1 += 36;
+      else if ([21, 22, 23, 14].includes(i)) b1 -= 22;
+
+      hits.push({
+        x: a1,
+        y: b1,
+        key: i,
+        team: groups[keys.indexOf(i)]?.team,
+        color: c,
+      });
     }
-    if (!core) continue;
-    let [x, y, r] = core;
-    if (!invalid) for (let obj of layouts[i].objects) obj();
-    let [a1, b1] = O(x + r, y + r, 35 + 10 * r);
-    if (i === 20) b1 -= 46;
-    else if (i === 24) b1 += 36;
-    else if ([21, 22, 23, 14].includes(i)) b1 -= 22;
-
-    hits.push({
-      x: a1,
-      y: b1,
-      key: i,
-      team: groups[keys.indexOf(i)]?.team,
-      color: c,
-    });
   }
-
   // Cache the floor and windows. Depth-sort furniture, walls and walkers
   // together each time an employee changes position.
   const motion = idleWalks(actors);
@@ -1176,6 +1421,13 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
         Math.floor((y - 65) / 40 + (x - 500) / 80),
         Math.floor((y - 65) / 40 - (x - 500) / 80),
       );
+      if (options.room) {
+        const localX = (y - 65) / 20 + (x - 500) / 40,
+          z = (y - 65) / 20 - (x - 500) / 40;
+        if (z >= 19 && z < 24 && localX >= 0 && localX < 15)
+          return hits.find((h) => h.key === (localX < 8 ? 12 : 13));
+        return;
+      }
       return hits.find((h) => h.key !== undefined && h.key === m[j]);
     },
   };

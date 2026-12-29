@@ -51,3 +51,11 @@ In the company overview, hover over a walking employee to hold the target still.
 The animation uses desk routes through the room door to the adjacent corridor and back. Up to three employees walk simultaneously on the visible floor. A paused walker keeps their route reserved. This is local visual activity only. Department interiors still use the earlier short idle animation pending milestone1.5.
 
 The native test creates an isolated company of 16 departments and 55 employees over four floors. See test-results/walking.png and test-results/motion-scale.png. The motion unit test checks shared routes, waiting order, return to seat and the concurrency limit.
+
+## milestone1.5 · Department interiors
+
+Enter a department using its sign or Organization. The interior has four work areas on a single plane, a meeting room, a bulletin board, a lounge and themed storage. The team meter shows occupancy out of 32. Existing larger teams retain their entire roster, with the first 32 represented on the floor. Additional hires are blocked at capacity.
+
+Select Meetings or the meeting room sign, enter a topic and seat one to eight team members. Their meeting status and reserved seats persist until End meeting. Meetings are local seating sessions and do not invoke AI. Board stores informal notes separately from tasks. An owner may select a team member as the displayed author. Notes and meetings are scoped to a department and persist in SQLite schema version 3.
+
+The isolated native review captures Marketing (1), Design (8), Research (16) and Engineering (32) as test-results/team-1.png, team-8.png, team-16.png and team-32.png. Also inspect team-meeting.png and team-board.png. Check the eight-person attendance limit, persisted session and bilingual memo after restart, returning attendees to desks and removing the memo.

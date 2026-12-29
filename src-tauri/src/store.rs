@@ -8,6 +8,23 @@ use serde_json::{json, Value};
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Action {
     Load,
+    Post {
+        team: i64,
+        author: Option<i64>,
+        body: String,
+    },
+    Remove {
+        team: i64,
+        id: i64,
+    },
+    Meet {
+        team: i64,
+        topic: String,
+        attendees: Vec<i64>,
+    },
+    End {
+        team: i64,
+    },
     Plan {
         revision: i64,
         floors: Vec<plan::Floor>,
@@ -48,7 +65,7 @@ pub fn open(path: &std::path::Path) -> rusqlite::Result<Connection> {
     let mut db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version < 2 {
+    if version < 3 {
         if existing {
             let backup = path.with_extension(format!("before-layout-{}.db", std::process::id()));
             db.execute("VACUUM INTO ?1", [backup.to_string_lossy().as_ref()])?;
@@ -58,7 +75,10 @@ pub fn open(path: &std::path::Path) -> rusqlite::Result<Connection> {
             tx.execute_batch(include_str!("schema.sql"))?;
             tx.execute_batch(include_str!("layout.sql"))?;
         }
-        tx.execute_batch("CREATE TABLE floor_plan (revision INTEGER NOT NULL,floors TEXT); INSERT INTO floor_plan VALUES(0,NULL); PRAGMA user_version=2;")?;
+        if version < 2 {
+            tx.execute_batch("CREATE TABLE floor_plan (revision INTEGER NOT NULL,floors TEXT); INSERT INTO floor_plan VALUES(0,NULL); PRAGMA user_version=2;")?;
+        }
+        tx.execute_batch(include_str!("department.sql"))?;
         tx.commit()?;
     }
     Ok(db)
@@ -73,7 +93,70 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
     let tx = db
         .transaction_with_behavior(TransactionBehavior::Immediate)
         .map_err(sql)?;
+    let member = |team: i64, id: i64| -> Result<(), &'static str> {
+        if tx
+            .query_row(
+                "SELECT EXISTS(SELECT 1 FROM employee WHERE team=? AND id=?)",
+                params![team, id],
+                |r| r.get::<_, bool>(0),
+            )
+            .map_err(sql)?
+        {
+            Ok(())
+        } else {
+            Err("invalid")
+        }
+    };
     match action {
+        Action::Post { team, author, body } => {
+            let text = body.trim();
+            if text.is_empty() || text.chars().count() > 500 || text.contains('\0') {
+                return Err("invalid");
+            }
+            if let Some(id) = author {
+                member(team, id)?;
+            }
+            tx.execute(
+                "INSERT INTO memo(team,author,body) VALUES(?,?,?)",
+                params![team, author, text],
+            )
+            .map_err(sql)?;
+        }
+        Action::Remove { team, id } => {
+            if tx
+                .execute("DELETE FROM memo WHERE team=? AND id=?", params![team, id])
+                .map_err(sql)?
+                != 1
+            {
+                return Err("stale");
+            }
+        }
+        Action::Meet {
+            team,
+            topic,
+            attendees,
+        } => {
+            let text = topic.trim();
+            if text.is_empty()
+                || text.chars().count() > 100
+                || text.chars().any(char::is_control)
+                || !(1..=8).contains(&attendees.len())
+            {
+                return Err("invalid");
+            }
+            for (index, &id) in attendees.iter().enumerate() {
+                if attendees[..index].contains(&id) {
+                    return Err("invalid");
+                }
+                member(team, id)?;
+            }
+            if tx.execute("INSERT INTO meeting(team,topic,attendees) VALUES(?,?,?) ON CONFLICT DO NOTHING",params![team,text,json!(attendees).to_string()]).map_err(sql)?==0{return Err("stale")}
+        }
+        Action::End { team } => {
+            tx.execute("DELETE FROM meeting WHERE team=?", [team])
+                .map_err(sql)?;
+        }
+
         Action::Load => (),
         Action::Plan {
             revision,
@@ -144,6 +227,15 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
             if look > 7 {
                 return Err("invalid");
             }
+            if tx
+                .query_row("SELECT count(*) FROM employee WHERE team=?", [team], |r| {
+                    r.get::<_, usize>(0)
+                })
+                .map_err(sql)?
+                >= 32
+            {
+                return Err("full");
+            }
             tx.execute("INSERT INTO employee(name,role,look,team,seat) SELECT ?1,?2,?3,?4,coalesce(max(seat)+1,0) FROM employee WHERE team=?4",params![clean(&name)?,clean(&role)?,look,team]).map_err(sql)?;
         }
     }
@@ -161,6 +253,8 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
     result["floors"] =
         serde_json::from_str(floors.as_deref().unwrap_or("null")).map_err(|_| "storage")?;
     for (key,query) in [
+        ("notes","SELECT json_object('id',id,'team',team,'author',author,'body',body,'created',created) FROM memo ORDER BY id DESC"),
+        ("meetings","SELECT json_object('team',team,'topic',topic,'attendees',json(attendees)) FROM meeting ORDER BY team"),
         ("executives","SELECT json_object('role',role,'look',look) FROM executive ORDER BY role DESC"),
         ("teams","SELECT json_object('id',id,'name',name,'theme',theme,'slot',slot) FROM department JOIN placement ON team=id ORDER BY slot"),
         ("people","SELECT json_object('id',id,'team',team,'seat',seat,'name',name,'role',role,'look',look) FROM employee ORDER BY id"),
@@ -179,6 +273,52 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn room_limits_and_team_boundaries() {
+        let mut db = open(std::path::Path::new(":memory:")).unwrap();
+        for slot in 0..2 {
+            run(
+                &mut db,
+                Action::Department {
+                    name: format!("Team {slot}"),
+                    slot,
+                    theme: 1,
+                },
+            )
+            .unwrap();
+        }
+        let hire = || Action::Employee {
+            team: 1,
+            name: "A".into(),
+            role: "Engineer".into(),
+            look: 1,
+        };
+        for _ in 0..32 {
+            run(&mut db, hire()).unwrap();
+        }
+        assert_eq!(run(&mut db, hire()), Err("full"));
+        let meet = |team, attendees| Action::Meet {
+            team,
+            attendees,
+            topic: "Review".into(),
+        };
+        assert_eq!(run(&mut db, meet(2, vec![1])), Err("invalid"));
+        assert_eq!(run(&mut db, meet(1, vec![1, 1])), Err("invalid"));
+        assert_eq!(run(&mut db, meet(1, (1..=9).collect())), Err("invalid"));
+        assert_eq!(
+            run(
+                &mut db,
+                Action::Post {
+                    team: 2,
+                    author: Some(1),
+                    body: "Hi".into()
+                }
+            ),
+            Err("invalid")
+        );
+        run(&mut db, meet(1, (1..=8).collect())).unwrap();
+        assert_eq!(run(&mut db, meet(1, vec![2])), Err("stale"));
+    }
     #[test]
     fn migrate_old_office() {
         let path = std::env::temp_dir().join(format!("pf-old-{}.db", std::process::id()));
