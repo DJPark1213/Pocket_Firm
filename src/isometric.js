@@ -840,6 +840,16 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           let x = fx(n),
             y = fy(n);
           if (inside(adj(n)[0]) && inside(adj(n)[2])) continue;
+          // Floor clearance alone can still put a tall prop in front of a seated face.
+          const [u, v] = O(x + 1, y + 1);
+          if (
+            t !== 14 &&
+            seats.some((seat) => {
+              const [sx, sy] = O(...pos(seat));
+              return v > sy && v - sy < 48 && Math.abs(sx - u) < 34;
+            })
+          )
+            continue;
           let big = [n, cell(x + 1, y), cell(x, y + 1), cell(x + 1, y + 1)];
           if ([1, 13, 4, 11].includes(t))
             big.push(
@@ -1408,6 +1418,23 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     flush();
   }
   render();
+  if (!options.room && options.animate) {
+    // Keep department signs clear of the initial desk positions.
+    for (const h of hits.filter((h) => h.team)) {
+      const radius = Math.min(94, 26 + h.team.name.length * 4);
+      const fits = (y) =>
+        y > 12 &&
+        y < 570 &&
+        !hits.some(
+          (other) =>
+            other !== h &&
+            Math.abs(y - other.y) < (other.person ? 31 : 26) &&
+            Math.abs(h.x - other.x) < radius + (other.person ? 14 : 50),
+        );
+      const shift = [0, -30, 30, -55, 55].find((d) => fits(h.y + d));
+      h.y += shift ?? 0;
+    }
+  }
   return {
     tick(dt, paused) {
       if (!motion.advance(dt, paused)) return false;

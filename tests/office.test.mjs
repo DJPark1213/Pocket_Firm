@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -15,7 +16,7 @@ const output = resolve("test-results");
 await mkdir(output, { recursive: true });
 const tmp = await mkdtemp(join(output, "company-"));
 const logs = [];
-async function start(run, root = tmp, audio = false) {
+async function start(run, root = tmp, audio = false, trace = true) {
   // An isolated WebView2 profile and SQLite location keep automation away from the real company.
   const server = createServer();
   server.listen(0, "127.0.0.1");
@@ -64,23 +65,43 @@ async function start(run, root = tmp, audio = false) {
     }
     assert.ok(page, "Expected the embedded Pocket Firm webview");
     page.setDefaultTimeout(5000);
-    page.on("pageerror", (e) => console.error(e));
+    const errors = [],
+      external = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.context().route("**/*", (route) => {
+      const url = new URL(route.request().url());
+      if (
+        ["http:", "https:", "ws:", "wss:"].includes(url.protocol) &&
+        !["tauri.localhost", "ipc.localhost"].includes(url.hostname)
+      ) {
+        external.push(url.hostname);
+        return route.abort();
+      }
+      return route.continue();
+    });
+    await page.reload();
     page.on("console", (msg) => {
       if (msg.type() === "error") console.error(msg.text());
     });
     await page.setViewportSize(viewport);
-    await page.context().tracing.start({ screenshots: true, snapshots: true });
+    if (trace)
+      await page
+        .context()
+        .tracing.start({ screenshots: true, snapshots: true });
     try {
       await page.locator(".board").waitFor();
-      await run(page);
+      await run(page, child.pid);
+      assert.deepEqual(errors, []);
+      assert.deepEqual(external, []);
     } catch (e) {
       console.log(await page.locator("body").innerText());
       await page.screenshot({ path: join(output, "failure.png") });
       throw e;
     } finally {
-      await page
-        .context()
-        .tracing.stop({ path: join(output, "trace-" + Date.now() + ".zip") });
+      if (trace)
+        await page
+          .context()
+          .tracing.stop({ path: join(output, "trace-" + Date.now() + ".zip") });
     }
   } finally {
     await conn?.close();
@@ -210,6 +231,12 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     await add(p, "민지", "개발자", 5);
     await p.locator(".toolbar button").first().click();
     await p.getByLabel("Product · 5").waitFor();
+    for (const name of ["Mia", "Jules", "Finn", "Luna"])
+      await p
+        .locator(".sprite")
+        .and(p.getByLabel(name, { exact: true }))
+        .waitFor();
+    assert.equal(await p.locator('.sprite[aria-label="민지"]').count(), 0);
     const mia = p.getByLabel("Mia", { exact: true });
     const position = (el) =>
       el.evaluate((node) => node.style.left + "," + node.style.top);
@@ -312,6 +339,13 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
       await page.goto(pathToFileURL(source).href);
       await page.locator("#labels button").first().waitFor();
       await shot(page, "approved");
+      await page
+        .locator("#labels button")
+        .filter({ hasText: "Engineering" })
+        .first()
+        .click();
+      await page.locator("#roomBar").waitFor();
+      await shot(page, "approved-team");
       await writeFile(
         join(output, "overview-review.html"),
         "<!doctype html><meta charset=utf-8><title>Pocket Firm · Overview</title><style>body{background:#20192d;color:#fff1ce;font:16px system-ui;margin:2%}main{display:flex;gap:1%}section{width:49%}img{width:100%}</style><h2>Company overview · 1440 × 900</h2><p>Click either image for full size. The native build uses a separate test company.</p><main><section>Approved HTML<a href=approved.png><img src=approved.png></a></section><section>Native Windows build<a href=lobby.png><img src=lobby.png></a></section></main>",
@@ -680,7 +714,10 @@ test(
         assert.equal(await editor.inputValue(), "");
         await editor.fill("Group only");
         await editor.press("Enter");
-        await p.getByText("Group only", { exact: true }).waitFor();
+        await p
+          .getByRole("log")
+          .getByText("Group only", { exact: true })
+          .waitFor();
         await p.getByLabel("Recipient").selectOption("person:1");
         assert.equal(await editor.inputValue(), "Keep my draft");
         await p.locator(".composer [type=file]").setInputFiles({
@@ -689,10 +726,16 @@ test(
           buffer: Buffer.from("material text"),
         });
         await editor.press("Enter");
-        await p.getByText("Keep my draft", { exact: true }).waitFor();
+        await p
+          .getByRole("log")
+          .getByText("Keep my draft", { exact: true })
+          .waitFor();
         await editor.fill("후속 메시지");
         await click(p, "Enter ↵");
-        await p.getByText("후속 메시지", { exact: true }).waitFor();
+        await p
+          .getByRole("log")
+          .getByText("후속 메시지", { exact: true })
+          .waitFor();
         assert.equal(await p.locator(".bubble").count(), 2);
         await shot(p, "conversation");
         await click(p, "Voice");
@@ -751,8 +794,151 @@ test(
         () => document.querySelector("audio").currentTime > 0,
       );
       await p.getByLabel("Recipient").selectOption("team:1");
-      await p.getByText("Group only", { exact: true }).waitFor();
+      await p
+        .getByRole("log")
+        .getByText("Group only", { exact: true })
+        .waitFor();
       assert.equal(await p.locator(".bubble").count(), 1);
     }, root);
+  },
+);
+test(
+  "matched isometric review and offline recovery",
+  { timeout: 100000 },
+  async () => {
+    const root = await mkdtemp(join(output, "review-"));
+    await start(
+      async (p, id) => {
+        const action = (action) =>
+          p.evaluate(
+            (action) => window.__TAURI_INTERNALS__.invoke("office", { action }),
+            action,
+          );
+        const names = [
+          "Engineering",
+          "Marketing & Growth",
+          "Research",
+          "Design",
+          "Finance",
+        ];
+        for (const [slot, name] of names.entries()) {
+          const next = await action({
+            kind: "department",
+            slot,
+            name,
+            theme: [1, 3, 2, 4, 5][slot],
+          });
+          for (let i = 0; i < [16, 10, 7, 6, 8][slot]; i++)
+            await action({
+              kind: "employee",
+              name: [
+                "Minji",
+                "Kai",
+                "Ari",
+                "Jules",
+                "Noor",
+                "Ash",
+                "Yuna",
+                "Finn",
+                "Mia",
+                "Leo",
+                "Jae",
+                "Ava",
+                "Jin",
+                "Max",
+                "Sora",
+                "Eli",
+              ][i],
+              team: next.teams[slot].id,
+              role: name + " specialist",
+              look: (i + slot) % 8,
+            });
+        }
+        await p.reload();
+        const sign = p.getByLabel("Engineering · 16", { exact: true });
+        await sign.waitFor();
+        const metrics = {};
+        const sample = async (key) => {
+          if (!process.env.PF_PROFILE) return;
+          await wait(800);
+          metrics[key] = JSON.parse(
+            execFileSync(
+              "powershell.exe",
+              [
+                "-NoProfile",
+                "-File",
+                resolve("tests/measure-office.ps1"),
+                "-AppId",
+                String(id),
+              ],
+              { encoding: "utf8", windowsHide: true },
+            ),
+          );
+        };
+        await shot(p, "native-overview");
+        await sample("overview");
+        await sign.click();
+        await p.locator(".room .sprite").first().waitFor();
+        await shot(p, "native-team");
+        await sample("department");
+        await p.locator(".toolbar button").first().click();
+        await p.locator(".planLaunch").click();
+        await sample("planner");
+        if (process.env.PF_PROFILE)
+          await writeFile(
+            join(output, "performance.json"),
+            JSON.stringify(metrics, null, 2),
+          );
+        await p.getByRole("button", { name: "Cancel", exact: true }).click();
+        const state = await snapshot(p);
+        const tiles = Array(144).fill(-1);
+        tiles[112] = 16;
+        tiles[113] = 17;
+        for (const j of [130, 131, 142, 143]) tiles[j] = 14;
+        const plan = {
+          kind: "plan",
+          floors: [{ name: "QA", tiles, turns: Array(144).fill(0) }],
+          revision: state.revision,
+          additions: [],
+        };
+        await assert.rejects(
+          action({ ...plan, revision: state.revision - 1 }),
+          /stale/,
+        );
+        for (const j of [118, 119, 129, 141]) tiles[j] = -2;
+        await assert.rejects(action(plan), /layout/);
+        assert.deepEqual(await snapshot(p), state);
+        for (const [width, height] of [
+          [900, 640],
+          [1280, 720],
+          [1920, 1080],
+        ]) {
+          await p.setViewportSize({ width, height });
+          for (const ko of [true, false]) {
+            await p
+              .getByText(ko ? "한국어" : "English", { exact: true })
+              .click();
+            await p
+              .locator(ko ? "html[lang=ko]" : "html[lang=en]")
+              .waitFor({ state: "attached" });
+            await p.locator(".planLaunch").waitFor();
+            assert.ok(
+              await p.evaluate(() =>
+                [
+                  document.body,
+                  ...document.querySelectorAll(
+                    "header,.composeRow,.toolbar,.stage,aside",
+                  ),
+                ].every((el) => el.scrollWidth <= el.clientWidth + 1),
+              ),
+            );
+            if (width === 900 && ko) await shot(p, "compact-ko");
+          }
+        }
+      },
+      root,
+      false,
+      !process.env.PF_PROFILE,
+    );
   },
 );

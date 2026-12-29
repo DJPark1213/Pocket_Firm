@@ -20,7 +20,7 @@ fn adjacent(j: usize) -> impl Iterator<Item = usize> {
     [
         j.checked_sub(12),
         (j < 132).then_some(j + 12),
-        j.checked_sub(1).filter(|_| j % 12 != 0),
+        j.checked_sub(1).filter(|_| !j.is_multiple_of(12)),
         (j % 12 != 11).then_some(j + 1),
     ]
     .into_iter()

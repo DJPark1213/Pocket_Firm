@@ -1,34 +1,46 @@
-# milestone1 · Windows office review
+# milestone1 · Windows acceptance review
 
-Awaiting owner visual review. Pool icon revision, build 0.1.0 at 095159a2548c11736c322432de35d4f71bd79ba7. The original build at c136f11 remains available as PocketFirm-milestone1.exe. The updated executable embeds ten icon sizes and shows Pool in the office header. Approximately seven minutes elapsed from initial Cargo project creation to comparison capture, excluding setup and review. No model calls or paid tests. Accepted milestones remain 0/5 for MVP and 0/11 overall.
+**Automated checks passed. Owner visual decision pending.** Open the [nine-view comparison](../test-results/milestone1-review.html) and select Company and Engineering first. Click an image to expand it. The report embeds isolated test screenshots and stays outside Git. The [Windows development build](../src-tauri/target/debug/pocket-firm.exe) opens the local company.
 
-Open the local [comparison](../test-results/review.html) and toggle full width to judge labels, paths and sidebar placement. The [Windows development build](../test-results/PocketFirm-milestone1-Pool.exe) opens an empty company on first use. Use the footer to add a department and employee. Click a sign to enter, return to the lobby and click a walking employee. Close the sidebar to resume movement. Switch languages and reopen the app.
+## milestone1.7 · Final verification
 
-## Verification
+- AC006 passed. The fifth employee appears in the full roster and department count while four named representatives remain visible in the overview. Appearance, seating, department membership and the language selection survived restart.
+- AC078 navigation passed in English and Korean. The owner decides whether to accept the visual direction. Review layout legibility, office movement, sidebar placement and chat discoverability. The comparison covers both reference generations at 1440 × 900 with default zoom. The matched study uses 47 employees and two executive characters. The original grid comparison uses eight departments and 19 employees. No sample activity was imported into the live company.
+- Five Rust tests and seven Node tests passed. The Windows suite blocks and checks for external web requests during tested flows. No model calls were needed. It exercises invalid and stale floor plan rejection, rollback, restart, the 55-employee fixture, 32-person capacity, meetings, notes, attachment bytes, conversation isolation and simulated microphone playback. Physical microphone permission and recording remain a device check. The app has no live AI execution or message delivery in this milestone.
+- Checked both languages at 900 × 640, 1280 × 720 and 1920 × 1080 in addition to the review viewport. A rack partially obscured a seated engineer. The renderer now checks projected clearance for tall props and adjusts signs around seated employees. Custom layouts still need visual judgment.
+- A separate private SQLite snapshot opened twice with the roster and employee inspector. Its database hash stayed identical. No screenshots or traces were taken of that copy. The temporary database was removed.
 
-- TypeScript, Vite build, Rust tests and Clippy passed. The Windows test used a separate SQLite company and real WebView2 interactions. No owner records were imported.
-- AC006 passed. Eight departments and 19 profiles reproduced the reference population. Adding 민지 raised Product to five with four visible in the lobby. The fifth profile opened from the roster. All 20 profiles, appearance, seats, department links, Korean language and company name survived restart. Duplicate department rejection and overflow navigation passed.
-- AC078 navigation passed. Selecting Mia paused her animation and closing the sidebar resumed it. See [selection](../test-results/selected.png) and [Korean after restart](../test-results/korean.png). Owner judgment of visual quality remains open. Creation controls replace the reference chat composer. Movement stays near desks. Profile editing, removal, AI work and installation are outside this build.
+## Performance sample
 
-## Local evidence and reproduction
+Windows debug build, 32 logical processors, seven app and WebView2 processes, trace recording disabled. Each view was sampled for about 6.7 seconds without user interaction. CPU is normalized to total logical processors. Memory is end-of-sample private committed memory. GPU is the highest individual process engine counter among five readings. These short samples do not establish a peak, a leak or a hardware requirement.
 
-Evidence stays outside Git. At 1440 × 900 with default zoom, the comparison pairs the lobby and first department with PocketFirm-Office-Reference.html. Reference SHA-256 is 9b47b8269a2d5426c7f2e8ae17a32e9eae2edc77b345893116df5a4b28026712. Executable SHA-256 is 1F14113E2331F5EACF033788B2B758061EC471990AD70AF893AD70FEC24ADE40.
+| View | CPU | Private memory | Highest GPU reading |
+| --- | ---: | ---: | ---: |
+| Overview | 0.11% | 255.8 MiB | 2% |
+| Engineering | 0.07% | 322.6 MiB | 3% |
+| Planner | 0.00% rounded | 364.2 MiB | 0% |
 
-Under test-results, company-Cr4ADi/before.json and after.json both hash to 1FAAFEFCF954A88E57E72377235670430C26497A93B199231759BFDCA1D55C9B. Interaction recordings are trace-1798507870724.zip and trace-1798507872717.zip. Open either with npx.cmd playwright show-trace followed by its path. Preserve this folder before rerunning since screenshots are replaced.
+## Evidence and reproduction
 
-On Windows with Node 22, Rust 1.95 MSVC, Visual Studio C++ tools and WebView2, run from the repository root. Omit Chromium installation and OFFICE_REFERENCE for application-only checks.
+- Executable SHA-256 E46E7F0542EB58E45BDA12E1B7E71DB7225FF660DD9088F5B2C298298C84197D.
+- Original HTML SHA-256 9b47b8269a2d5426c7f2e8ae17a32e9eae2edc77b345893116df5a4b28026712. The isometric reference fingerprint is recorded below.
+- Both test-results/company-ICIasT/before.json and after.json have SHA-256 5C01755E59A90A3348C5768DC3CA9EDAC7BA15B16FF8817EFBF60708C987FDA4. Native interaction traces include trace-1798521273226.zip and trace-1798521275296.zip under test-results. Open them locally with the Playwright trace viewer.
+- Build on Windows with the locked dependencies, WebView2, MSVC and Playwright Chromium. Close the development executable before rebuilding. The optional profiler uses Windows GPU performance counters. Preserve the current report before regenerating.
 
-```powershell
+~~~powershell
 npm.cmd ci
 npm.cmd run build
+cargo fmt --manifest-path src-tauri/Cargo.toml --check
+cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
 cargo test --locked --manifest-path src-tauri/Cargo.toml
 cargo build --locked --manifest-path src-tauri/Cargo.toml --features custom-protocol
-npx.cmd playwright install chromium
-$env:OFFICE_REFERENCE = "$HOME\Downloads\PocketFirm-Office-Reference.html"
+$env:OFFICE_REFERENCE = "$HOME/Downloads/PocketFirm-Office-Reference.html"
+$env:FIRM_REFERENCE = "test-results/firm.html"
+$env:PF_PROFILE = "1"
 npm.cmd test
-```
+node tests/review.mjs
+~~~
 
-For recovery, close the app and preserve the entire %LOCALAPPDATA%\com.pocketfirm.office directory before restoring a known backup. Reopen the saved executable. The planning baseline 051f175 had no runnable office.
 
 ## Isometric overview · first visual checkpoint
 
