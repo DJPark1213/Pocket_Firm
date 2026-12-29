@@ -57,9 +57,6 @@
   margin-top: 6px;
 }
 
-#root aside:has(details[open] .providers) {
-  width: clamp(365px, 37vw, 550px);
-}
 .providers {
   container-type: inline-size;
 }

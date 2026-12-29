@@ -1411,3 +1411,44 @@ test("provider settings save and remove an isolated Windows key across restart",
     false,
   );
 });
+
+test("provider sidebar keeps the standard width", async () => {
+  await start(
+    async (p) => {
+      const click = (name) =>
+        p.getByRole("button", { name, exact: true }).click();
+      await click("Office settings");
+      const width = () =>
+        p.locator("aside").evaluate((el) => el.getBoundingClientRect().width);
+      for (const size of [viewport, { width: 900, height: 640 }]) {
+        await p.setViewportSize(size);
+        await click("General");
+        const expected = await width();
+        await click("Systems");
+        const summary = p
+          .locator("summary")
+          .filter({ hasText: "AI providers" });
+        for (const action of [
+          async () => {},
+          () => summary.click(),
+          () => summary.click(),
+          () => click("Meta AI"),
+          () => click("Meta AI Add key"),
+          () => click("Cancel"),
+          () => click("Data"),
+        ]) {
+          await action();
+          assert.equal(await width(), expected);
+          assert.ok(
+            await p
+              .locator("aside")
+              .evaluate((el) => el.scrollWidth <= el.clientWidth + 1),
+          );
+        }
+      }
+    },
+    await mkdtemp(join(output, "provider-width-")),
+    false,
+    false,
+  );
+});
