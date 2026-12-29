@@ -1,6 +1,58 @@
 // Pixel art and path solver adapted from the approved Pocket Firm office study.
 // The room keys below are local to a floor. They are never employee or team IDs.
-export function paintOffice(C, floor, groups, executives) {
+
+export function initialFloors(teams) {
+  let maps = [
+    [
+      "AAAA.BBBB.RR",
+      "AAAA.BBBB.RR",
+      "AAA..BBB..RR",
+      "AA........RR",
+      "AA.MMM....RR",
+      "AA.MMM.KK.DD",
+      "AA.MMM.KK.DD",
+      "...MMM.KK.DD",
+      "CCC.........",
+      "CCC.SO.EEEEE",
+      "CCCCCC.EEEEE",
+      "CCCCCC.EEEEE",
+    ].flatMap((r) =>
+      [...r].map(
+        (c) =>
+          ({
+            A: 0,
+            B: 1,
+            R: 10,
+            M: 12,
+            C: 2,
+            D: 15,
+            E: 14,
+            S: 16,
+            K: 13,
+            O: 17,
+          })[c] ?? -1,
+      ),
+    ),
+  ];
+  maps[0][107] = -7;
+  maps[0][84] = -2;
+  maps[0][9] = -3;
+
+  return Array.from(
+    { length: Math.floor((teams.at(-1)?.slot ?? 0) / 5) + 1 },
+    (_, f) => ({
+      name: f + 1 + "F",
+      turns: Array(144).fill(0),
+      tiles: maps[0].map((i) => {
+        const index = [0, 1, 10, 15, 2].indexOf(i);
+        if (index < 0) return i === 14 && f > 0 ? -1 : i;
+        const slot = f * 5 + index;
+        return teams.some((t) => t.slot === slot) ? 20 + slot : -1;
+      }),
+    }),
+  );
+}
+export function paintOffice(C, floor, groups, executives, plan, options = {}) {
   const g = C.getContext("2d"),
     ink = "#372b42",
     paper = "#fff1ce",
@@ -34,11 +86,14 @@ export function paintOffice(C, floor, groups, executives) {
       shade(c, i < 14 ? 95 : 94),
   );
   const shared = (i) => [12, 13, 16, 17].includes(i);
-  const keys = [0, 1, 10, 15, 2];
+  const keys = groups.map(({ team }) => 20 + team.slot);
   const occupants = { 14: executives };
   groups.forEach(({ team, people }, slot) => {
     const i = keys[slot];
     types[i] = [11, 0, 10, 1, 15, 2, 6, 4][team.theme];
+    const palette = [0, 1, 10, 15, 2, 3, 4, 5, 6, 8, 9, 11][team.slot % 12];
+    colors[i] = colors[palette];
+    tints[i] = tints[palette];
     occupants[i] = people;
     names[i] = team.name;
   });
@@ -957,46 +1012,19 @@ export function paintOffice(C, floor, groups, executives) {
         }
       });
   }
-  let maps = [
-    [
-      "AAAA.BBBB.RR",
-      "AAAA.BBBB.RR",
-      "AAA..BBB..RR",
-      "AA........RR",
-      "AA.MMM....RR",
-      "AA.MMM.KK.DD",
-      "AA.MMM.KK.DD",
-      "...MMM.KK.DD",
-      "CCC.........",
-      "CCC.SO.EEEEE",
-      "CCCCCC.EEEEE",
-      "CCCCCC.EEEEE",
-    ].flatMap((r) =>
-      [...r].map(
-        (c) =>
-          ({
-            A: 0,
-            B: 1,
-            R: 10,
-            M: 12,
-            C: 2,
-            D: 15,
-            E: 14,
-            S: 16,
-            K: 13,
-            O: 17,
-          })[c] ?? -1,
-      ),
-    ),
-  ];
-  maps[0][107] = -7;
-  maps[0][84] = -2;
-  maps[0][9] = -3;
-  const m = maps[0].map((i) =>
-    (keys.includes(i) && !occupants[i]) || (i === 14 && floor > 0) ? -1 : i,
-  );
+
+  if (options.icon) {
+    const [x, y] = O(1, 1);
+    g.translate(C.width / 2 - x, C.height - 12 - y);
+    decor(0, options.icon, options.turn);
+    flush();
+    return;
+  }
+  const m = plan.tiles;
   const { rooms: layouts, error } = solve(m);
-  if (error) throw new Error(error);
+  if (options.check)
+    return !error && (!layouts[14] || layouts[14].seats.length === 2);
+  const invalid = !!error;
   g.clearRect(0, 0, 1000, 590);
   q = [];
   slab(0, 0, 24, 24, -18, 11, ink);
@@ -1011,7 +1039,7 @@ export function paintOffice(C, floor, groups, executives) {
   g.fillStyle = paper;
   g.fillText(floor + 1 + "F", u - 5, v + 3);
 
-  for (let j = 0; j < 144; j++) if (m[j] < -1) decor(j, m[j]);
+  for (let j = 0; j < 144; j++) if (m[j] < -1) decor(j, m[j], plan.turns[j]);
   for (let j = 0; j < 144; j++)
     if (m[j] >= 0 && !fixture(m[j]))
       floorTile(X(j) * 2, Y(j) * 2, 2, 2, tints[m[j]]);
@@ -1050,16 +1078,16 @@ export function paintOffice(C, floor, groups, executives) {
         2,
         d < 2 ? -1 : 1,
         d % 2 ? 0 : 1,
-        j === tile(layouts[i].door.n) && d === layouts[i].door.d,
+        !invalid && j === tile(layouts[i].door.n) && d === layouts[i].door.d,
       );
     }
     if (!core) continue;
     let [x, y, r] = core;
-    for (let obj of layouts[i].objects) obj();
+    if (!invalid) for (let obj of layouts[i].objects) obj();
     let [a1, b1] = O(x + r, y + r, 35 + 10 * r);
-    if (i === 0) b1 -= 46;
-    else if (i === 2) b1 += 36;
-    else if ([1, 10, 15, 14].includes(i)) b1 -= 22;
+    if (i === 20) b1 -= 46;
+    else if (i === 24) b1 += 36;
+    else if ([21, 22, 23, 14].includes(i)) b1 -= 22;
 
     hits.push({
       x: a1,
@@ -1072,6 +1100,7 @@ export function paintOffice(C, floor, groups, executives) {
   flush();
   return {
     hits,
+    invalid,
     roomAt(x, y) {
       const j = at(
         Math.floor((y - 65) / 40 + (x - 500) / 80),

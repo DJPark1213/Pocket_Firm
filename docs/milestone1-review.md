@@ -35,3 +35,11 @@ For recovery, close the app and preserve the entire %LOCALAPPDATA%\com.pocketfir
 The approved local firm.html has SHA-256 4929307f74e5b00a2fa7916da39dd05b420f1eb6a22016f402453a9ad0908a4c. Set FIRM_REFERENCE to its path for the native office test. Compare test-results/overview-review.html at 1440 × 900. The reference uses a sample company. The native test creates an isolated company and checks the executive pair, personal appearance persistence, Away indicator, floor navigation, employee selection, localization and restart.
 
 SQLite layout version 1 adds independent team placement and executive appearances. Existing databases get a pre-migration SQLite backup alongside office.db. Five default team spaces fit each floor. Editable footprints, furniture persistence, overview walking, expanded interiors and the final application shell remain subsequent work. This checkpoint leaves milestone1 open for owner review.
+
+## milestone1.3 · Office planner
+
+Open Plan office from the overview. Rooms and Floors operate on a draft. Done returns to room selection and Apply commits the entire draft. Reset restores the saved layout and Cancel exits without saving. Hover over the drawing controls for mouse instructions. Floor one holds the executive pair and cannot be deleted. Removing a physical space preserves the department and roster. Select an unplaced team under Rooms on the destination floor to draw its new space.
+
+SQLite schema version 2 stores a revisioned floor plan with tile ownership and furniture orientation. Before the first custom plan is applied, the original quick-create flow still provides preset space. Afterwards New department opens the drawing tools. The planner validates reachability and desk fit, and storage checks room connectivity, station counts, floor access and revision consistency.
+
+Native tests exercise drag painting, minimum size, reclaiming tiles, meeting room reset, floor creation and removal, station moves, rotation, removal, undo, cancel, apply and restart. The isolated test screenshot is test-results/planner.png.

@@ -1,3 +1,4 @@
+import { Planner, floorsOf } from "./Planner";
 import { useState, useEffect, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
@@ -40,6 +41,7 @@ function App() {
     document.addEventListener("visibilitychange", change);
     return () => document.removeEventListener("visibilitychange", change);
   }, []);
+  const [planning, plan] = useState<"new" | "plan" | null>(null);
   const [floor, setFloor] = useState(0);
   const [page, setPage] = useState(0);
   const [slot, setSlot] = useState(0);
@@ -111,7 +113,8 @@ function App() {
   const { teams, people, language, name } = data;
   const room = teams.find((d) => d.id === roomId);
   const members = people.filter((p) => p.team === roomId);
-  const maxFloor = Math.floor((teams.at(-1)?.slot ?? 0) / 5);
+  const floors = floorsOf(data);
+  const maxFloor = floors.length - 1;
   const last = room ? Math.max(0, Math.ceil(members.length / 8) - 1) : maxFloor;
   const current = room ? page : floor;
   const navigate = room ? setPage : setFloor;
@@ -122,7 +125,8 @@ function App() {
   };
   const enter = (d: Team) => {
     setRoom(d.id);
-    setFloor(Math.floor(d.slot / 5));
+    const location = floors.findIndex((f) => f.tiles.includes(d.slot + 20));
+    if (location >= 0) setFloor(location);
     setPage(0);
     open("roster");
   };
@@ -170,7 +174,10 @@ function App() {
         slot,
       });
       const added = next?.teams.find((d) => d.slot === slot);
-      if (added) enter(added);
+      if (added) {
+        enter(added);
+        setFloor(Math.floor(added.slot / 5));
+      }
     } else if (panel === "hire" && room) {
       const next = await save({
         kind: "employee",
@@ -203,6 +210,34 @@ function App() {
       {label}
     </button>
   );
+  if (planning)
+    return (
+      <Planner
+        office={data}
+        start={floor}
+        creating={planning === "new"}
+        themes={themeNames}
+        busy={busy}
+        error={error}
+        cancel={() => {
+          plan(null);
+          open("");
+        }}
+        apply={async (d) => {
+          const result = await save({
+            kind: "plan",
+            floors: d.floors,
+            revision: data.revision,
+            additions: d.added,
+          });
+          if (result) {
+            setFloor(d.page);
+            plan(null);
+            open("");
+          }
+        }}
+      />
+    );
   return (
     <>
       <header>
@@ -247,7 +282,7 @@ function App() {
               </button>
             )}
             <small>
-              {room ? l("Room", "방") : l("Floor", "층")} {current + 1}
+              {room ? l("Room ", "방 ") + (current + 1) : floors[current]?.name}
             </small>
             {last > 0 && (
               <button
@@ -261,6 +296,18 @@ function App() {
             <button onClick={() => open(room ? "roster" : "Operations")}>
               {room ? l("Team", "직원 목록") : org}
             </button>
+            {!room && (
+              <button
+                className="planLaunch"
+                disabled={busy}
+                onClick={() => {
+                  open("");
+                  plan("plan");
+                }}
+              >
+                {l("Plan office", "사무실 설계")}
+              </button>
+            )}
           </div>
           <Board
             office={data}
@@ -372,8 +419,13 @@ function App() {
                 <button
                   className="primary wide"
                   onClick={() => {
-                    setSlot(firstFree());
-                    open("department");
+                    if (data.floors) {
+                      open("");
+                      plan("new");
+                    } else {
+                      setSlot(firstFree());
+                      open("department");
+                    }
                   }}
                 >
                   ＋ {add}
@@ -508,8 +560,13 @@ function App() {
           onClick={() => {
             if (room) hire();
             else {
-              setSlot(firstFree());
-              open("department");
+              if (data.floors) {
+                open("");
+                plan("new");
+              } else {
+                setSlot(firstFree());
+                open("department");
+              }
             }
           }}
         >

@@ -1,3 +1,4 @@
+import { floorsOf, groupsFor, type Floor } from "./Planner";
 import { paintOffice } from "./isometric";
 import { useState, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { studio } from "./art";
@@ -13,6 +14,8 @@ export type Person = {
 };
 export type Office = {
   teams: Team[];
+  floors: Floor[] | null;
+  revision: number;
   executives: { role: "ceo" | "assistant"; look: number }[];
   people: Person[];
   name: string;
@@ -139,14 +142,16 @@ function Overview({
     17: ["Operations", ko ? "운영" : "Operations"],
   };
   useLayoutEffect(() => {
-    const groups = Array(5);
-    for (const team of office.teams)
-      if (Math.floor(team.slot / 5) === page)
-        groups[team.slot % 5] = {
-          team,
-          people: office.people.filter((p) => p.team === team.id),
-        };
-    setScene(paintOffice(ref.current!, page, groups, office.executives));
+    const plan = floorsOf(office)[page];
+    if (!plan) return;
+    const scene = paintOffice(
+      ref.current!,
+      page,
+      groupsFor(office, office.teams),
+      office.executives,
+      plan,
+    );
+    if (scene && typeof scene !== "boolean") setScene(scene);
   }, [office, page]);
   function go(h?: Hit) {
     if (h?.person)

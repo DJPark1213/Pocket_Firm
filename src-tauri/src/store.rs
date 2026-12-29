@@ -1,3 +1,5 @@
+#[path = "plan.rs"]
+mod plan;
 use rusqlite::{params, Connection, TransactionBehavior};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -6,6 +8,11 @@ use serde_json::{json, Value};
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Action {
     Load,
+    Plan {
+        revision: i64,
+        floors: Vec<plan::Floor>,
+        additions: Vec<plan::Addition>,
+    },
     Appearance {
         role: String,
         look: u8,
@@ -41,14 +48,17 @@ pub fn open(path: &std::path::Path) -> rusqlite::Result<Connection> {
     let mut db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version == 0 {
+    if version < 2 {
         if existing {
             let backup = path.with_extension(format!("before-layout-{}.db", std::process::id()));
             db.execute("VACUUM INTO ?1", [backup.to_string_lossy().as_ref()])?;
         }
         let tx = db.transaction()?;
-        tx.execute_batch(include_str!("schema.sql"))?;
-        tx.execute_batch(include_str!("layout.sql"))?;
+        if version == 0 {
+            tx.execute_batch(include_str!("schema.sql"))?;
+            tx.execute_batch(include_str!("layout.sql"))?;
+        }
+        tx.execute_batch("CREATE TABLE floor_plan (revision INTEGER NOT NULL,floors TEXT); INSERT INTO floor_plan VALUES(0,NULL); PRAGMA user_version=2;")?;
         tx.commit()?;
     }
     Ok(db)
@@ -65,6 +75,11 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
         .map_err(sql)?;
     match action {
         Action::Load => (),
+        Action::Plan {
+            revision,
+            floors,
+            additions,
+        } => plan::save(&tx, revision, floors, additions)?,
         Action::Appearance { role, look } => {
             if look > 7
                 || tx
@@ -89,6 +104,16 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
             .map_err(sql)?;
         }
         Action::Department { name, theme, slot } => {
+            if tx
+                .execute(
+                    "UPDATE floor_plan SET revision=revision+1 WHERE floors IS NULL",
+                    [],
+                )
+                .map_err(sql)?
+                == 0
+            {
+                return Err("stale");
+            }
             if theme > 7 {
                 return Err("invalid");
             }
@@ -127,6 +152,14 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
             Ok(json!({"name":r.get::<_,String>(0)?,"language":r.get::<_,String>(1)?}))
         })
         .map_err(sql)?;
+    let (revision, floors): (i64, Option<String>) = tx
+        .query_row("SELECT revision,floors FROM floor_plan", [], |r| {
+            Ok((r.get(0)?, r.get(1)?))
+        })
+        .map_err(sql)?;
+    result["revision"] = json!(revision);
+    result["floors"] =
+        serde_json::from_str(floors.as_deref().unwrap_or("null")).map_err(|_| "storage")?;
     for (key,query) in [
         ("executives","SELECT json_object('role',role,'look',look) FROM executive ORDER BY role DESC"),
         ("teams","SELECT json_object('id',id,'name',name,'theme',theme,'slot',slot) FROM department JOIN placement ON team=id ORDER BY slot"),

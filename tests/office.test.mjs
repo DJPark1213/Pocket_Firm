@@ -350,3 +350,120 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
   }
   console.log({ viewport, tmp, logs });
 });
+test(
+  "planner transactions, floor changes and restart",
+  { timeout: 90000 },
+  async () => {
+    let saved;
+    await start(async (p) => {
+      const click = (name) =>
+        p.getByRole("button", { name, exact: true }).click();
+      const tile = async (j, button = "left") => {
+        const b = await p.locator(".planMap canvas").boundingBox();
+        const x = j % 12,
+          y = Math.floor(j / 12);
+        await p.mouse.click(
+          b.x + ((500 + 40 * (x - y)) * b.width) / 1000,
+          b.y + ((85 + 20 * (x + y)) * b.height) / 590,
+          { button },
+        );
+      };
+      if ((await snapshot(p)).language === "ko") await click("English");
+      await click("Plan office");
+      const original = await snapshot(p);
+      await shot(p, "planner");
+      await p
+        .locator(".planBody button")
+        .filter({ hasText: "Meeting room" })
+        .click();
+      await tile(51, "right");
+      await p.locator(".planBody strong").filter({ hasText: "11 ◇" }).waitFor();
+      await click("Reset");
+      await p
+        .locator(".planBody button")
+        .filter({ hasText: "Meeting room 12" })
+        .waitFor();
+      await click("Floors");
+      await click("＋ Add floor");
+      await click("Cancel");
+      assert.deepEqual(await snapshot(p), original);
+      await click("Plan office");
+      await click("Floors");
+      await click("＋ Add floor");
+      await p.locator(".planBody input").fill("Studio");
+      await click("Rooms");
+      await click("＋ New department");
+      await p.getByPlaceholder("Department name").fill("Studio Labs");
+      const b = await p.locator(".planMap canvas").boundingBox();
+      const point = (x, y) => [
+        b.x + ((500 + 40 * (x - y)) * b.width) / 1000,
+        b.y + ((85 + 20 * (x + y)) * b.height) / 590,
+      ];
+      await p.mouse.move(...point(0, 0));
+      await p.mouse.down();
+      await p.mouse.move(...point(2, 0), { steps: 8 });
+      await p.mouse.up();
+      await p.locator(".planBody strong").filter({ hasText: "3 ◇" }).waitFor();
+      await click("Apply");
+      await p.getByRole("status").waitFor();
+      for (const j of [12, 13, 24]) await tile(j);
+      await click("Done");
+      await click("↶ Undo");
+      assert.equal(
+        await p.getByPlaceholder("Department name").inputValue(),
+        "Studio Labs",
+      );
+      await click("Done");
+      await click("Database");
+      await tile(100);
+      await click("Operations");
+      await tile(101);
+      await click("Reading bench");
+      await tile(90);
+      await p.locator(".pickMenu button").first().click();
+      await click("Remove");
+      await click("↶ Undo");
+      await click("Apply");
+      await p.locator(".board").waitFor();
+      saved = await snapshot(p);
+      const last = saved.floors.at(-1);
+      assert.equal(last.name, "Studio");
+      assert.equal(last.tiles[100], 16);
+      assert.equal(last.tiles[101], 17);
+      assert.equal(last.tiles[90], -3);
+      assert.equal(last.turns[90], 1);
+      assert.equal(saved.teams.at(-1).name, "Studio Labs");
+      await click("Plan office");
+      await click("＋ New department");
+      await p.getByPlaceholder("Department name").fill("Sibling");
+      for (const j of [24, 2, 13]) await tile(j, "right");
+      await p.getByRole("status").waitFor();
+      for (const j of [24, 25, 36, 37]) await tile(j);
+      await click("Apply");
+      await p.locator(".board").waitFor();
+      saved = await snapshot(p);
+      assert.equal(
+        saved.floors
+          .at(-1)
+          .tiles.filter((v) => v === 20 + saved.teams.at(-2).slot).length,
+        4,
+      );
+    });
+    await start(async (p) => {
+      assert.deepEqual(await snapshot(p), saved);
+      const click = (name) =>
+        p.getByRole("button", { name, exact: true }).click();
+      await click("Plan office");
+      await click("Floors");
+      await p.locator(".planBody button").filter({ hasText: "Studio" }).click();
+      await click("Delete floor");
+      await click("Confirm removal · Keep teams");
+      await click("Apply");
+      await p.locator(".board").waitFor();
+      const now = await snapshot(p);
+      assert.deepEqual(now.people, saved.people);
+      assert.deepEqual(now.teams, saved.teams);
+      assert.equal(now.floors.length, saved.floors.length - 1);
+    });
+  },
+);
