@@ -100,7 +100,7 @@ const add = async (p, name, role, look) => {
   await p.getByRole("heading", { name, exact: true }).waitFor();
 };
 const dept = async (p, name, i) => {
-  await p.locator(".create").first().click();
+  await p.locator("footer button").first().click();
   await p.locator("[name=name]").fill(name);
   await p.locator("[name=theme]").selectOption(String(i));
   await p.locator("form button").click();
@@ -116,6 +116,18 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
   await start(async (p) => {
     assert.equal((await snapshot(p)).teams.length, 0);
     await shot(p, "empty");
+    assert.equal(await p.locator(".sprite").count(), 2);
+    await p.getByLabel("CEO", { exact: true }).click();
+    await p.getByText("At desk · Set away").click();
+    await p.getByLabel("Style 4", { exact: true }).click();
+    await p
+      .locator('.looks [aria-pressed=true][aria-label="Style 4"]')
+      .waitFor();
+    await close(p);
+    await p.getByText("CEO · Away").waitFor();
+    await p.getByLabel("Personal assistant", { exact: true }).click();
+    await p.getByText("No assistant connected.").waitFor();
+    await close(p);
     const departments = [
       "Product",
       "Engineering",
@@ -173,13 +185,31 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
       if (i === 1) await add(p, "Owen", "QA Lead", 2);
       await p.locator(".toolbar button").first().click();
     }
+    await p.getByLabel("Previous").click();
     await shot(p, "lobby");
-    await p.locator(".dept").first().click();
+    for (const [width, height] of [
+      [900, 640],
+      [1440, 900],
+    ]) {
+      await p.setViewportSize({ width, height });
+      assert.ok(
+        await p.evaluate(
+          () =>
+            document.querySelector("header").getBoundingClientRect().bottom <=
+            document.querySelector(".toolbar").getBoundingClientRect().top,
+        ),
+      );
+    }
+    await p.locator(".sign").filter({ hasText: "Product" }).click();
     await shot(p, "floor");
     await add(p, "민지", "개발자", 5);
     await p.locator(".toolbar button").first().click();
-    assert.equal(await p.locator(".walker").count(), 19);
-    assert.equal(await p.locator(".dept b").first().innerText(), "5");
+    await p.getByLabel("Product · 5").waitFor();
+    await p.getByLabel("Mia", { exact: true }).click();
+    await p.getByRole("heading", { name: "Mia" }).waitFor();
+    await close(p);
+    await p.getByLabel("Product · 5").click();
+    await close(p);
     const walker = p.locator(".walker").first();
     const clock = () =>
       walker.evaluate((el) => el.getAnimations()[0].currentTime);
@@ -208,14 +238,14 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     assert.equal(before.name, "스튜디오");
     await writeFile(join(tmp, "before.json"), JSON.stringify(before));
     logs.push(
-      "8 departments, 20 local profiles; five-person lobby cap; pause and resume passed",
+      "8 departments, 20 local profiles; executive pair; pause and resume passed",
     );
   });
   await start(async (p) => {
     const after = await snapshot(p);
     await writeFile(join(tmp, "after.json"), JSON.stringify(after));
     assert.deepEqual(after, before);
-    await p.locator(".dept").first().click();
+    await p.locator(".sign").filter({ hasText: "Product" }).click();
     await p.locator("aside .row").last().click();
     await p.getByRole("heading", { name: "민지" }).waitFor();
     await shot(p, "korean");
@@ -234,12 +264,34 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     await p.locator("form button").click();
     await p.locator(".room").waitFor();
     await p.locator(".toolbar button").first().click();
-    assert.equal(await p.locator(".dept span").innerText(), "추가 부서");
+    await p.getByLabel("추가 부서 · 0").waitFor();
     logs.push("Room and floor overflow, duplicate name recovery passed");
     logs.push(
       "Database identical after process restart; Korean selection passed",
     );
   });
+  if (process.env.FIRM_REFERENCE) {
+    const source = resolve(process.env.FIRM_REFERENCE);
+    assert.equal(
+      createHash("sha256")
+        .update(await readFile(source))
+        .digest("hex"),
+      "4929307f74e5b00a2fa7916da39dd05b420f1eb6a22016f402453a9ad0908a4c",
+    );
+    const browser = await chromium.launch();
+    try {
+      const page = await browser.newPage({ viewport, offline: true });
+      await page.goto(pathToFileURL(source).href);
+      await page.locator("#labels button").first().waitFor();
+      await shot(page, "approved");
+      await writeFile(
+        join(output, "overview-review.html"),
+        "<!doctype html><meta charset=utf-8><title>Pocket Firm · Overview</title><style>body{background:#20192d;color:#fff1ce;font:16px system-ui;margin:2%}main{display:flex;gap:1%}section{width:49%}img{width:100%}</style><h2>Company overview · 1440 × 900</h2><p>Click either image for full size. The native build uses a separate test company.</p><main><section>Approved HTML<a href=approved.png><img src=approved.png></a></section><section>Native Windows build<a href=lobby.png><img src=lobby.png></a></section></main>",
+      );
+    } finally {
+      await browser.close();
+    }
+  }
   if (process.env.OFFICE_REFERENCE) {
     const source = resolve(process.env.OFFICE_REFERENCE);
     const hash = createHash("sha256")

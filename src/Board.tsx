@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { paintOffice } from "./isometric";
+import { useState, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { studio } from "./art";
 
-export type Team = { id: number; name: string; theme: number };
+export type Team = { slot: number; id: number; name: string; theme: number };
 export type Person = {
   id: number;
   name: string;
@@ -12,6 +13,7 @@ export type Person = {
 };
 export type Office = {
   teams: Team[];
+  executives: { role: "ceo" | "assistant"; look: number }[];
   people: Person[];
   name: string;
   language: "en" | "ko";
@@ -23,7 +25,7 @@ type Props = {
   selected?: number;
   inspect: (p: Person) => void;
   enter: (t: Team) => void;
-  create: (theme: number) => void;
+  away: boolean;
   open: (item: string) => void;
 };
 
@@ -94,33 +96,143 @@ function Walker({
     </button>
   );
 }
-const origin = (slot: number) => [
-  (slot % 4) * 300 + (slot % 4 >= 2 ? 50 : 0),
-  slot >= 4 ? 540 : 0,
-];
 const seat = (index: number) => [
   (index % 2) * 92 + (index % 4 >= 2 ? 482 : 66),
   index >= 4 ? 280 : 150,
 ];
-export default function Board({
+
+type Hit = {
+  x: number;
+  y: number;
+  key?: number;
+  team?: Team;
+  color?: string;
+  person?: Person | Office["executives"][number];
+};
+export default function Board(props: Props) {
+  return props.room ? (
+    <Interior {...props} room={props.room} />
+  ) : (
+    <Overview {...props} />
+  );
+}
+function Overview({
+  office,
+  page,
+  enter,
+  inspect,
+  open,
+  away,
+  selected,
+}: Props) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [scene, setScene] = useState<{
+    hits: Hit[];
+    roomAt: (x: number, y: number) => Hit | undefined;
+  }>();
+  const ko = office.language === "ko";
+  const labels: Record<number, string[]> = {
+    12: ["Boardroom", ko ? "회의실" : "Meeting room"],
+    13: ["Creative Room", ko ? "아이디어룸" : "Creative room"],
+    14: ["Executive office", ko ? "대표실" : "Exec Office"],
+    16: ["Database", ko ? "데이터베이스" : "Database"],
+    17: ["Operations", ko ? "운영" : "Operations"],
+  };
+  useLayoutEffect(() => {
+    const groups = Array(5);
+    for (const team of office.teams)
+      if (Math.floor(team.slot / 5) === page)
+        groups[team.slot % 5] = {
+          team,
+          people: office.people.filter((p) => p.team === team.id),
+        };
+    setScene(paintOffice(ref.current!, page, groups, office.executives));
+  }, [office, page]);
+  function go(h?: Hit) {
+    if (h?.person)
+      return "id" in h.person ? inspect(h.person) : open(h.person.role);
+    if (h?.team) return enter(h.team);
+    if (h?.key !== undefined) open(labels[h.key][0]);
+  }
+  return (
+    <div className="board iso">
+      <canvas
+        width="1000"
+        height="590"
+        className="map"
+        ref={ref}
+        onClick={(e) => {
+          const r = e.currentTarget.getBoundingClientRect();
+          go(
+            scene?.roomAt(
+              ((e.clientX - r.left) * 1000) / r.width,
+              ((e.clientY - r.top) * 590) / r.height,
+            ),
+          );
+        }}
+      />
+      {scene?.hits.map((h, i) => {
+        const p = h.person;
+        const label = p
+          ? "id" in p
+            ? p.name
+            : p.role === "ceo"
+              ? ko
+                ? "대표"
+                : "CEO"
+              : ko
+                ? "개인 비서"
+                : "Personal assistant"
+          : h.team
+            ? h.team.name +
+              " · " +
+              office.people.filter((p) => p.team === h.team!.id).length
+            : labels[h.key!][1];
+        return (
+          <button
+            key={i}
+            className={p ? "sprite" : "sign"}
+            title={label}
+            aria-label={label}
+            aria-pressed={p && "id" in p ? p.id === selected : undefined}
+            style={{ left: h.x / 10 + "%", top: h.y / 5.9 + "%" }}
+            onClick={() => go(h)}
+          >
+            {p ? (
+              <span hidden={"id" in p}>
+                {label}
+                {away && p.role === "ceo"
+                  ? ko
+                    ? " · 자리 비움"
+                    : " · Away"
+                  : ""}
+              </span>
+            ) : (
+              <>
+                {h.color && <i style={{ background: h.color }} />}
+                <span>{label}</span>
+              </>
+            )}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+function Interior({
   office,
   room,
   page,
   selected,
   inspect,
-  enter,
-  create,
-  open,
-}: Props) {
+}: Props & { room: Team }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const w = room ? 640 : 1250,
-    h = room ? 360 : 760;
-  const ko = office.language === "ko";
-  const suites = Array.from({ length: 8 }, (_, slot) =>
-    office.teams.find((d) => d.id === page * 8 + slot + 1),
-  );
-  const members = (t: Team) => office.people.filter((p) => p.team === t.id);
-  const inRoom = room ? members(room).slice(page * 8, page * 8 + 8) : [];
+  const w = 640,
+    h = 360,
+    ko = office.language === "ko";
+  const inRoom = office.people
+    .filter((p) => p.team === room.id)
+    .slice(page * 8, page * 8 + 8);
   useLayoutEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
     const brush = studio(ctx);
@@ -131,18 +243,6 @@ export default function Board({
         const [x, y] = seat(i);
         brush.station(x, y, p.look);
       });
-    } else {
-      suites.forEach((team, i) => {
-        const [x, y] = origin(i);
-        brush.suite(
-          x,
-          y,
-          team?.theme ?? i,
-          team ? Math.min(4, members(team).length) : 0,
-          !team,
-        );
-      });
-      brush.center(ko);
     }
   }, [office, room, page]);
   const pos = (
@@ -169,121 +269,28 @@ export default function Board({
   return (
     <div className={"board " + (room ? "room" : "")}>
       <canvas className="map" ref={ref} width={w} height={h} aria-hidden />
-      {room ? (
-        <>
-          <div className="roomLabel" style={pos(205, 12, 230, 22)}>
-            {room.name} · {ko ? "방" : "Room"} {page + 1}
-          </div>
-          <div className="roomLabel" style={pos(273, 54, 94, 15)}>
-            {ko ? "회의실" : "Meeting room"}
-          </div>
-          <div className="roomLabel" style={pos(282, 229, 76, 15)}>
-            {ko ? "휴게실" : "Lounge"}
-          </div>
-          {[0, 1, 2, 3].map((i) => (
-            <div
-              className="roomLabel"
-              key={i}
-              style={pos(i % 2 ? 468 : 52, i < 2 ? 58 : 188, 120, 15)}
-            >
-              {ko ? "좌석" : "Desks"} {8 * page + 2 * i + 1}–
-              {8 * page + 2 * i + 2}
-            </div>
-          ))}
-          {inRoom.map((p, i) => {
-            const [x, y] = seat(i);
-            return walker(p, x, y);
-          })}
-        </>
-      ) : (
-        <>
-          {suites.map((team, i) => {
-            const [x, y] = origin(i);
-            const group = team ? members(team) : [];
-            return (
-              <div key={i}>
-                {team ? (
-                  <>
-                    <button
-                      style={pos(x + 28, y + 6, 244, 27)}
-                      className="plate dept"
-                      onClick={() => enter(team)}
-                    >
-                      <span>{team.name}</span>
-                      <b>{group.length}</b>
-                    </button>
-                    {group
-                      .slice(0, 4)
-                      .map((p, n) => walker(p, x + 49 + 67 * n, y + 166))}
-                    {!group.length && (
-                      <button
-                        className="plate"
-                        style={pos(x + 34, y + 144, 136, 30)}
-                        onClick={() => enter(team)}
-                      >
-                        {ko ? "부서 열기" : "Open room"} →
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <button
-                      className="plate vacant"
-                      style={pos(x + 54, y + 7, 192, 26)}
-                      onClick={() => create(i)}
-                    >
-                      {ko ? "빈 사무실" : "Available suite"} · {i + 1}
-                    </button>
-                    <button
-                      className="create"
-                      style={pos(x + 55, y + 149, 190, 33)}
-                      onClick={() => create(i)}
-                    >
-                      ＋ {ko ? "부서 만들기" : "New department"}
-                    </button>
-                  </>
-                )}
-              </div>
-            );
-          })}
-          {[
-            "Executive office",
-            "Boardroom",
-            "Creative Room",
-            "Administration",
-            "Database",
-            "Operations",
-          ].map((item, i) => {
-            const [x, y, width] = [
-              [41, 277, 218],
-              [335, 277, 230],
-              [685, 277, 230],
-              [991, 277, 218],
-              [962, 437, 134],
-              [1102, 437, 134],
-            ][i];
-            return (
-              <button
-                className="plate"
-                key={item}
-                style={pos(x, y, width, 27)}
-                onClick={() => open(item)}
-              >
-                {ko
-                  ? [
-                      "대표실",
-                      "회의실",
-                      "아이디어룸",
-                      "관리실",
-                      "데이터베이스",
-                      "운영",
-                    ][i]
-                  : item}
-              </button>
-            );
-          })}
-        </>
-      )}
+      <div className="roomLabel" style={pos(205, 12, 230, 22)}>
+        {room.name} · {ko ? "방" : "Room"} {page + 1}
+      </div>
+      <div className="roomLabel" style={pos(273, 54, 94, 15)}>
+        {ko ? "회의실" : "Meeting room"}
+      </div>
+      <div className="roomLabel" style={pos(282, 229, 76, 15)}>
+        {ko ? "휴게실" : "Lounge"}
+      </div>
+      {[0, 1, 2, 3].map((i) => (
+        <div
+          className="roomLabel"
+          key={i}
+          style={pos(i % 2 ? 468 : 52, i < 2 ? 58 : 188, 120, 15)}
+        >
+          {ko ? "좌석" : "Desks"} {8 * page + 2 * i + 1}–{8 * page + 2 * i + 2}
+        </div>
+      ))}
+      {inRoom.map((p, i) => {
+        const [x, y] = seat(i);
+        return walker(p, x, y);
+      })}
     </div>
   );
 }

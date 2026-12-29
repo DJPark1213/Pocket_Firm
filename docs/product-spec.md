@@ -2,6 +2,14 @@
 
 **Version 1.0 · Approved planning baseline · milestone1 awaiting visual review**
 
+### Office design amendment · milestone1
+
+The approved isometric office study supersedes the original grid layout. Use a single fitted floor at a time, up to four accessible representatives per team, real counts and a distinct expanded department interior. A department has one interior with up to 32 employees. Preserve existing records during migration. Physical placement is independent of team identity.
+
+Reserve the first-floor Executive Office for exactly two permanent characters, the CEO and one personal assistant. Both have customizable appearances and are excluded from employee totals. The CEO remains seated with a visible Away indicator while away. The assistant seat can be disconnected or connected to one assistant. A character alone grants no authority.
+
+Plan office uses contextual hover tooltips, a pinned planning sidebar and a bottom furniture tray. Owner desk sits beside alerts and includes Now, People, Rulebook and Security. Review the overview before implementing the planner, movement, interiors and full sidebar integration.
+
 Pocket Firm lets one owner run a company of AI employees from a desktop office. The owner sees who is working, delegates directly or through an optional assistant, inspects evidence and intervenes when decisions exceed delegated authority.
 
 This is intended behavior, not implementation status. Requirements reflect agreed direction. **Reference** details preserve the demo and handoff where compatible with later decisions. **Proposed** choices and **Open** questions need validation. Numerical examples do not set defaults.

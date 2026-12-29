@@ -1,0 +1,1083 @@
+// Pixel art and path solver adapted from the approved Pocket Firm office study.
+// The room keys below are local to a floor. They are never employee or team IDs.
+export function paintOffice(C, floor, groups, executives) {
+  const g = C.getContext("2d"),
+    ink = "#372b42",
+    paper = "#fff1ce",
+    hits = [];
+  const colors = ["#527ed8", "#e66a54", "#389977", "#ad71bd"];
+  colors.push(
+    "#df9636",
+    "#3999bf",
+    "#8864a5",
+    "#ae7841",
+    "#469a98",
+    "#57649a",
+    "#c875aa",
+    "#448eab",
+    "#607d91",
+    "#e6a338",
+  );
+  colors.push("#ad7145", "#bf68af", "#576eaa", "#429997");
+
+  const types = colors.map((_, i) => i);
+  const names = {
+    12: "Boardroom",
+    13: "Creative Room",
+    14: "Executive office",
+    16: "Database",
+    17: "Operations",
+  };
+  const tints = colors.map(
+    (c, i) =>
+      ["#bcd5f9", "#ffd1ba", "#b6e2cc", "#e7cbf0"][i] ||
+      shade(c, i < 14 ? 95 : 94),
+  );
+  const shared = (i) => [12, 13, 16, 17].includes(i);
+  const keys = [0, 1, 10, 15, 2];
+  const occupants = { 14: executives };
+  groups.forEach(({ team, people }, slot) => {
+    const i = keys[slot];
+    types[i] = [11, 0, 10, 1, 15, 2, 6, 4][team.theme];
+    occupants[i] = people;
+    names[i] = team.name;
+  });
+  let orientation = null;
+  const O = (x, y, z = 0) => [
+    Math.round(C.width / 2 + 20 * (x - y)),
+    Math.round(65 + 10 * (x + y) - z),
+  ];
+  function R(x, y, w, h, c) {
+    g.fillStyle = c;
+    g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
+  }
+  function shade(c, n) {
+    return (
+      "#" +
+      c
+        .slice(1)
+        .match(/../g)
+        .map((v) =>
+          Math.min(255, Math.max(0, parseInt(v, 16) + n))
+            .toString(16)
+            .padStart(2, "0"),
+        )
+        .join("")
+    );
+  }
+  function slab(x, y, w, h, z, d, c) {
+    if (orientation) {
+      let [a, b, t] = orientation;
+      for (let j = 0; j < t; j++)
+        [x, y, w, h] = [a + b - y - h, b + x - a, h, w];
+    }
+    let [u, v] = O(x, y, z + d),
+      l = Math.round(w * 20),
+      r = Math.round(h * 20),
+      left = shade(c, -46),
+      right = shade(c, -72);
+    for (let i = -r; i < l; i++) {
+      let start = v + Math.floor(Math.abs(i) / 2),
+        end = v + Math.floor(Math.min(2 * l - i, 2 * r + i) / 2);
+      R(u + i, start, 1, end - start, c);
+      if (d) R(u + i, end, 1, d, i < l - r ? left : right);
+    }
+  }
+  function B(x, y, w, h, c) {
+    R(x, y, w, h, ink);
+    R(x + 1, y + 1, w - 2, h - 2, c);
+  }
+  let q = [];
+  function put(x, y, fn) {
+    q.push([x + y, () => fn(...O(x, y))]);
+  }
+  function tree(x, y, s = 1) {
+    put(x, y, (u, v) => {
+      g.save();
+      g.translate(u, v);
+      g.scale(s, s);
+      R(-7, -2, 15, 4, "#43274544");
+      B(-5, -9, 11, 10, "#bb6952");
+      R(-4, -8, 9, 2, paper);
+      R(-1, -17, 3, 10, "#875236");
+      for (let [i, j] of [
+        [-8, -17],
+        [2, -18],
+        [-4, -23],
+        [-3, -16],
+      ]) {
+        B(i, j, 8, 9, "#43836a");
+        R(i + 1, j + 1, 5, 5, "#82b85b");
+        R(i + 1, j + 1, 3, 2, "#c8df75");
+      }
+      g.restore();
+    });
+  }
+  function chair(x, y, c) {
+    slab(x - 0.38, y - 0.38, 0.76, 0.76, 0, 6, c);
+    slab(x - 0.38, y - 0.38, 0.76, 0.2, 6, 11, shade(c, 16));
+  }
+  function couch(x, y, c) {
+    put(x, y, (u, v) => {
+      for (let i = 0; i < 3; i++) chair(x + i * 0.72, y, c);
+    });
+  }
+
+  function plane(x, y, z, side, w, h, c) {
+    if (orientation) {
+      let [a, b, t] = orientation,
+        dx = side === 1 ? 1 : 0,
+        dy = 1 - dx;
+      for (let j = 0; j < t; j++) {
+        [x, y] = [a + b - y, b + x - a];
+        [dx, dy] = [-dy, dx];
+      }
+      if (dx + dy < 0) return;
+      side = dx ? 1 : -1;
+    }
+    let [u, v] = O(x, y, z);
+    for (let i = 0; i < w; i++) R(u + side * i, v + (i >> 1) - h, 1, h, c);
+  }
+  function panel(x, y, z, s, w, h, c) {
+    plane(x, y, z, s, w, h, ink);
+    plane(
+      x + (s > 0 ? 0.05 : 0),
+      y + (s < 0 ? 0.05 : 0),
+      z + 1,
+      s,
+      w - 2,
+      h - 2,
+      c,
+    );
+  }
+  function pane(x, y, len, s, type) {
+    if (!partitions) return;
+    let w = Math.round(len * 20),
+      h = type === 2 ? 27 : type === 1 ? 22 : 11;
+    for (let i = 0; i < w; i++) {
+      let [u, v] = O(x, y);
+      u += i * s;
+      v += i >> 1;
+      R(
+        u,
+        v - h,
+        1,
+        h,
+        type === 1 ? "#b1e0ee75" : type === 2 ? "#94849d" : "#c89272",
+      );
+      if (type === 1 && i % 28 < 5) R(u, v - h + 3, 1, h - 4, "#defdff88");
+      if (i === 0 && Math.round((x + y) * 2) % 3 === 0) R(u, v - h, 1, h, ink);
+      R(u, v - 3, 1, 3, ink);
+      R(u, v - h - 2, 1, 3, ink);
+      R(u, v - h - 2, 1, 1, type === 1 ? "#e2fcff" : "#ffddb0");
+    }
+  }
+  function wall(x, y, w, s, h, opening = false) {
+    let len = opening ? (w - 1.8) / 2 : w;
+    function piece(st, l) {
+      let X = x + (s === 1 ? st : 0),
+        Y = y + (s === -1 ? st : 0);
+      for (let a = 0; a < l - 0.001; a += 0.5) {
+        let b = X + (s === 1 ? a : 0),
+          d = Y + (s === -1 ? a : 0);
+        put(b, d, () => pane(b, d, Math.min(0.5, l - a), s, h));
+      }
+    }
+    piece(0, len);
+    if (opening) piece(w - len, len);
+  }
+  function windowRun(x, y, n, s) {
+    let [u, v] = O(x, y);
+    for (let i = 0; i < n * 20; i++) {
+      let j = i % 60,
+        X = u + i * s,
+        Y = v + (i >> 1);
+      R(X, Y - 55, 1, 56, ink);
+      R(X, Y - 52, 1, 48, "#d7a277");
+      R(X, Y - 52, 1, 4, "#ffe5b7");
+      if (j > 3 && j < 57) {
+        R(X, Y - 47, 1, 39, ink);
+        R(X, Y - 45, 1, 35, "#8fc7ed");
+        R(X, Y - 31, 1, 21, "#c0e9ed");
+        let m = 7 + ((((i / 8) | 0) * 7) % 11);
+        R(X, Y - 10 - m, 1, m, "#93afc3");
+        R(X, Y - 16 - ((i % 13) >> 1), 1, 6 + ((i % 13) >> 1), "#75a78a");
+        if (j < 10) R(X, Y - 45, 1, 35, "#ffffff55");
+        if (j === 30 || j === 31) R(X, Y - 46, 1, 37, ink);
+        R(X, Y - 37, 1, 2, ink);
+        R(X, Y - 9, 1, 3, paper);
+      }
+    }
+  }
+  function actor(ctx, uniform, time) {
+    const c = ctx,
+      ink = "#30243c",
+      cream = "#fff3cd";
+    let t = time;
+    function rect(x, y, w, h, color) {
+      c.fillStyle = color;
+      c.fillRect(Math.round(x), Math.round(y), w, h);
+    }
+    function box(x, y, w, h, color) {
+      rect(x, y, w, h, ink);
+      rect(x + 2, y + 2, w - 4, h - 4, color);
+    }
+    const colors = [
+      "#ec826a",
+      "#7ba8f0",
+      "#f7c258",
+      "#83cbaa",
+      "#c68bec",
+      "#ec92ab",
+      "#69c7d6",
+      "#db9365",
+    ];
+    function plant(x, y) {
+      box(x - 7, y - 10, 14, 12, "#d37d59");
+      for (let j = -1; j <= 1; j++) {
+        rect(x + j * 6 - 4, y - 23 + Math.abs(j) * 6, 9, 10, "#336354");
+        rect(x + j * 6 - 3, y - 24 + Math.abs(j) * 6, 6, 7, "#82b665");
+      }
+    }
+    function sprite(a) {
+      const x = Math.round(a.x),
+        y = Math.round(a.y),
+        walk = a.path.length > 0,
+        step = Math.floor(t * 7) % 2;
+      const bob = walk ? step * 2 : Math.round(Math.sin(t * 3 + a.i)),
+        hair = [
+          ink,
+          "#73432f",
+          "#c85c61",
+          "#453253",
+          "#84482f",
+          "#342435",
+          "#ad673d",
+          "#543747",
+        ][a.i % 8];
+      rect(x - 12, y, 25, 4, "#48263955");
+      for (let j of [-1, 1])
+        rect(
+          x + j * 5 - 3,
+          y - 6 + (walk && step === (j + 1) / 2 ? 3 : 0),
+          6,
+          8,
+          ink,
+        );
+      const v = y - 2 - bob;
+      const accent = colors[a.i % 8],
+        skin = a.i % 3 === 1 ? "#ce875c" : "#ffcc9c";
+      box(x - 10, v - 15, 21, 15, uniform);
+      for (let j of [-1, 1])
+        rect(x + j * 11 - 2, v - 10 + (step ? 2 : 0), 5, 7, skin);
+
+      rect(x - 8, v - 6, 17, 4, shade(uniform, -23));
+      rect(x - 6, v - 12, 12, 2, shade(uniform, 32));
+      rect(x - 3, v - 13, 6, 3, cream);
+      rect(x - 1, v - 11, 2, 7, ink);
+      rect(x + 4, v - 9, 4, 4, cream);
+      rect(x + 4, v - 9, 4, 1, accent);
+      if (a.i === 3 || a.i === 7) {
+        rect(x - 13, v - 26, 5, 16, hair);
+        rect(x + 8, v - 26, 5, 16, hair);
+      }
+      box(x - 11, v - 33, 23, 21, a.i % 3 === 1 ? "#ce875c" : "#ffcc9c");
+      rect(x - 12, v - 32, 25, 8, hair);
+      rect(x - 8, v - 36, 17, 6, hair);
+      rect(x - 11, v - 27, 5, 9, hair);
+      if (a.i % 2 === 0) rect(x - 13, v - 39, 10, 9, hair);
+      if (a.i === 2 || a.i === 6) rect(x - 13, v - 33, 27, 7, colors[a.i % 8]);
+
+      const shine = shade(hair, 36);
+      rect(x - 6, v - 35, 10, 2, shine);
+      if (a.i === 1 || a.i === 5) {
+        rect(x - 3, v - 38, 7, 4, hair);
+        rect(x + 6, v - 34, 5, 5, hair);
+      }
+      if (a.i === 3) rect(x + 7, v - 27, 4, 10, hair);
+      if (a.i === 0 || a.i === 4) {
+        rect(x - 3, v - 26, 6, 4, hair);
+        rect(x + 5, v - 27, 3, 3, hair);
+      }
+      if (a.i === 6) {
+        rect(x - 14, v - 28, 12, 2, ink);
+        rect(x - 12, v - 31, 22, 2, cream);
+      }
+      if (a.i === 5) {
+        rect(x - 13, v - 26, 4, 9, accent);
+        rect(x + 10, v - 26, 4, 9, accent);
+      }
+      rect(x - 8, v - 17, 3, 2, "#c76e64");
+      rect(x + 6, v - 17, 3, 2, "#c76e64");
+      if (a.i % 3 === 1) rect(x - 2, v - 21, 5, 2, ink);
+      for (let j of [-1, 1]) {
+        if (a.i % 3 === 1) box(x + j * 5 - 4, v - 24, 9, 9, cream);
+        rect(x + j * 5 - 1, v - 22, 3, 4, ink);
+      }
+      rect(x - 1, v - 16, 4, 1, ink);
+      rect(x + 3, v - 17, 1, 1, ink);
+    }
+    return sprite;
+  }
+  function station(x, y, s, t, c, seat, i, index) {
+    let dx = s === 1 ? 0.83 : 0,
+      dy = s === -1 ? 0.83 : 0;
+
+    const person = occupants[i]?.[index];
+    const [px, py] = pos(seat);
+    if (person) {
+      put(px, py, (u, v) => {
+        g.save();
+        if (i === 14) {
+          B(u - 12, v - 20, 25, 18, "#604661");
+          B(u - 12, v - 8, 25, 7, "#98728b");
+          R(u - 1, v - 1, 3, 4, ink);
+          R(u - 7, v + 2, 15, 2, ink);
+        }
+        g.translate(u, v - (i === 14 ? 5 : 2));
+        g.scale(s * 0.77, 0.77);
+        actor(g, c, 0)({ i: person.look, x: 0, y: 0, path: [] });
+        g.restore();
+        hits.push({ x: u, y: v - 17, person });
+      });
+    } else put(px, py, () => chair(px, py, c));
+    put(x, y, (u, v) => {
+      let w = s === 1 ? 1 : 1.55,
+        d = s === 1 ? 1.55 : 1;
+      slab(x - w / 2, y - d / 2, w, d, 0, 1, "#ac795d");
+      for (let i of [-1, 1])
+        slab(
+          x + i * (w / 2 - 0.14),
+          y + i * (d / 2 - 0.14),
+          0.16,
+          0.16,
+          0,
+          10,
+          "#7a5045",
+        );
+      slab(x - w / 2, y - d / 2, w, d, 9, 3, "#ffd095");
+      if (["meeting", "library", "notes", "sofa"].includes(t)) {
+        slab(x - 0.3, y - 0.27, 0.62, 0.54, 12, 1, paper);
+        slab(x - 0.15, y - 0.2, 0.35, 0.1, 13, 1, "#a28fa0");
+        return;
+      }
+      if (t === "tools" || t === "boxes") {
+        slab(
+          x - 0.3,
+          y - 0.3,
+          0.6,
+          0.6,
+          12,
+          6,
+          t === "tools" ? "#97b7c4" : "#dc9754",
+        );
+        R(u - 4, v - 17, 5, 2, "#ffdf8d");
+        return;
+      }
+      let X = x - (s === 1 ? 0.24 : 0.48),
+        Y = y - (s === 1 ? 0.48 : 0.24),
+        dir = -s;
+      slab(x - 0.19, y - 0.19, 0.38, 0.38, 12, 2, ink);
+      panel(X, Y, 16, dir, 19, 13, t === "art" ? paper : "#30334d");
+      let [a, b] = O(X, Y, 16);
+      for (let i = 0; i < 13; i++) {
+        let h = Math.floor((i + 3) / 2);
+        R(
+          a + dir * (3 + i),
+          b + h - 10,
+          1,
+          t === "art" ? 7 : 2,
+          ["#67d9e0", "#ff9374", "#b197ff"][Math.floor(i / 5)],
+        );
+        if (i < 9 && t !== "art")
+          R(a + dir * (3 + i), b + h - 6, 1, 2, "#ffb087");
+      }
+      slab(
+        x - 0.12 + dx * 0.35,
+        y - 0.12 + dy * 0.35,
+        0.3,
+        0.3,
+        12,
+        1,
+        "#64475a",
+      );
+    });
+  }
+  function prop(x, y, t) {
+    put(x, y, (u, v) => {
+      if (
+        ["lock", "server", "library", "vault", "tools", "boxes"].includes(t)
+      ) {
+        let books = t === "library",
+          rack = t === "lock" || t === "server";
+        slab(
+          x - 0.55,
+          y - 0.55,
+          1.1,
+          1.1,
+          0,
+          34,
+          books
+            ? "#c78a56"
+            : rack
+              ? "#596482"
+              : t === "boxes"
+                ? "#cc8751"
+                : "#9a93a9",
+        );
+        for (let j = 0; j < 4; j++) {
+          plane(x + 0.55, y - 0.5, 9 + j * 7, -1, 20, 6, ink);
+          for (let i = 0; i < 4; i++)
+            plane(
+              x + 0.55,
+              y - 0.44 + 0.23 * i,
+              10 + j * 7,
+              -1,
+              4,
+              books ? 5 : 3,
+              books
+                ? [paper, "#d47264", "#66a8bc", "#efb650"][(j + i) % 4]
+                : rack
+                  ? i === 0
+                    ? "#7df6d7"
+                    : "#455276"
+                  : t === "tools"
+                    ? "#efac65"
+                    : "#c1bacc",
+            );
+        }
+        return;
+      }
+      if (t === "film") {
+        slab(x - 0.75, y - 0.5, 1.75, 0.15, 0, 30, "#ffad95");
+        slab(x - 0.25, y - 0.15, 0.65, 0.65, 0, 8, paper);
+        B(u - 6, v - 19, 7, 10, "#ac6997");
+        R(u - 21, v - 10, 2, 16, ink);
+        B(u - 27, v - 15, 14, 9, "#536880");
+        return;
+      }
+      let X = x - 0.8,
+        Y = y - 0.32;
+      slab(X, Y, 1.7, 0.14, 0, 3, "#855652");
+      panel(X, Y, 6, 1, 34, 22, paper);
+      let [a, b] = O(X, Y);
+      for (let i = 0; i < 4; i++) {
+        let h = t === "graph" || t === "meeting" ? 5 + i * 3 : 8;
+        R(
+          a + 4 + i * 7,
+          b - 10 + i * 3 - h,
+          5,
+          h,
+          ["#eb9375", "#759cca", "#7bb897", "#d995bb"][i],
+        );
+      }
+    });
+  }
+  const partitions = true;
+  function floorTile(x, y, w, h, c) {
+    slab(x, y, w, h, 0, 1, c);
+    for (let i = 0; i < w; i++)
+      for (let j = 0; j < h; j++)
+        slab(
+          x + i,
+          y + j,
+          0.97,
+          0.97,
+          1,
+          0,
+          shade(c, 7 + ((i * 3 + j) % 4) * 3),
+        );
+  }
+  function rug(x, y, w, h, c) {
+    slab(x, y, w, h, 1, 0, c);
+    slab(x + 0.12, y + 0.12, w - 0.24, h - 0.24, 1, 0, shade(c, 28));
+  }
+  function lamp(x, y) {
+    put(x, y, (u, v) => {
+      slab(x - 0.25, y - 0.25, 0.5, 0.5, 0, 2, ink);
+      R(u - 1, v - 27, 3, 26, ink);
+      B(u - 7, v - 35, 15, 14, paper);
+      R(u - 4, v - 33, 9, 9, "#fffef6");
+    });
+  }
+  function board(x, y, i) {
+    put(x + 1.65, y, () => {
+      slab(x, y - 0.1, 3.3, 0.24, 0, 3, "#564c65");
+      panel(x, y, 3, 1, 66, 35, ink);
+      for (let j = 0; j < 9; j++) {
+        let h = i === 2 ? 6 + Math.floor(j * 2.4 + 4 * Math.sin(j)) : 5;
+        plane(
+          x + 0.22 + j * 0.33,
+          y,
+          6,
+          1,
+          5,
+          h,
+          i === 2 ? "#78e5b1" : colors[i],
+        );
+        if (i !== 2)
+          for (let k = 0; k < 3; k++)
+            plane(
+              x + 0.22 + j * 0.33,
+              y,
+              14 + k * 7,
+              1,
+              5,
+              4,
+              [paper, "#fa9473", "#76d2ed"][(j + k) % 3],
+            );
+      }
+    });
+  }
+  function vault(x, y) {
+    put(x + 0.8, y + 0.7, () => {
+      slab(x, y, 1.6, 1.4, 0, 35, "#7e90a6");
+      panel(x + 1.6, y + 0.1, 3, -1, 24, 29, "#586381");
+      plane(x + 1.6, y + 0.6, 11, -1, 5, 13, paper);
+      plane(x + 1.6, y + 0.4, 16, -1, 13, 3, paper);
+    });
+  }
+  function table(x, y, w, d) {
+    put(x + w / 2, y + d / 2, () => {
+      slab(x + 0.2, y + 0.2, w - 0.4, d - 0.4, 0, 10, "#98644e");
+      slab(x, y, w, d, 10, 3, "#fac28b");
+      for (let i = 0; i < w - 1; i++)
+        slab(x + 0.3 + i, y + 0.45, 0.6, 0.55, 13, 1, paper);
+    });
+  }
+  function flush() {
+    q.sort((a, b) => a[0] - b[0]).forEach((a) => a[1]());
+    q = [];
+  }
+  function desk(t) {
+    if (t === 15) return "art";
+    if (t === 14) return "notes";
+    return (
+      [
+        "server",
+        "art",
+        "server",
+        "sofa",
+        "server",
+        "server",
+        "notes",
+        "boxes",
+        "tools",
+        "server",
+        "tools",
+        "server",
+      ][t] || "server"
+    );
+  }
+  const X = (j) => j % 12,
+    Y = (j) => Math.floor(j / 12),
+    at = (x, y) => (x >= 0 && x < 12 && y >= 0 && y < 12 ? 12 * y + x : -1),
+    near = (j) => [
+      at(X(j) - 1, Y(j)),
+      at(X(j) + 1, Y(j)),
+      at(X(j), Y(j) - 1),
+      at(X(j), Y(j) + 1),
+    ],
+    cells = (m, id) => m.flatMap((v, j) => (v === id ? [j] : [])),
+    ids = (m) => [...new Set(m.filter((i) => i >= 0))],
+    lift = 4;
+  function anchor(m, i) {
+    for (let size of [3, 2, 1])
+      for (let j of cells(m, i)) {
+        let ok = true;
+        for (let x = 0; x < size; x++)
+          for (let y = 0; y < size; y++)
+            if (m[at(X(j) + x, Y(j) + y)] !== i) ok = false;
+        if (ok) return [X(j) * 2, Y(j) * 2, size];
+      }
+  }
+  const fx = (n) => n % 24,
+    fy = (n) => Math.floor(n / 24),
+    cell = (x, y) => (x < 0 || y < 0 || x >= 24 || y >= 24 ? -1 : y * 24 + x),
+    adj = (n) => [
+      cell(fx(n) - 1, fy(n)),
+      cell(fx(n) + 1, fy(n)),
+      cell(fx(n), fy(n) - 1),
+      cell(fx(n), fy(n) + 1),
+    ],
+    tile = (n) => (n < 0 ? -1 : at(fx(n) >> 1, fy(n) >> 1)),
+    pos = (n) => [fx(n) + 0.5, fy(n) + 0.5];
+  function flood(start, allow) {
+    let parent = new Map([[start, -1]]);
+    for (let n of parent.keys())
+      for (let k of adj(n))
+        if (k >= 0 && !parent.has(k) && allow(k)) parent.set(k, n);
+    return parent;
+  }
+  function pathTo(parent, n) {
+    let a = [];
+    while (n >= 0) {
+      a.push(n);
+      n = parent.get(n);
+    }
+    return a.reverse();
+  }
+  function solve(m) {
+    let lobby = flood(8, (n) => m[tile(n)] === -1),
+      rooms = {};
+    for (let i of ids(m)) {
+      if (fixture(i)) continue;
+      let tiles = cells(m, i),
+        inside = (n) => n >= 0 && m[tile(n)] === i,
+        units = tiles.flatMap((j) => {
+          let a = cell(X(j) * 2, Y(j) * 2);
+          return [a, a + 1, a + 24, a + 25];
+        });
+      let entries = [];
+      for (let n of units)
+        adj(n).forEach((k, d) => {
+          if (lobby.has(k))
+            entries.push({
+              n,
+              k,
+              d,
+              score:
+                pathTo(lobby, k).length +
+                (units.reduce(
+                  (a, b) =>
+                    a + Math.abs(fx(b) - fx(n)) + Math.abs(fy(b) - fy(n)),
+                  0,
+                ) /
+                  units.length) *
+                  2,
+            });
+        });
+      entries.sort((a, b) => a.score - b.score);
+      let best = null;
+      for (let door of entries.slice(0, 6)) {
+        let blocked = new Set(),
+          objects = [],
+          seats = [],
+          protectedCells = new Set(
+            units.filter((n) => tile(n) === tile(door.n)),
+          );
+        function fit(foot, seat, draw) {
+          if (
+            foot.some(
+              (n) => !inside(n) || blocked.has(n) || protectedCells.has(n),
+            )
+          )
+            return false;
+          let b = new Set([...blocked, ...foot]),
+            p = flood(door.n, (k) => inside(k) && !b.has(k));
+          if (
+            p.size + b.size !== units.length ||
+            [...seats, ...(seat >= 0 ? [seat] : [])].some(
+              (s) => !adj(s).some((n) => p.has(n)),
+            )
+          )
+            return false;
+          blocked = b;
+          objects.push(draw);
+          if (seat >= 0) seats.push(seat);
+          return true;
+        }
+        let candidates = [];
+        for (let n of units)
+          for (let s of [1, -1]) {
+            let x = fx(n),
+              y = fy(n),
+              b = s === 1 ? cell(x, y + 1) : cell(x + 1, y),
+              seat = s === 1 ? cell(x + 1, y) : cell(x, y + 1);
+            let wallSide = s === 1 ? 0 : 2;
+            let score =
+              (!inside(adj(n)[wallSide]) ? 8 : 0) +
+              (!inside(adj(b)[wallSide]) ? 5 : 0) +
+              (Math.abs(x - fx(door.n)) + Math.abs(y - fy(door.n))) / 4;
+            candidates.push({ n, b, seat, s, x, y, score });
+          }
+        candidates.sort((a, b) => b.score - a.score);
+        let goal =
+          i === 14
+            ? 2
+            : shared(i)
+              ? 0
+              : Math.min(4, Math.max(1, occupants[i].length));
+        for (let { n, b, seat, s, x, y } of candidates) {
+          if (seats.length >= goal) break;
+          let index = seats.length;
+          fit([n, b, seat], seat, () => {
+            station(
+              x + (s === 1 ? 0.5 : 1),
+              y + (s === 1 ? 1 : 0.5),
+              s,
+              desk(types[i]),
+              colors[i],
+              seat,
+              i,
+              index,
+            );
+          });
+        }
+        if (!shared(i) && !seats.length) continue;
+        let order = units
+          .slice()
+          .sort(
+            (a, b) =>
+              adj(b).filter((k) => !inside(k)).length -
+              adj(a).filter((k) => !inside(k)).length,
+          );
+        if (types[i] === 12) {
+          for (let n of units) {
+            let x = fx(n),
+              y = fy(n);
+            if (
+              fit(
+                [
+                  n,
+                  cell(x + 1, y),
+                  cell(x + 2, y),
+                  cell(x, y - 1),
+                  cell(x + 2, y + 1),
+                ],
+                -1,
+                () => {
+                  table(x, y, 3, 1);
+                  put(x + 0.5, y - 0.5, () =>
+                    chair(x + 0.5, y - 0.5, colors[i]),
+                  );
+                  put(x + 2.5, y + 1.5, () =>
+                    chair(x + 2.5, y + 1.5, colors[i]),
+                  );
+                },
+              )
+            )
+              break;
+          }
+        }
+        let t = types[i];
+        for (let n of order) {
+          let x = fx(n),
+            y = fy(n);
+          if (inside(adj(n)[0]) && inside(adj(n)[2])) continue;
+          let big = [n, cell(x + 1, y), cell(x, y + 1), cell(x + 1, y + 1)];
+          if ([1, 13, 4, 11].includes(t))
+            big.push(
+              cell(x + 2, y),
+              cell(x + 2, y + 1),
+              cell(x + 3, y),
+              cell(x + 3, y + 1),
+            );
+          if (
+            fit(big, -1, () => {
+              if (t === 14) table(x + 0.12, y + 0.15, 1.75, 1.4);
+              else if (t === 2) vault(x + 0.2, y + 0.3);
+              else if (t === 1 || t === 13) prop(x + 1.75, y + 1, "film");
+              else if (t === 4 || t === 11) board(x + 0.25, y + 0.5, 2);
+              else if (t === 3 || t === 5)
+                put(x + 1, y + 0.7, () => {
+                  chair(x + 0.55, y + 0.7, colors[i]);
+                  chair(x + 1.4, y + 0.7, colors[i]);
+                });
+              else
+                prop(
+                  x + 1,
+                  y + 1,
+                  {
+                    0: "server",
+                    7: "boxes",
+                    8: "tools",
+                    9: "lock",
+                    16: "server",
+                    17: "boxes",
+                    15: "tools",
+                  }[t] || "library",
+                );
+            })
+          )
+            break;
+        }
+        let plants = 0;
+        for (let n of order)
+          if (
+            adj(n).filter((k) => !inside(k)).length >= 2 &&
+            fit([n], -1, () => tree(...pos(n), 0.86)) &&
+            ++plants >= Math.ceil(tiles.length / 9)
+          )
+            break;
+        let p = flood(door.n, (k) => inside(k) && !blocked.has(k)),
+          hall = pathTo(lobby, door.k);
+        let paths = seats.map((s) => [
+          ...hall,
+          ...pathTo(
+            p,
+            adj(s)
+              .filter((n) => p.has(n))
+              .sort((a, b) => pathTo(p, a).length - pathTo(p, b).length)[0],
+          ),
+          s,
+        ]);
+        let score = seats.length * 100 + objects.length;
+        if (!best || best.score < score)
+          best = { door, paths, objects, blocked, seats, score };
+        if (seats.length === goal && objects.length > goal) break;
+      }
+      if (!best)
+        return {
+          error: "No accessible desk in " + names[i] + ". Widen the room.",
+        };
+      rooms[i] = best;
+    }
+    return { rooms };
+  }
+  const fixture = (i) => i === 16 || i === 17;
+  function decor(j, k, t = 0) {
+    let first = q.length;
+    rawDecor(j, k);
+    for (let i = first; i < q.length; i++) {
+      let fn = q[i][1];
+      q[i][1] = () => {
+        orientation = t ? [X(j) * 2 + 1, Y(j) * 2 + 1, t] : null;
+        try {
+          if (t && [-2, -5, -15, -17].includes(k)) {
+            let [px, py] = O(X(j) * 2 + 1, Y(j) * 2 + 1);
+            g.save();
+            g.translate(px, py);
+            g.scale(t === 1 || t === 2 ? -1 : 1, 1);
+            g.translate(-px, -py);
+            fn();
+            g.restore();
+          } else fn();
+        } finally {
+          orientation = null;
+        }
+      };
+    }
+  }
+  function rawDecor(j, k) {
+    let x = X(j) * 2 + 1,
+      y = Y(j) * 2 + 1;
+    if (k <= -8)
+      put(x, y, (u, v) => {
+        const dark = "#47415c",
+          white = "#fff1cd",
+          red = "#dd684f",
+          blue = "#68cdda";
+        let block = (w, h, d, z, c) =>
+          slab(x - w / 2, y - h / 2, w, h, z, d, c);
+        if (k === -8) {
+          block(1.6, 0.8, 10, 0, dark);
+          block(1.6, 0.8, 14, 10, "#77e4eb");
+          block(1.7, 0.9, 2, 24, dark);
+          R(u - 12, v - 16, 6, 3, "#ffae41");
+          R(u + 4, v - 14, 5, 3, red);
+          R(u - 7, v - 20, 2, 2, white);
+        }
+        if (k === -9) {
+          block(1.25, 1, 32, 0, red);
+          panel(x + 0.625, y - 0.47, 10, -1, 19, 21, dark);
+          for (let j = 0; j < 3; j++)
+            for (let i = 0; i < 3; i++)
+              plane(
+                x + 0.625,
+                y - 0.36 + j * 0.28,
+                12 + i * 6,
+                -1,
+                3,
+                4,
+                [blue, white, "#f6c83c"][j],
+              );
+          plane(x + 0.625, y - 0.3, 4, -1, 12, 3, dark);
+        }
+        if (k === -10) {
+          block(1.8, 0.95, 7, 0, "#a04f62");
+          for (let a of [-0.41, 0.41])
+            slab(x + a - 0.39, y - 0.19, 0.78, 0.6, 7, 2, "#ffb9a4");
+          slab(x - 0.9, y - 0.5, 1.8, 0.25, 6, 10, "#ea8c83");
+        }
+        if (k === -11) {
+          block(0.22, 0.22, 29, 0, "#a06142");
+          panel(x - 0.7, y, 7, 1, 28, 21, white);
+          plane(x - 0.56, y, 11, 1, 22, 13, blue);
+          plane(x - 0.3, y, 12, 1, 6, 6, "#ffdf65");
+          plane(x - 0.56, y, 10, 1, 22, 5, "#699967");
+        }
+        if (k === -12) {
+          block(0.83, 0.83, 19, 0, white);
+          block(0.59, 0.59, 11, 19, blue);
+          R(u + 2, v - 14, 6, 6, dark);
+          R(u + 3, v - 14, 2, 2, red);
+        }
+        if (k === -13) {
+          block(1.6, 0.8, 12, 0, "#bb7a51");
+          block(1.7, 0.9, 2, 12, white);
+          block(0.7, 0.64, 10, 14, dark);
+          R(u - 4, v - 20, 8, 2, red);
+          R(u, v - 16, 4, 3, white);
+        }
+        if (k === -14) {
+          block(1, 1, 16, 0, "#7163bb");
+          block(1, 0.76, 15, 16, dark);
+          panel(x + 0.5, y - 0.37, 18, -1, 15, 11, blue);
+          block(1.1, 0.85, 3, 31, "#ff8cab");
+          R(u + 1, v - 12, 4, 3, "#ffdf45");
+        }
+        if (k === -15) {
+          block(0.95, 0.95, 9, 0, "#cd7753");
+          for (let a of [-7, 0, 7]) {
+            R(u + a, v - 17 + a / 3, 2, 10, "#529156");
+            B(u + a - 3, v - 22 + a / 3, 8, 8, a === 0 ? "#fbd767" : "#ff7da0");
+            R(u + a, v - 19 + a / 3, 2, 2, white);
+          }
+        }
+        if (k === -16) {
+          block(1.3, 0.95, 16, 0, "#aab8cb");
+          block(1.4, 1, 5, 16, dark);
+          block(1, 0.7, 2, 21, white);
+          plane(x + 0.65, y - 0.33, 8, -1, 13, 4, dark);
+        }
+        if (k === -17) {
+          block(0.75, 0.75, 28, 0, "#af6941");
+          B(u - 9, v - 33, 19, 18, white);
+          R(u, v - 30, 2, 8, dark);
+          R(u, v - 24, 5, 2, dark);
+          R(u - 1, v - 14, 2, 10, "#ffcf63");
+        }
+      });
+
+    if (k === -2) tree(x, y, 1.3);
+    if (k === -3)
+      put(x, y, () => {
+        for (let a of [-0.4, 0.4]) chair(x + a, y, "#608b86");
+      });
+    if (k === -4) prop(x, y, "library");
+    if (k === -5) lamp(x, y);
+    if (k === -6) table(x - 0.8, y - 0.55, 1.6, 1.1);
+    if (k === -7)
+      put(x, y, () => {
+        slab(x - 0.87, y - 0.37, 1.74, 0.74, 0, 8, "#c68058");
+        for (let a of [-0.55, 0, 0.55]) {
+          slab(x + a - 0.26, y - 0.26, 0.52, 0.52, 8, 6, "#509168");
+          slab(x + a - 0.19, y - 0.19, 0.38, 0.38, 14, 3, "#9fcd74");
+        }
+      });
+  }
+  let maps = [
+    [
+      "AAAA.BBBB.RR",
+      "AAAA.BBBB.RR",
+      "AAA..BBB..RR",
+      "AA........RR",
+      "AA.MMM....RR",
+      "AA.MMM.KK.DD",
+      "AA.MMM.KK.DD",
+      "...MMM.KK.DD",
+      "CCC.........",
+      "CCC.SO.EEEEE",
+      "CCCCCC.EEEEE",
+      "CCCCCC.EEEEE",
+    ].flatMap((r) =>
+      [...r].map(
+        (c) =>
+          ({
+            A: 0,
+            B: 1,
+            R: 10,
+            M: 12,
+            C: 2,
+            D: 15,
+            E: 14,
+            S: 16,
+            K: 13,
+            O: 17,
+          })[c] ?? -1,
+      ),
+    ),
+  ];
+  maps[0][107] = -7;
+  maps[0][84] = -2;
+  maps[0][9] = -3;
+  const m = maps[0].map((i) =>
+    (keys.includes(i) && !occupants[i]) || (i === 14 && floor > 0) ? -1 : i,
+  );
+  const { rooms: layouts, error } = solve(m);
+  if (error) throw new Error(error);
+  g.clearRect(0, 0, 1000, 590);
+  q = [];
+  slab(0, 0, 24, 24, -18, 11, ink);
+  slab(0, 0, 24, 24, -7, 7, "#c39972");
+  floorTile(0, 0, 24, 24, "#e1c5a3");
+  windowRun(0, 0, 24, 1);
+  windowRun(0, 0, 24, -1);
+  panel(8, 0, 0, 1, 40, 55, "#55516a");
+  for (let a of [8.15, 9]) panel(a, 0, 1, 1, 17, 39, "#a5b1c0");
+  let [u, v] = O(9, 0, 46);
+  g.font = "bold 9px monospace";
+  g.fillStyle = paper;
+  g.fillText(floor + 1 + "F", u - 5, v + 3);
+
+  for (let j = 0; j < 144; j++) if (m[j] < -1) decor(j, m[j]);
+  for (let j = 0; j < 144; j++)
+    if (m[j] >= 0 && !fixture(m[j]))
+      floorTile(X(j) * 2, Y(j) * 2, 2, 2, tints[m[j]]);
+  for (let i of ids(m)) {
+    let a = cells(m, i),
+      c = colors[i],
+      t = types[i],
+      core = anchor(m, i);
+    if (fixture(i)) {
+      let x = X(a[0]) * 2,
+        y = Y(a[0]) * 2;
+      prop(x + 1, y + 1, i === 16 ? "server" : "boxes");
+
+      let [u, v] = O(x + 1, y + 1, i === 16 ? 54 : 38);
+      hits.push({ x: u, y: v, key: i });
+      continue;
+    }
+    let edges = a.flatMap((j) =>
+      near(j)
+        .map((n, d) => ({ j, n, d }))
+        .filter((e) => m[e.n] !== i),
+    );
+
+    for (let e of edges) {
+      let { j, d, n } = e;
+      if (
+        (n < 0 && d % 2 === 0) ||
+        (n >= 0 && m[n] >= 0 && !fixture(m[n]) && d % 2 === 0)
+      )
+        continue;
+      let x = 2 * X(j) + (d === 1 ? 2 : 0),
+        y = 2 * Y(j) + (d === 3 ? 2 : 0);
+      wall(
+        x,
+        y,
+        2,
+        d < 2 ? -1 : 1,
+        d % 2 ? 0 : 1,
+        j === tile(layouts[i].door.n) && d === layouts[i].door.d,
+      );
+    }
+    if (!core) continue;
+    let [x, y, r] = core;
+    for (let obj of layouts[i].objects) obj();
+    let [a1, b1] = O(x + r, y + r, 35 + 10 * r);
+    if (i === 0) b1 -= 46;
+    else if (i === 2) b1 += 36;
+    else if ([1, 10, 15, 14].includes(i)) b1 -= 22;
+
+    hits.push({
+      x: a1,
+      y: b1,
+      key: i,
+      team: groups[keys.indexOf(i)]?.team,
+      color: c,
+    });
+  }
+  flush();
+  return {
+    hits,
+    roomAt(x, y) {
+      const j = at(
+        Math.floor((y - 65) / 40 + (x - 500) / 80),
+        Math.floor((y - 65) / 40 - (x - 500) / 80),
+      );
+      return hits.find((h) => h.key !== undefined && h.key === m[j]);
+    },
+  };
+}

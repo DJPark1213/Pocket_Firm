@@ -33,6 +33,13 @@ function App() {
   const [data, setData] = useState<Office>();
   const [panel, setPanel] = useState("");
   const [roomId, setRoom] = useState<number>();
+  const [away, setAway] = useState(false);
+  const [hidden, setHidden] = useState(document.hidden);
+  useEffect(() => {
+    const change = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", change);
+    return () => document.removeEventListener("visibilitychange", change);
+  }, []);
   const [floor, setFloor] = useState(0);
   const [page, setPage] = useState(0);
   const [slot, setSlot] = useState(0);
@@ -104,28 +111,24 @@ function App() {
   const { teams, people, language, name } = data;
   const room = teams.find((d) => d.id === roomId);
   const members = people.filter((p) => p.team === roomId);
-  const maxFloor = Math.floor(((teams.at(-1)?.id ?? 1) - 1) / 8);
+  const maxFloor = Math.floor((teams.at(-1)?.slot ?? 0) / 5);
   const last = room ? Math.max(0, Math.ceil(members.length / 8) - 1) : maxFloor;
   const current = room ? page : floor;
   const navigate = room ? setPage : setFloor;
   const firstFree = () => {
     let i = 0;
-    while (teams.some((d) => d.id === i + 1)) i++;
+    while (teams.some((d) => d.slot === i)) i++;
     return i;
   };
   const enter = (d: Team) => {
     setRoom(d.id);
-    setFloor(Math.floor((d.id - 1) / 8));
+    setFloor(Math.floor(d.slot / 5));
     setPage(0);
     open("roster");
   };
   const lobby = () => {
     setRoom(undefined);
     open("");
-  };
-  const create = (index: number) => {
-    setSlot(floor * 8 + index);
-    open("department");
   };
   const hire = () => {
     setLook(people.length % 8);
@@ -146,7 +149,9 @@ function App() {
     hire: employee,
     department: add,
     Administration: settings,
-    "Executive office": settings,
+    "Executive office": l("Executive office", "대표실"),
+    ceo: l("Owner desk", "대표 데스크"),
+    assistant: l("Personal assistant", "개인 비서"),
     Operations: org,
   };
   const membersOf = (id: number) => people.filter((p) => p.team === id).length;
@@ -164,7 +169,7 @@ function App() {
         theme: Number(f.get("theme")),
         slot,
       });
-      const added = next?.teams.find((d) => d.id === slot + 1);
+      const added = next?.teams.find((d) => d.slot === slot);
       if (added) enter(added);
     } else if (panel === "hire" && room) {
       const next = await save({
@@ -202,7 +207,12 @@ function App() {
     <>
       <header>
         <button className="brand" onClick={lobby}>
-          <img src={new URL("../src-tauri/icon.svg", import.meta.url).href} width="24" height="24" alt="" />
+          <img
+            src={new URL("../src-tauri/icon.svg", import.meta.url).href}
+            width="24"
+            height="24"
+            alt=""
+          />
           <strong>{name}</strong>
         </button>
         <button className="stats" onClick={() => open("Operations")}>
@@ -257,19 +267,68 @@ function App() {
             room={room}
             page={current}
             selected={selected?.id}
-            {...{ enter, create, inspect, open }}
+            away={away || hidden}
+            {...{ enter, inspect, open }}
           />
         </section>
         {panel && (
           <aside key={panel + slot + selected?.id}>
             <div className="line">
-              <small>POCKET FIRM　/　{l("OFFICE", "사무실")}</small>
+              <span />
               <button aria-label={l("Close", "닫기")} onClick={() => open("")}>
                 ×
               </button>
             </div>
             <h1>{heading}</h1>
-            {(panel === "Administration" || panel === "Executive office") && (
+            {panel === "Executive office" &&
+              data.executives.map((e) => (
+                <button
+                  className="row"
+                  key={e.role}
+                  onClick={() => open(e.role)}
+                >
+                  <Portrait look={e.look} />
+                  {titles[e.role]} ›
+                </button>
+              ))}
+            {data.executives
+              .filter((e) => e.role === panel)
+              .map((e) => (
+                <div key={e.role}>
+                  {panel === "ceo" ? (
+                    <button
+                      className="row"
+                      aria-pressed={away}
+                      onClick={() => setAway(!away)}
+                    >
+                      {away
+                        ? l("Away · Return to desk", "자리 비움 · 복귀")
+                        : l("At desk · Set away", "근무 중 · 자리 비우기")}
+                    </button>
+                  ) : (
+                    <article>
+                      {l("No assistant connected.", "연결된 비서가 없습니다.")}
+                    </article>
+                  )}
+                  <h3>{l("Appearance", "외모")}</h3>
+                  <div className="looks">
+                    {Array.from({ length: 8 }, (_, look) => (
+                      <button
+                        key={look}
+                        aria-label={l("Style ", "스타일 ") + (look + 1)}
+                        disabled={busy}
+                        aria-pressed={e.look === look}
+                        onClick={() =>
+                          save({ kind: "appearance", role: panel, look })
+                        }
+                      >
+                        <Portrait look={look} />
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            {panel === "Administration" && (
               <form onSubmit={submit}>
                 {field(l("Company name", "회사 이름"), "name", name)}
                 <label>
@@ -291,13 +350,13 @@ function App() {
             {panel === "department" && (
               <form onSubmit={submit}>
                 <small>
-                  {l("Floor", "층")} {Math.floor(slot / 8) + 1} ·{" "}
-                  {l("Suite", "사무실")} {(slot % 8) + 1}
+                  {l("Floor", "층")} {Math.floor(slot / 5) + 1} ·{" "}
+                  {l("Suite", "사무실")} {(slot % 5) + 1}
                 </small>
                 {field(l("Department name", "부서 이름"), "name")}
                 <label>
                   {l("Room style", "공간 스타일")}
-                  <select defaultValue={slot % 8} name="theme">
+                  <select defaultValue={[1, 3, 2, 4, 5][slot % 5]} name="theme">
                     {themeNames.map((s, i) => (
                       <option key={i} value={i}>
                         {s}
@@ -331,8 +390,8 @@ function App() {
                 {!teams.length && (
                   <p>
                     {l(
-                      "Choose an available suite to create your first department.",
-                      "빈 사무실을 선택해 첫 부서를 만드세요.",
+                      "Create your first department above.",
+                      "위에서 첫 부서를 만드세요.",
                     )}
                   </p>
                 )}
@@ -443,19 +502,7 @@ function App() {
         </div>
       )}
       <footer>
-        <span>
-          {room
-            ? l("Manage this department", "부서 관리")
-            : teams.length
-              ? l(
-                  "Select a sign to enter a department",
-                  "간판을 클릭해 부서에 들어가세요",
-                )
-              : l(
-                  "Choose a suite to start your office",
-                  "빈 사무실에서 시작하세요",
-                )}
-        </span>
+        <span>{room ? room.name : name}</span>
         <button
           className="primary"
           onClick={() => {

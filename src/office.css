@@ -373,3 +373,65 @@ footer {
     min-width: 780px;
   }
 }
+.board.iso {
+  aspect-ratio: 1000/590;
+  width: min(100%, calc((100dvh - 200px) * 1.6949));
+  box-shadow: none;
+}
+.iso button {
+  transform: translate(-50%, -50%);
+  font-weight: 650;
+}
+.iso .sign,
+.iso .sprite span {
+  background: #fffaf2;
+  color: #30243c;
+  border: 1.7px solid #44334b;
+  border-radius: 0.65cqw;
+  padding: 0.4cqw 0.65cqw;
+  box-shadow: 0 2px #30243c55;
+  gap: 0.5cqw;
+}
+.iso .sign i {
+  width: 0.85cqw;
+  height: 0.85cqw;
+  border-radius: 2px;
+  flex: none;
+}
+.iso .sign span {
+  max-width: 16cqw;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.iso .sprite {
+  width: 3.4%;
+  height: 7%;
+  border: 0;
+  background: transparent;
+}
+.iso .sprite span {
+  position: absolute;
+  top: 100%;
+  font-size: 1.15cqw;
+}
+.iso .sprite:hover span {
+  display: block;
+}
+.iso .sign:hover,
+.iso .sprite:hover,
+.iso .sprite[aria-pressed="true"] {
+  outline: 2px solid #ffbe61;
+  z-index: 3;
+}
+main:has(aside) .board.iso,
+main:has(aside) section:has(.iso) .toolbar {
+  min-width: 0;
+}
+.looks {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.looks button[aria-pressed="true"] {
+  outline: 3px solid #e69634;
+}

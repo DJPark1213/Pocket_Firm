@@ -29,3 +29,9 @@ npm.cmd test
 ```
 
 For recovery, close the app and preserve the entire %LOCALAPPDATA%\com.pocketfirm.office directory before restoring a known backup. Reopen the saved executable. The planning baseline 051f175 had no runnable office.
+
+## Isometric overview · first visual checkpoint
+
+The approved local firm.html has SHA-256 4929307f74e5b00a2fa7916da39dd05b420f1eb6a22016f402453a9ad0908a4c. Set FIRM_REFERENCE to its path for the native office test. Compare test-results/overview-review.html at 1440 × 900. The reference uses a sample company. The native test creates an isolated company and checks the executive pair, personal appearance persistence, Away indicator, floor navigation, employee selection, localization and restart.
+
+SQLite layout version 1 adds independent team placement and executive appearances. Existing databases get a pre-migration SQLite backup alongside office.db. Five default team spaces fit each floor. Editable footprints, furniture persistence, overview walking, expanded interiors and the final application shell remain subsequent work. This checkpoint leaves milestone1 open for owner review.

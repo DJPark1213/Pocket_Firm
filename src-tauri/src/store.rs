@@ -6,6 +6,10 @@ use serde_json::{json, Value};
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Action {
     Load,
+    Appearance {
+        role: String,
+        look: u8,
+    },
     Settings {
         name: String,
         language: String,
@@ -33,8 +37,20 @@ fn clean(text: &str) -> Result<&str, &'static str> {
 }
 
 pub fn open(path: &std::path::Path) -> rusqlite::Result<Connection> {
-    let db = Connection::open(path)?;
-    db.execute_batch(include_str!("schema.sql"))?;
+    let existing = path.is_file();
+    let mut db = Connection::open(path)?;
+    db.execute_batch("PRAGMA foreign_keys=ON;")?;
+    let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+    if version == 0 {
+        if existing {
+            let backup = path.with_extension(format!("before-layout-{}.db", std::process::id()));
+            db.execute("VACUUM INTO ?1", [backup.to_string_lossy().as_ref()])?;
+        }
+        let tx = db.transaction()?;
+        tx.execute_batch(include_str!("schema.sql"))?;
+        tx.execute_batch(include_str!("layout.sql"))?;
+        tx.commit()?;
+    }
     Ok(db)
 }
 
@@ -49,6 +65,19 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
         .map_err(sql)?;
     match action {
         Action::Load => (),
+        Action::Appearance { role, look } => {
+            if look > 7
+                || tx
+                    .execute(
+                        "UPDATE executive SET look=? WHERE role=?",
+                        params![look, role],
+                    )
+                    .map_err(sql)?
+                    != 1
+            {
+                return Err("invalid");
+            }
+        }
         Action::Settings { name, language } => {
             if language != "ko" && language != "en" {
                 return Err("invalid");
@@ -65,11 +94,19 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
             }
             let n = tx
                 .execute(
-                    "INSERT INTO department(id,name,theme) VALUES(?,?,?) ON CONFLICT DO NOTHING",
-                    params![slot as i64 + 1, clean(&name)?, theme],
+                    "INSERT INTO department(name,theme) VALUES(?,?) ON CONFLICT DO NOTHING",
+                    params![clean(&name)?, theme],
                 )
                 .map_err(sql)?;
-            if n == 0 {
+            if n == 0
+                || tx
+                    .execute(
+                        "INSERT INTO placement(team,slot) VALUES(?,?) ON CONFLICT DO NOTHING",
+                        params![tx.last_insert_rowid(), slot],
+                    )
+                    .map_err(sql)?
+                    == 0
+            {
                 return Err("duplicate");
             }
         }
@@ -91,7 +128,8 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
         })
         .map_err(sql)?;
     for (key,query) in [
-        ("teams","SELECT json_object('id',id,'name',name,'theme',theme) FROM department ORDER BY id"),
+        ("executives","SELECT json_object('role',role,'look',look) FROM executive ORDER BY role DESC"),
+        ("teams","SELECT json_object('id',id,'name',name,'theme',theme,'slot',slot) FROM department JOIN placement ON team=id ORDER BY slot"),
         ("people","SELECT json_object('id',id,'team',team,'seat',seat,'name',name,'role',role,'look',look) FROM employee ORDER BY id"),
     ] {
         let mut stmt=tx.prepare(query).map_err(sql)?;
@@ -108,6 +146,38 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn migrate_old_office() {
+        let path = std::env::temp_dir().join(format!("pf-old-{}.db", std::process::id()));
+        let old = Connection::open(&path).unwrap();
+        old.execute_batch(include_str!("schema.sql")).unwrap();
+        old.execute_batch("INSERT INTO department VALUES(9,'Dev',1); INSERT INTO employee VALUES(42,'A','B',2,9,4);").unwrap();
+        drop(old);
+        let mut db = open(&path).unwrap();
+        let data = run(&mut db, Action::Load).unwrap();
+        assert_eq!(data["teams"][0]["slot"], 0);
+        assert_eq!(data["people"][0]["team"], 9);
+        assert_eq!(data["people"][0]["seat"], 4);
+        assert_eq!(data["executives"].as_array().unwrap().len(), 2);
+        run(
+            &mut db,
+            Action::Appearance {
+                role: "ceo".into(),
+                look: 7,
+            },
+        )
+        .unwrap();
+        drop(db);
+        assert_eq!(
+            run(&mut open(&path).unwrap(), Action::Load).unwrap()["executives"][0]["look"],
+            7
+        );
+        std::fs::remove_file(
+            path.with_extension(format!("before-layout-{}.db", std::process::id())),
+        )
+        .unwrap();
+        std::fs::remove_file(path).unwrap();
+    }
     #[test]
     fn local_office_persists_and_rejects_invalid_records() {
         let path = std::env::temp_dir().join(format!(
