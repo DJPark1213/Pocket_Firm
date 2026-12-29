@@ -2,7 +2,14 @@ import { floorsOf, groupsFor, type Floor } from "./Planner";
 import { actor, paintOffice, uniformFor } from "./isometric";
 import { useState, useLayoutEffect, useRef } from "react";
 
-export type Team = { slot: number; id: number; name: string; theme: number };
+export type Team = {
+  original?: string;
+  korean?: string | null;
+  slot: number;
+  id: number;
+  name: string;
+  theme: number;
+};
 export type Person = {
   id: number;
   name: string;

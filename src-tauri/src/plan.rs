@@ -6,6 +6,8 @@ use std::collections::HashSet;
 #[derive(Deserialize, Serialize, Clone)]
 pub struct Floor {
     name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    korean: Option<String>,
     tiles: Vec<i64>,
     turns: Vec<u8>,
 }
@@ -14,6 +16,7 @@ pub struct Addition {
     slot: u32,
     name: String,
     theme: u8,
+    korean: Option<String>,
 }
 
 fn adjacent(j: usize) -> impl Iterator<Item = usize> {
@@ -45,6 +48,9 @@ fn valid(floors: &[Floor], mut available: HashSet<i64>) -> bool {
     for (index, f) in floors.iter().enumerate() {
         let m = &f.tiles;
         if clean(&f.name).is_err()
+            || f.korean
+                .as_ref()
+                .is_some_and(|v| !v.is_empty() && clean(v).is_err())
             || m.len() != 144
             || m[4] != -1
             || f.turns.len() != 144
@@ -91,9 +97,15 @@ pub fn save(
     revision: i64,
     floors: Vec<Floor>,
     additions: Vec<Addition>,
+    edits: Vec<Addition>,
 ) -> Result<(), &'static str> {
+    for a in edits {
+        if a.theme > 19 || tx.execute("UPDATE OR IGNORE department SET name=?1,theme=?2%8,family=?2/8,korean=?3 WHERE id=(SELECT team FROM placement WHERE slot=?4)",params![clean(&a.name)?,a.theme,a.korean.as_deref().map(clean).transpose()?,a.slot]).map_err(sql)? != 1 {
+            return Err("duplicate");
+        }
+    }
     for a in additions {
-        if a.theme > 7
+        if a.theme > 19
             || !floors
                 .iter()
                 .any(|f| f.tiles.contains(&(20 + a.slot as i64)))
@@ -102,8 +114,8 @@ pub fn save(
         }
         if tx
             .execute(
-                "INSERT OR IGNORE INTO department(name,theme) VALUES(?,?)",
-                params![clean(&a.name)?, a.theme],
+                "INSERT OR IGNORE INTO department(name,theme,family,korean) VALUES(?1,?2%8,?2/8,?3)",
+                params![clean(&a.name)?, a.theme,a.korean.as_deref().map(clean).transpose()?],
             )
             .map_err(sql)?
             == 0
@@ -150,6 +162,7 @@ mod tests {
     fn validate_layout() {
         let mut f = Floor {
             name: "1F".into(),
+            korean: None,
             tiles: vec![-1; 144],
             turns: vec![0; 144],
         };

@@ -52,7 +52,15 @@ export function actor(ctx, uniform, time) {
         "#342435",
         "#ad673d",
         "#543747",
-      ][a.i % 8];
+        "#242036",
+        "#a55332",
+        "#354256",
+        "#633661",
+        "#805139",
+        "#273641",
+        "#705942",
+        "#37445a",
+      ][a.i];
     rect(x - 12, y, 25, 4, "#48263955");
     for (let j of [-1, 1])
       rect(
@@ -64,7 +72,21 @@ export function actor(ctx, uniform, time) {
       );
     const v = y - 2 - bob;
     const accent = colors[a.i % 8],
-      skin = a.i % 3 === 1 ? "#ce875c" : "#ffcc9c";
+      skin =
+        a.i >= 8
+          ? [
+              "#995338",
+              "#f4bb8c",
+              "#cc8153",
+              "#ffcc9c",
+              "#834a37",
+              "#eab685",
+              "#b96e48",
+              "#ffcfad",
+            ][a.i - 8]
+          : a.i % 3 === 1
+            ? "#ce875c"
+            : "#ffcc9c";
     box(x - 10, v - 15, 21, 15, uniform);
     for (let j of [-1, 1])
       rect(
@@ -85,11 +107,11 @@ export function actor(ctx, uniform, time) {
       rect(x - 13, v - 26, 5, 16, hair);
       rect(x + 8, v - 26, 5, 16, hair);
     }
-    box(x - 11, v - 33, 23, 21, a.i % 3 === 1 ? "#ce875c" : "#ffcc9c");
+    box(x - 11, v - 33, 23, 21, skin);
     rect(x - 12, v - 32, 25, 8, hair);
     rect(x - 8, v - 36, 17, 6, hair);
     rect(x - 11, v - 27, 5, 9, hair);
-    if (a.i % 2 === 0) rect(x - 13, v - 39, 10, 9, hair);
+    if (a.i < 8 && a.i % 2 === 0) rect(x - 13, v - 39, 10, 9, hair);
     if (a.i === 2 || a.i === 6) rect(x - 13, v - 33, 27, 7, colors[a.i % 8]);
 
     const shine = shade(hair, 36);
@@ -110,6 +132,60 @@ export function actor(ctx, uniform, time) {
     if (a.i === 5) {
       rect(x - 13, v - 26, 4, 9, accent);
       rect(x + 10, v - 26, 4, 9, accent);
+    }
+    // Silhouettes stay inside the 40 x 50 portrait and walking footprint.
+    const patch = (dx, dy, w, h, c = hair) => rect(x + dx, v + dy, w, h, c);
+    switch (a.i) {
+      case 8: // curls
+        for (let j = -14; j <= 10; j += 6) {
+          patch(j, -35 + (j % 4), 7, 10);
+          patch(j + 1, -34 + (j % 4), 4, 2, shine);
+        }
+        break;
+      case 9: // high ponytail
+        patch(7, -39, 9, 19);
+        patch(5, -37, 4, 6, accent);
+        patch(11, -36, 3, 11, shine);
+        patch(-6, -26, 9, 4);
+        break;
+      case 10: // knit cap
+        patch(-10, -37, 21, 8, "#be5837");
+        patch(-13, -32, 27, 6, "#f39249");
+        patch(-4, -41, 9, 5, cream);
+        patch(5, -31, 5, 4, cream);
+        break;
+      case 11: // twin buns
+        for (const j of [-14, 6]) {
+          patch(j, -39, 9, 9);
+          patch(j + 2, -37, 5, 2, shine);
+          patch(j, -31, 9, 2, accent);
+        }
+        patch(7, -26, 4, 7);
+        break;
+      case 12: // short fade and beard
+        patch(-12, -33, 25, 7, shine);
+        patch(-10, -18, 21, 6);
+        patch(-6, -18, 13, 3, skin);
+        break;
+      case 13: // headphones
+        patch(-11, -37, 23, 3, accent);
+        for (const j of [-15, 10]) {
+          patch(j, -32, 6, 15, ink);
+          patch(j + 1, -26, 4, 8, "#4ad5c4");
+        }
+        break;
+      case 14: // silver swept fringe
+        patch(-12, -33, 25, 8, "#a19aab");
+        patch(-8, -37, 18, 6, "#d8d5df");
+        patch(-7, -28, 10, 6, "#d8d5df");
+        patch(3, -31, 6, 6, "#d8d5df");
+        break;
+      case 15: // straight bob with gold clips
+        for (const j of [-13, 9]) patch(j, -29, 5, 18);
+        patch(-9, -27, 18, 3);
+        patch(6, -30, 6, 2, "#ffcc57");
+        patch(6, -27, 6, 2, "#ffcc57");
+        break;
     }
     rect(x - 8, v - 17, 3, 2, "#c76e64");
     rect(x + 6, v - 17, 3, 2, "#c76e64");
@@ -222,7 +298,9 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
   const occupants = { 14: executives };
   groups.forEach(({ team, people }, slot) => {
     const i = keys[slot];
-    types[i] = [11, 0, 10, 1, 15, 2, 6, 4][team.theme];
+    types[i] = [
+      11, 0, 10, 1, 15, 2, 6, 4, 3, 5, 4, 9, 8, 10, 11, 7, 7, 8, 0, 1,
+    ][team.theme];
     const palette = paletteFor(team.slot);
     colors[i] = colors[palette];
     tints[i] = tints[palette];
@@ -440,7 +518,16 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           10,
           "#7a5045",
         );
-      slab(x - w / 2, y - d / 2, w, d, 9, 3, "#ffd095");
+      if (i === 14) {
+        slab(x - w / 2, y - d / 2, w, d, 8, 2, "#efb754");
+        slab(x - w / 2, y - d / 2, w, d, 10, 2, "#8c493b");
+        slab(x - 0.4, y - 0.4, 0.8, 0.8, 12, 0.5, "#25605c");
+        const lx = x + (s === 1 ? 0 : 0.54),
+          ly = y + (s === 1 ? 0.54 : 0);
+        slab(lx - 0.1, ly - 0.1, 0.2, 0.2, 12, 1, "#ffd479");
+        slab(lx - 0.04, ly - 0.04, 0.08, 0.08, 13, 5, "#e6ac56");
+        slab(lx - 0.13, ly - 0.13, 0.26, 0.26, 18, 3, "#349984");
+      } else slab(x - w / 2, y - d / 2, w, d, 9, 3, "#ffd095");
       if (["meeting", "library", "notes", "sofa"].includes(t)) {
         slab(x - 0.3, y - 0.27, 0.62, 0.54, 12, 1, paper);
         slab(x - 0.15, y - 0.2, 0.35, 0.1, 13, 1, "#a28fa0");
@@ -703,6 +790,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     return a.reverse();
   }
   function solve(m) {
+    let error = null;
     let lobby = flood(8, (n) => m[tile(n)] === -1),
       rooms = {};
     for (let i of ids(m)) {
@@ -860,8 +948,12 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             );
           if (
             fit(big, -1, () => {
-              if (t === 14) table(x + 0.12, y + 0.15, 1.75, 1.4);
-              else if (t === 2) vault(x + 0.2, y + 0.3);
+              if (t === 14) {
+                slab(x, y, 2, 2, 1, 0, "#613750");
+                slab(x + 0.1, y + 0.1, 1.8, 1.8, 1, 0, "#f2bd6e");
+                slab(x + 0.18, y + 0.18, 1.64, 1.64, 1, 0, "#863e55");
+                table(x + 0.23, y + 0.35, 1.54, 1.2);
+              } else if (t === 2) vault(x + 0.2, y + 0.3);
               else if (t === 1 || t === 13) prop(x + 1.75, y + 1, "film");
               else if (t === 4 || t === 11) board(x + 0.25, y + 0.5, 2);
               else if (t === 3 || t === 5)
@@ -912,13 +1004,13 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           best = { door, paths, objects, blocked, seats, score };
         if (seats.length === goal && objects.length > goal) break;
       }
-      if (!best)
-        return {
-          error: "No accessible desk in " + names[i] + ". Widen the room.",
-        };
+      if (!best) {
+        error ??= "No accessible desk in " + names[i] + ". Widen the room.";
+        continue;
+      }
       rooms[i] = best;
     }
-    return { rooms };
+    return { rooms, error };
   }
   const fixture = (i) => i === 16 || i === 17;
   function decor(j, k, t = 0) {
@@ -1359,12 +1451,14 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           2,
           d < 2 ? -1 : 1,
           d % 2 ? 0 : 1,
-          !invalid && j === tile(layouts[i].door.n) && d === layouts[i].door.d,
+          !!layouts[i] &&
+            j === tile(layouts[i].door.n) &&
+            d === layouts[i].door.d,
         );
       }
       if (!core) continue;
       let [x, y, r] = core;
-      if (!invalid) for (let obj of layouts[i].objects) obj();
+      if (layouts[i]) for (let obj of layouts[i].objects) obj();
       let [a1, b1] = O(x + r, y + r, 35 + 10 * r);
       if (i === 20) b1 -= 46;
       else if (i === 24) b1 += 36;

@@ -50,7 +50,7 @@ SQLite layout version 1 adds independent team placement and executive appearance
 
 ## milestone1.3 · Office planner
 
-Open Plan office from the overview. Rooms and Floors operate on a draft. Done returns to room selection and Apply commits the entire draft. Reset restores the saved layout and Cancel exits without saving. Hover over the drawing controls for mouse instructions. Floor one holds the executive pair and cannot be deleted. Removing a physical space preserves the department and roster. Select an unplaced team under Rooms on the destination floor to draw its new space.
+Open Plan office from the overview. Rooms and Floors operate on a draft. Done returns to room selection and Apply commits the entire draft. While drawing, Reset restores the plan from the start of that room edit. Outside a room edit, Reset restores the saved layout. Cancel exits without saving. Hover over the drawing controls for mouse instructions. Floor one holds the executive pair and cannot be deleted. Removing a physical space preserves the department and roster. Select an unplaced team under Rooms on the destination floor to draw its new space.
 
 SQLite schema version 2 stores a revisioned floor plan with tile ownership and furniture orientation. Before the first custom plan is applied, the original quick-create flow still provides preset space. Afterwards New department opens the drawing tools. The planner validates reachability and desk fit, and storage checks room connectivity, station counts, floor access and revision consistency.
 
@@ -79,3 +79,10 @@ Open Owner desk beside the bell. Now summarizes the local company and recent con
 Choose a person, department, company, assistant or shared room. Enter saves locally and Shift+Enter inserts a line break. Unsubmitted drafts stay in memory by recipient for the session. Stored messages are never automatically sent. Each message accepts 8,000 characters and up to eight files totaling 10 MiB. Voice records up to two minutes per clip. Select a material to load it, then download it or play a voice note. SQLite schema 4 stores copied files as blobs in the same transaction as the message. Chat history loads in groups of 50. The local database and its backups can contain message and file contents.
 
 The isolated native test checks recipient isolation, drafts, Korean text, attachment contents, voice capture and playback after restart using a simulated input device. Review test-results/owner.png and test-results/conversation.png. Physical microphone permission and hardware remain a manual device check. The model runtime, live delivery, spending telemetry and governance enforcement are outside milestone1.
+
+## Milestone1 follow-up for owner review
+
+- Choose from 20 department presets or enter a custom name. In Plan office, select a department to change its style and English and Korean labels. Built-in names use a local dictionary. Custom text falls back to the primary name when the second label is empty. Floor names also accept an optional Korean label.
+- Try dragging a furnishing and moving each station. Check that the original tile clears, rotation stays intact and blocked moves leave the draft unchanged. Start a new department and erase its first tile. Existing rooms still retain at least four tiles.
+- Compare all 16 appearances in the executive and employee pickers. Check the two executive desks and the rug at normal window size.
+- SQLite schema 5 adds appearance and department variants and Korean department labels. The migration keeps existing IDs and takes a backup before updating an existing office. Earlier build measurements apply to their recorded builds.

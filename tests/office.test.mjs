@@ -145,10 +145,11 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     assert.equal(await p.locator(".sprite").count(), 2);
     await p.getByLabel("CEO", { exact: true }).click();
     await p.getByText("At desk · Set away").click();
-    await p.getByLabel("Style 4", { exact: true }).click();
+    await p.getByLabel("Style 16", { exact: true }).click();
     await p
-      .locator('.looks [aria-pressed=true][aria-label="Style 4"]')
+      .locator('.looks [aria-pressed=true][aria-label="Style 16"]')
       .waitFor();
+    await shot(p, "styles");
     await close(p);
     await p.getByText("CEO · Away").waitFor();
     await p.getByLabel("Personal assistant", { exact: true }).click();
@@ -203,7 +204,7 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     for (const [i, d] of departments.entries()) {
       await dept(p, d, i);
       for (let k = 0; k < 2; k++)
-        await add(p, names[2 * i + k], roles[2 * i + k], (2 * i + k) % 8);
+        await add(p, names[2 * i + k], roles[2 * i + k], (2 * i + k) % 16);
       if (i === 0) {
         await add(p, "Finn", "PM", 0);
         await add(p, "Luna", "Analyst", 1);
@@ -291,6 +292,8 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     await p.locator("aside").waitFor({ state: "hidden" });
     before = await snapshot(p);
     assert.equal(before.people.length, 20);
+    assert.equal(before.executives.find((e) => e.role === "ceo").look, 15);
+    assert.ok(before.people.some((e) => e.look === 15));
     assert.equal(before.name, "스튜디오");
     await writeFile(join(tmp, "before.json"), JSON.stringify(before));
     logs.push(
@@ -301,7 +304,7 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     const after = await snapshot(p);
     await writeFile(join(tmp, "after.json"), JSON.stringify(after));
     assert.deepEqual(after, before);
-    await p.locator(".sign").filter({ hasText: "Product" }).click();
+    await p.locator(".sign").filter({ hasText: "제품" }).click();
     await p.locator("aside .row").last().click();
     await p.getByRole("heading", { name: "민지" }).waitFor();
     await shot(p, "korean");
@@ -452,9 +455,17 @@ test(
       await click("Plan office");
       await click("Floors");
       await click("＋ Add floor");
-      await p.locator(".planBody input").fill("Studio");
+      await p.locator(".planBody input").first().fill("Studio");
       await click("Rooms");
       await click("＋ New department");
+      await p.getByLabel("Department preset").selectOption("11");
+      await tile(0);
+      await tile(0, "right");
+      await p.locator(".planBody strong").filter({ hasText: "0 ◇" }).waitFor();
+      await click("Reset");
+      await click("＋ New department");
+      await p.getByLabel("Department preset").selectOption("11");
+      await p.getByLabel("Korean name").fill("스튜디오 연구소");
       await p.getByPlaceholder("Department name").fill("Studio Labs");
       const b = await p.locator(".planMap canvas").boundingBox();
       const point = (x, y) => [
@@ -481,7 +492,11 @@ test(
       await click("Operations");
       await tile(101);
       await click("Reading bench");
-      await tile(90);
+      await tile(89);
+      await p.mouse.move(...point(5, 7));
+      await p.mouse.down();
+      await p.mouse.move(...point(6, 7), { steps: 5 });
+      await p.mouse.up();
       await p.locator(".pickMenu button").first().click();
       await click("Remove");
       await click("↶ Undo");
@@ -492,10 +507,25 @@ test(
       assert.equal(last.name, "Studio");
       assert.equal(last.tiles[100], 16);
       assert.equal(last.tiles[101], 17);
+      assert.equal(last.tiles[89], -1);
       assert.equal(last.tiles[90], -3);
       assert.equal(last.turns[90], 1);
       assert.equal(saved.teams.at(-1).name, "Studio Labs");
+      assert.equal(saved.teams.at(-1).theme, 11);
+      await click("한국어");
+      await p
+        .getByText(/스튜디오 연구소/)
+        .first()
+        .waitFor();
+      await click("English");
       await click("Plan office");
+      await p
+        .locator(".planBody button")
+        .filter({ hasText: "Studio Labs" })
+        .click();
+      await p.getByLabel("English name").fill("Security Lab");
+      await p.getByLabel("Korean name").fill("보안 연구소");
+      await click("Done");
       await click("＋ New department");
       await p.getByPlaceholder("Department name").fill("Sibling");
       for (const j of [24, 2, 13]) await tile(j, "right");
@@ -504,6 +534,8 @@ test(
       await click("Apply");
       await p.locator(".board").waitFor();
       saved = await snapshot(p);
+      assert.equal(saved.teams.at(-2).korean, "보안 연구소");
+      assert.equal(saved.teams.at(-2).name, "Security Lab");
       assert.equal(
         saved.floors
           .at(-1)

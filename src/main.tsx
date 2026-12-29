@@ -19,6 +19,18 @@ const themes = [
   "Finance",
   "Legal & Ethics",
   "Strategy & Planning",
+  "Human Resources",
+  "Customer Support",
+  "Data Analytics",
+  "Information Security",
+  "Quality Assurance",
+  "Health, Safety & Environment",
+  "Sales",
+  "Procurement",
+  "Logistics",
+  "Manufacturing",
+  "IT Services",
+  "Communications",
 ];
 const themesKo = [
   "제품",
@@ -29,6 +41,18 @@ const themesKo = [
   "재무",
   "법률 및 윤리",
   "전략 및 기획",
+  "인사",
+  "고객 지원",
+  "데이터 분석",
+  "정보 보안",
+  "품질 보증",
+  "보건·안전·환경",
+  "영업",
+  "구매",
+  "물류",
+  "생산",
+  "IT 서비스",
+  "홍보",
 ];
 const unavailable: Record<string, string> = {
   Boardroom: "회의실",
@@ -63,6 +87,16 @@ function App() {
     setError("");
     try {
       const next = await invoke<Office>("office", { action });
+      next.teams = next.teams.map((team) => {
+        const match = themesKo.indexOf(team.name);
+        const original = match >= 0 ? themes[match] : team.name;
+        const korean = team.korean || themesKo[themes.indexOf(original)];
+        return {
+          ...team,
+          original,
+          name: next.language === "ko" && korean ? korean : original,
+        };
+      });
       setData(next);
       document.documentElement.lang = next.language;
       return next;
@@ -162,7 +196,7 @@ function App() {
   };
   const hire = () => {
     if (members.length >= 32) return;
-    setLook(people.length % 8);
+    setLook(people.length % 16);
     open("hire");
   };
   function inspect(person: Person) {
@@ -270,7 +304,8 @@ function App() {
         office={data}
         start={floor}
         creating={planning === "new"}
-        themes={themeNames}
+        themes={themes}
+        themesKo={themesKo}
         busy={busy}
         error={error}
         cancel={() => {
@@ -283,6 +318,7 @@ function App() {
             floors: d.floors,
             revision: data.revision,
             additions: d.added,
+            edits: Object.values(d.edits),
           });
           if (result) {
             setFloor(d.page);
@@ -411,7 +447,9 @@ function App() {
               </button>
             )}
             <small>
-              {room ? members.length + " / 32" : floors[current]?.name}
+              {room
+                ? members.length + " / 32"
+                : (ko && floors[current]?.korean) || floors[current]?.name}
             </small>
             {last > 0 && (
               <button
@@ -544,7 +582,7 @@ function App() {
                   )}
                   <h3>{l("Appearance", "외모")}</h3>
                   <div className="looks">
-                    {Array.from({ length: 8 }, (_, look) => (
+                    {Array.from({ length: 16 }, (_, look) => (
                       <button
                         key={look}
                         aria-label={l("Style ", "스타일 ") + (look + 1)}
@@ -675,7 +713,7 @@ function App() {
                 {field(l("Role", "직무"), "role")}
                 <fieldset>
                   <legend>{l("Appearance", "외모")}</legend>
-                  {themes.map((_, i) => (
+                  {Array.from({ length: 16 }, (_, i) => (
                     <button
                       key={i}
                       type="button"

@@ -3,7 +3,12 @@ import type { Office, Team } from "./Board";
 import { initialFloors, paintOffice } from "./isometric";
 import "./planner.css";
 
-export type Floor = { name: string; tiles: number[]; turns: number[] };
+export type Floor = {
+  korean?: string;
+  name: string;
+  tiles: number[];
+  turns: number[];
+};
 export const floorsOf = (o: Office): Floor[] =>
   o.floors ?? initialFloors(o.teams);
 export function groupsFor(o: Office, teams: Team[]) {
@@ -57,12 +62,18 @@ function Icon({ kind, turn }: { kind: number; turn: number }) {
   }, [kind, turn]);
   return <canvas width="60" height="60" ref={ref} />;
 }
-type Draft = { floors: Floor[]; added: Team[]; page: number };
+type Draft = {
+  edits: Record<number, Team>;
+  floors: Floor[];
+  added: Team[];
+  page: number;
+};
 type Props = {
   office: Office;
   start: number;
   creating: boolean;
   themes: string[];
+  themesKo: string[];
   busy: boolean;
   error: string;
   cancel: () => void;
@@ -73,6 +84,7 @@ export function Planner({
   start,
   creating,
   themes,
+  themesKo,
   busy,
   error,
   cancel,
@@ -84,18 +96,27 @@ export function Planner({
     floors: floorsOf(office),
     page: start,
     added: [],
+    edits: {},
   });
   const [draft, set] = useState(initial),
-    [history, remember] = useState<{ draft: Draft; pending?: Team }[]>([]);
+    [history, remember] = useState<
+      { draft: Draft; pending?: Team; roomTool?: number; baseline?: Draft }[]
+    >([]);
   const { page, floors, added } = draft,
     f = floors[page],
     m = f.tiles;
-  const teams = [...office.teams, ...added],
+  const teams = [
+      ...office.teams.map(
+        (t) => draft.edits[t.slot] ?? { ...t, name: t.original ?? t.name },
+      ),
+      ...added,
+    ],
     next = Math.max(-1, ...teams.map((t) => t.slot)) + 21;
   const [tab, tabTo] = useState(0),
     [tool, select] = useState(creating ? next : 0),
     [erase, eraser] = useState(false);
-  const [name, rename] = useState(""),
+  const [korean, translate] = useState(""),
+    [name, rename] = useState(""),
     [theme, style] = useState(-1),
     [picked, pick] = useState(-1),
     [turn, rotate] = useState(0);
@@ -111,10 +132,24 @@ export function Planner({
     16: l("Database", "데이터베이스"),
     17: l("Operations", "운영"),
   };
-  const title = (k: number) =>
-    special[k] ??
-    teams.find((t) => t.slot + 20 === k)?.name ??
-    l("New department", "새 부서");
+  const current = teams.find((t) => t.slot + 20 === tool);
+  const localized = (t: Team) =>
+    ko ? t.korean || themesKo[themes.indexOf(t.name)] || t.name : t.name;
+  function revise(patch: Partial<Team>) {
+    if (!current) return;
+    const changed = { ...current, ...patch };
+    save(
+      current.id < 0
+        ? { ...draft, added: added.map((t) => (t === current ? changed : t)) }
+        : { ...draft, edits: { ...draft.edits, [current.slot]: changed } },
+    );
+  }
+  function title(k: number) {
+    const team = teams.find((t) => t.slot + 20 === k);
+    return (
+      special[k] ?? (team ? localized(team) : l("New department", "새 부서"))
+    );
+  }
   const trim = l(
     "Right-drag to trim any room. Keep at least four connected tiles.",
     "오른쪽 드래그로 모든 방을 줄일 수 있습니다. 연결된 4칸 이상을 유지하세요.",
@@ -129,11 +164,15 @@ export function Planner({
     id: -next,
     slot: next - 20,
     name: name.trim(),
+    korean: korean.trim() || null,
     theme: Math.max(0, theme),
   };
   const displayTeams = fresh ? [...teams, pending] : teams;
   const backing = useRef<HTMLCanvasElement | null>(null);
+  const drag = useRef(-1);
+  const checkpoint = useRef({ draft, history });
   function choose(k = 0, j = -1) {
+    if (room(k)) checkpoint.current = { draft, history };
     select(k);
     pick(j);
     rotate(j < 0 ? 0 : f.turns[j]);
@@ -142,13 +181,19 @@ export function Planner({
     ask(false);
     if (k === next) {
       rename("");
+      translate("");
       style(-1);
     }
   }
   function save(d: Draft) {
     remember((h) => [
       ...h.slice(-79),
-      { draft, pending: fresh ? pending : undefined },
+      {
+        draft,
+        pending: fresh ? pending : undefined,
+        roomTool: drawing ? tool : undefined,
+        baseline: drawing ? checkpoint.current.draft : undefined,
+      },
     ]);
     set(d);
     warn("");
@@ -159,11 +204,13 @@ export function Planner({
       floors: base.floors.map((v, i) => (i === base.page ? floor : v)),
     };
   }
-  function change(j: number, k: number, t = 0) {
+  function change(j: number, k: number, t = 0, source = -1) {
     const tiles = m.slice(),
       turns = f.turns.slice();
-    if (station(k)) {
-      tiles[tiles.indexOf(k)] = -1;
+    if (station(k)) source = tiles.indexOf(k);
+    if (source >= 0) {
+      tiles[source] = -1;
+      turns[source] = 0;
     }
     tiles[j] = k;
     turns[j] = t;
@@ -213,6 +260,22 @@ export function Planner({
     if (fresh && (!checkNew() || !m.includes(tool))) {
       if (!m.includes(tool)) warn(trim);
       return;
+    }
+    const proposed = fresh ? [...teams, pending] : teams;
+    for (const key of [
+      (t: Team) => t.name,
+      (t: Team) => t.korean || themesKo[themes.indexOf(t.name)] || t.name,
+    ]) {
+      const labels = proposed.map((t) => key(t).trim().toLowerCase());
+      if (labels.includes("") || new Set(labels).size !== labels.length) {
+        warn(
+          l(
+            "Use unique department names in both languages.",
+            "각 언어별로 고유한 부서 이름을 입력하세요.",
+          ),
+        );
+        return;
+      }
     }
     for (const [index, floor] of floors.entries()) {
       if (!floor.name.trim()) {
@@ -273,7 +336,10 @@ export function Planner({
       if (i === 4) return;
       const v = tiles[i];
       if (s!.trim && room(v)) {
-        if (tiles.filter((n) => n === v).length <= 4) {
+        if (
+          checkpoint.current.draft.floors[page]?.tiles.includes(v) &&
+          tiles.filter((n) => n === v).length <= 4
+        ) {
           warn(trim);
           return;
         }
@@ -289,9 +355,30 @@ export function Planner({
     s.last = j;
     set(update({ ...f, tiles }));
   }
+  function release(e: PointerEvent<HTMLCanvasElement>) {
+    stroke.current = null;
+    const from = drag.current,
+      to = locate(e);
+    drag.current = -1;
+    if (from < 0 || from === to || to < 0) return;
+    if (to === 4 || m[to] !== -1) {
+      warn(l("Choose an empty corridor tile.", "복도의 빈 칸을 선택하세요."));
+      return;
+    }
+    if (change(to, m[from], f.turns[from], from)) {
+      if (station(m[from])) choose();
+      else pick(to);
+    }
+  }
   function down(e: PointerEvent<HTMLCanvasElement>) {
     const j = locate(e);
     if (j < 0 || busy) return;
+    function grab(index: number) {
+      tabTo(0);
+      drag.current = index;
+      e.currentTarget.setPointerCapture(e.pointerId);
+      choose(m[index], station(m[index]) ? -1 : index);
+    }
     if (!drawing && !tool && m[j] === -1) {
       const r = e.currentTarget.getBoundingClientRect(),
         x = ((e.clientX - r.left) * 1000) / r.width,
@@ -302,8 +389,7 @@ export function Planner({
         return Math.abs(x - u) < 18 && y < v && y >= v - 34;
       });
       if (object >= 0) {
-        tabTo(0);
-        choose(m[object], station(m[object]) ? -1 : object);
+        grab(object);
         return;
       }
     }
@@ -317,22 +403,23 @@ export function Planner({
       };
       remember((h) => [
         ...h.slice(-79),
-        { draft, pending: fresh ? pending : undefined },
+        {
+          draft,
+          pending: fresh ? pending : undefined,
+          roomTool: drawing ? tool : undefined,
+          baseline: drawing ? checkpoint.current.draft : undefined,
+        },
       ]);
       drawTo(j);
       return;
     }
     const k = m[j];
-    if (k < -1) {
-      choose(k, j);
-      return;
-    }
-    if (station(k)) {
-      choose(k);
+    if (k < -1 || station(k)) {
+      grab(j);
       return;
     }
     if (tool && j !== 4 && k === -1) {
-      if (!change(j, tool, turn)) return;
+      if (!change(j, tool, turn, picked)) return;
       if (station(tool)) choose();
       else pick(j);
     } else if (room(k)) {
@@ -403,7 +490,7 @@ export function Planner({
     set({ ...draft, page: i });
     choose();
   }
-  const unavailable = busy || fresh;
+
   const cn = (active: boolean) => (active ? "chosen" : "");
   const catalog = ko ? piecesKo : pieces;
   const rooms = [...new Set(m.filter(room))];
@@ -423,7 +510,10 @@ export function Planner({
                 ? trim
                 : tool
                   ? l("Click open space to place", "빈 공간을 클릭해 배치")
-                  : l("Select a room or object", "방 또는 물건 선택")
+                  : l(
+                      "Select a room to reshape it. Drag furniture or stations to move them.",
+                      "방을 선택해 모양을 바꾸거나 가구와 시설을 드래그하세요.",
+                    )
             }
             onContextMenu={(e) => e.preventDefault()}
             onPointerDown={down}
@@ -433,8 +523,11 @@ export function Planner({
               drawTo(j);
             }}
             onPointerLeave={() => over(-1)}
-            onLostPointerCapture={() => (stroke.current = null)}
-            onPointerUp={() => (stroke.current = null)}
+            onLostPointerCapture={() => {
+              stroke.current = null;
+              drag.current = -1;
+            }}
+            onPointerUp={release}
           />
           {picked >= 0 && (
             <div
@@ -469,11 +562,14 @@ export function Planner({
           {catalog.map((text, i) => (
             <button
               key={i}
-              disabled={unavailable}
+              disabled={busy || drawing}
               title={text}
               aria-label={text}
               className={cn(tool === -2 - i)}
-              onClick={() => choose(-2 - i)}
+              onClick={() => {
+                tabTo(0);
+                choose(-2 - i);
+              }}
             >
               <Icon kind={-2 - i} turn={tool === -2 - i ? turn : 0} />
             </button>
@@ -486,7 +582,7 @@ export function Planner({
           {[l("Rooms", "공간"), l("Floors", "층")].map((v, i) => (
             <button
               key={i}
-              disabled={unavailable}
+              disabled={busy || drawing}
               className={cn(i === tab)}
               onClick={() => {
                 choose();
@@ -508,13 +604,24 @@ export function Planner({
                   onChange={(e) => save(update({ ...f, name: e.target.value }))}
                 />
               </label>
+              <label>
+                {l("Floor name in Korean", "한국어 층 이름")}
+                <input
+                  maxLength={36}
+                  value={f.korean ?? ""}
+                  placeholder={f.name}
+                  onChange={(e) =>
+                    save(update({ ...f, korean: e.target.value }))
+                  }
+                />
+              </label>
               {floors.map((v, i) => (
                 <button
                   className={cn(i === page)}
                   key={i}
                   onClick={() => switchPage(i)}
                 >
-                  {i + 1} · {v.name}
+                  {i + 1} · {(ko && v.korean) || v.name}
                 </button>
               ))}
               <button
@@ -566,32 +673,66 @@ export function Planner({
               <strong>
                 {title(tool)} · {m.filter((v) => v === tool).length} ◇
               </strong>
-              {fresh && (
+              {(fresh || current) && (
                 <>
                   <select
                     aria-label={l("Department preset", "부서 유형")}
-                    value={theme}
+                    value={current?.theme ?? theme}
                     onChange={(e) => {
                       const t = Number(e.target.value);
+                      if (current) {
+                        revise({ theme: Math.max(0, t) });
+                        return;
+                      }
                       style(t);
+                      translate(themesKo[t] ?? "");
                       rename(themes[t] ?? "");
                     }}
                   >
                     <option value={-1}>
                       {l("Custom department", "사용자 지정 부서")}
                     </option>
-                    {themes.map((v, i) => (
+                    {(ko ? themesKo : themes).map((v, i) => (
                       <option key={i} value={i}>
                         {v}
                       </option>
                     ))}
                   </select>
-                  <input
-                    maxLength={36}
-                    placeholder={l("Department name", "부서 이름")}
-                    value={name}
-                    onChange={(e) => rename(e.target.value)}
-                  />
+                  <label>
+                    {l("English name", "영문 이름")}
+                    <input
+                      maxLength={36}
+                      placeholder={l("Department name", "부서 이름")}
+                      value={current?.name ?? name}
+                      onChange={(e) =>
+                        current
+                          ? revise({
+                              name: e.target.value,
+                              korean:
+                                current.korean ||
+                                themesKo[themes.indexOf(current.name)] ||
+                                null,
+                            })
+                          : rename(e.target.value)
+                      }
+                    />
+                  </label>
+                  <label>
+                    {l("Korean name", "한국어 이름")}
+                    <input
+                      maxLength={36}
+                      placeholder={
+                        themesKo[themes.indexOf(current?.name ?? name)] ||
+                        l("Optional", "선택 사항")
+                      }
+                      value={current ? (current.korean ?? "") : korean}
+                      onChange={(e) =>
+                        current
+                          ? revise({ korean: e.target.value || null })
+                          : translate(e.target.value)
+                      }
+                    />
+                  </label>
                 </>
               )}
               <div className="planTabs">
@@ -623,26 +764,28 @@ export function Planner({
                 ))}
               </div>
               <button onClick={() => finish(false)}>{l("Done", "완료")}</button>
-              {tool !== 14 && (
-                <button
-                  className="danger"
-                  title={l(
-                    "Keep the department and all employees",
-                    "부서와 직원 유지",
-                  )}
-                  onClick={() => {
-                    save(
-                      update({
-                        ...f,
-                        tiles: m.map((v) => (v === tool ? -1 : v)),
-                      }),
-                    );
-                    choose();
-                  }}
-                >
-                  {l("Remove space", "공간 삭제")}
-                </button>
-              )}
+              {!fresh &&
+                tool !== 14 &&
+                checkpoint.current.draft.floors[page]?.tiles.includes(tool) && (
+                  <button
+                    className="danger"
+                    title={l(
+                      "Keep the department and all employees",
+                      "부서와 직원 유지",
+                    )}
+                    onClick={() => {
+                      save(
+                        update({
+                          ...f,
+                          tiles: m.map((v) => (v === tool ? -1 : v)),
+                        }),
+                      );
+                      choose();
+                    }}
+                  >
+                    {l("Remove space", "공간 삭제")}
+                  </button>
+                )}
             </>
           ) : (
             <>
@@ -673,7 +816,7 @@ export function Planner({
                 ))}
               {unplaced.map((t) => (
                 <button key={t.slot} onClick={() => choose(t.slot + 20)}>
-                  ＋ {t.name}
+                  ＋ {localized(t)}
                 </button>
               ))}
               <div className="planTabs">
@@ -711,14 +854,31 @@ export function Planner({
           <button
             disabled={!history.length || busy}
             onClick={() => {
-              const { draft: d, pending: restore } = history.at(-1)!;
+              const {
+                draft: d,
+                pending: restore,
+                roomTool,
+                baseline,
+              } = history.at(-1)!;
               set(d);
               remember(history.slice(0, -1));
-              if (restore) {
+              if (roomTool && baseline) {
+                const start = history.findIndex(
+                  (entry) => entry.draft === baseline,
+                );
+                checkpoint.current = {
+                  draft: baseline,
+                  history: history.slice(0, Math.max(0, start)),
+                };
                 tabTo(0);
-                choose(restore.slot + 20);
-                rename(restore.name);
-                style(restore.theme);
+                select(roomTool);
+                pick(-1);
+                eraser(false);
+                if (restore) {
+                  rename(restore.name);
+                  translate(restore.korean ?? "");
+                  style(restore.theme);
+                }
               } else choose();
               warn("");
             }}
@@ -728,8 +888,8 @@ export function Planner({
           <button
             disabled={busy}
             onClick={() => {
-              set(initial());
-              remember([]);
+              set(drawing ? checkpoint.current.draft : initial());
+              remember(drawing ? checkpoint.current.history : []);
               choose();
             }}
           >
