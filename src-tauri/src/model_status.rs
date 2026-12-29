@@ -6,7 +6,7 @@ use serde_json::Value;
 // https://platform.claude.com/docs/en/about-claude/model-deprecations
 // https://ai.google.dev/gemini-api/docs/deprecations
 pub(super) fn deprecated(provider: Provider, model: &str) -> bool {
-    if provider == Provider::OpenRouter && expiring(model) {
+    if provider == Provider::OpenRouter && expiring(model.split(':').next().unwrap_or(model)) {
         return true;
     }
     let (vendor, id) = if provider == Provider::OpenRouter {
@@ -118,8 +118,9 @@ pub(super) fn flagged(model: &Value) -> bool {
             .iter()
             .filter_map(|field| model[*field].as_str())
             .any(|s| {
+                let status = s.trim().to_ascii_lowercase();
                 matches!(
-                    s.to_ascii_lowercase().as_str(),
+                    status.strip_prefix("model_state_").unwrap_or(&status),
                     "deprecated" | "retired" | "shutdown" | "decommissioned" | "expired"
                 )
             })
@@ -128,6 +129,11 @@ pub(super) fn flagged(model: &Value) -> bool {
             "deprecation_date",
             "retirement_date",
             "shutdown_date",
+            "deprecationDate",
+            "deprecated_at",
+            "retired_at",
+            "shutdownDate",
+            "expirationDate",
         ]
         .iter()
         .any(|k| {

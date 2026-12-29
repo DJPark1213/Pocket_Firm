@@ -84,6 +84,9 @@ const direct: Record<string, Record<string, Rate>> = {
   },
 };
 export function lookup(provider: string, model: string, now = Date.now()) {
+  // Google AI Studio lists Gemma 4 only on the free tier. Gateway rates vary.
+  if (provider === "google" && /^gemma-4-(26b-a4b|31b)-it$/.test(model))
+    return { input: 0, output: 0, request: null };
   if (provider === "openrouter") {
     return Object.hasOwn(gateway, model)
       ? gateway[model as keyof typeof gateway]

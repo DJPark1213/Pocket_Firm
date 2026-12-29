@@ -171,8 +171,9 @@ export default function Providers({ ko }: { ko: boolean }) {
         ? "—"
         : "$" +
           new Intl.NumberFormat("en-US", {
-            maximumSignificantDigits: 6,
-          }).format(n * multiplier);
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 12,
+          }).format(Number((n * multiplier).toPrecision(10)));
     const tokens =
       r.input != null || r.output != null
         ? usd(r.input, 1e6) + " / " + usd(r.output, 1e6)
@@ -197,6 +198,9 @@ export default function Providers({ ko }: { ko: boolean }) {
         {[tokens, perRequest].filter(Boolean).join(" + ") ||
           l("Price unavailable", "가격 정보 없음")}
         {long ? "*" : ""}
+        {provider === "google" && model.startsWith("gemma-4-") &&
+          r.input === 0 && r.output === 0 &&
+          l(" · Free tier only", " · 무료 등급 전용")}
       </span>
     );
   };
@@ -247,14 +251,16 @@ export default function Providers({ ko }: { ko: boolean }) {
       const text = (names[m.provider] + " " + m.model).toLowerCase();
       return words.every((w) => text.includes(w));
     });
-  if (sort === "name")
-    results.sort((a, b) => a.m.model.localeCompare(b.m.model));
-  if (sort === "input" || sort === "output") {
-    const key = sort;
-    results.sort(
-      (a, b) =>
-        (a.r?.[key] ?? Infinity) - (b.r?.[key] ?? Infinity) || a.i - b.i,
-    );
+  const [key, descending] = sort.split("-");
+  const direction = descending ? -1 : 1;
+  if (key === "name")
+    results.sort((a, b) => direction * a.m.model.localeCompare(b.m.model));
+  if (key === "input" || key === "output") {
+    results.sort((a, b) => {
+      const x = a.r?.[key], y = b.r?.[key];
+      if (x == null || y == null) return Number(x == null) - Number(y == null);
+      return direction * (x - y) || a.i - b.i;
+    });
   }
   const active =
     current &&
@@ -627,13 +633,16 @@ export default function Providers({ ko }: { ko: boolean }) {
                 <option value="default">
                   {l("Default order", "기본 순서")}
                 </option>
-                <option value="name">{l("Name A–Z", "이름순")}</option>
+                <option value="name">{l("Name A–Z", "이름 오름차순")}</option>
+                <option value="name-desc">{l("Name Z–A", "이름 내림차순")}</option>
                 <option value="input">
                   {l("Input cost ↑", "입력 단가 ↑")}
                 </option>
+                <option value="input-desc">{l("Input cost ↓", "입력 단가 ↓")}</option>
                 <option value="output">
                   {l("Output cost ↑", "출력 단가 ↑")}
                 </option>
+                <option value="output-desc">{l("Output cost ↓", "출력 단가 ↓")}</option>
               </select>
               <label>
                 <input

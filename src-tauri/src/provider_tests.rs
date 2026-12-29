@@ -218,6 +218,9 @@ fn checked_paste_only_commits_after_matching_metadata() {
 #[test]
 fn lifecycle_uses_provider_and_exact_model_ids() {
     assert!(model_status::deprecated(OpenAI, "gpt-4o"));
+    assert!(model_status::deprecated(OpenRouter, "google/gemini-3.7-flash:free"));
+    assert!(model_status::flagged(&json!({"state":"MODEL_STATE_DEPRECATED"})));
+    assert!(model_status::flagged(&json!({"deprecationDate":"2027-01-01"})));
     assert!(model_status::deprecated(OpenRouter, "openai/gpt-4.1:batch"));
     assert!(model_status::deprecated(
         Anthropic,
