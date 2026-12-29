@@ -6,6 +6,10 @@ const names = {
   openrouter: "OpenRouter",
   openai: "OpenAI",
   anthropic: "Anthropic",
+  google: "Google",
+  xai: "xAI",
+  meta: "Meta AI",
+  typesafe: "TypeSafe",
 };
 type Provider = keyof typeof names;
 type Choice = { provider: Provider; model: string };
@@ -26,35 +30,33 @@ type Request =
 const call = (request: Request) => invoke<Data>("providers", { request });
 
 const families = [
+  { direct: "openai", label: "GPT", prefixes: ["openai/"], color: "#207761" },
   {
-    name: "GPT",
-    maker: "OpenAI",
-    prefix: "openai/gpt",
-    direct: "openai",
-    color: "#207761",
-  },
-  {
-    name: "Claude",
-    maker: "Anthropic",
-    prefix: "anthropic/claude",
     direct: "anthropic",
+    label: "Claude",
+    prefixes: ["anthropic/"],
     color: "#b45634",
   },
   {
-    name: "Gemini",
-    maker: "Google",
-    prefix: "google/gemini",
+    direct: "google",
+    label: "Gemini · Gemma",
+    prefixes: ["google/gemini", "google/gemma"],
     color: "#466bc5",
   },
-  { name: "Grok", maker: "xAI", prefix: "x-ai/grok", color: "#443954" },
+  { direct: "xai", label: "Grok", prefixes: ["x-ai/grok"], color: "#443954" },
   {
-    name: "Llama",
-    maker: "Meta AI",
-    prefix: "meta-llama/llama",
+    direct: "meta",
+    label: "Muse · Llama",
+    prefixes: ["meta/muse", "meta-llama/llama"],
     color: "#237cab",
   },
-  { name: "Jev", maker: "TypeSafe", prefix: "typesafe/jev", color: "#914d99" },
-];
+  {
+    direct: "typesafe",
+    label: "Jev",
+    prefixes: ["typesafe/jev"],
+    color: "#914d99",
+  },
+] as const;
 export default function Providers({ ko }: { ko: boolean }) {
   const l = (en: string, kr: string) => (ko ? kr : en);
   const [data, load] = useState<Data>();
@@ -64,7 +66,8 @@ export default function Providers({ ko }: { ko: boolean }) {
   const [error, warn] = useState("");
   const [choice, choose] = useState("");
   const [selected, select] = useState("");
-  const family = families.find((f) => f.name === selected);
+  const family = families.find((f) => f.direct === selected);
+  const [metaFamily, filterMeta] = useState("");
   const input = useRef<HTMLInputElement>(null);
   const messages: Record<string, string> = {
     disconnected: l("No key", "키 없음"),
@@ -140,16 +143,25 @@ export default function Providers({ ko }: { ko: boolean }) {
     c.models.map((model) => ({ provider: c.provider, model })),
   );
   const eligible = catalog.filter(
-    (m) => !m.model.toLowerCase().startsWith("typesafe/jev"),
+    (m) =>
+      m.provider !== "typesafe" &&
+      !m.model.toLowerCase().startsWith("typesafe/jev"),
   );
-  const models = family
-    ? eligible.filter((m) =>
-        m.provider === "openrouter"
-          ? m.model.toLowerCase().startsWith(family.prefix)
-          : m.provider === family.direct &&
-            m.model.toLowerCase().startsWith(family.name.toLowerCase()),
-      )
-    : eligible;
+  const models = eligible.filter((m) => {
+    if (!family) return true;
+    const id = m.model.toLowerCase();
+    if (
+      m.provider === "openrouter"
+        ? !family.prefixes.some((prefix) => id.startsWith(prefix))
+        : m.provider !== family.direct
+    )
+      return false;
+    if (selected !== "meta") return true;
+    const name = id.split("/").pop() ?? "";
+    return metaFamily
+      ? name.startsWith(metaFamily)
+      : name.startsWith("muse") || name.startsWith("llama");
+  });
   const active =
     current &&
     eligible.some(
@@ -160,30 +172,45 @@ export default function Providers({ ko }: { ko: boolean }) {
       <div className="familyGrid">
         {families.map((f) => (
           <button
-            key={f.name}
-            aria-pressed={selected === f.name}
+            key={f.direct}
+            aria-label={names[f.direct]}
+            aria-pressed={selected === f.direct}
             disabled={busy || !!edit || !!remove}
             onClick={() => {
-              select(selected === f.name ? "" : f.name);
+              filterMeta("");
+              select(selected === f.direct ? "" : f.direct);
               choose("");
               warn("");
             }}
           >
             <i style={{ background: f.color }} />
             <span>
-              {f.name}
-              <small>{f.maker}</small>
+              {names[f.direct]}
+              <small>{f.label}</small>
             </span>
           </button>
         ))}
       </div>
       {family && (
         <div className="familyInfo">
-          <b>{family.name}</b> ·{" "}
-          {family.direct
-            ? l("OpenRouter or direct API", "OpenRouter 또는 직접 API")
-            : l("Shared OpenRouter key", "OpenRouter 공유 키")}
-          {selected === "Jev" && (
+          {selected === "meta" && (
+            <div className="metaFilters">
+              {["", "muse", "llama"].map((v, i) => (
+                <button
+                  key={v}
+                  disabled={busy}
+                  aria-pressed={v === metaFamily}
+                  onClick={() => {
+                    filterMeta(v);
+                    choose("");
+                  }}
+                >
+                  {[l("Both", "모두"), "Muse", "Llama"][i]}
+                </button>
+              ))}
+            </div>
+          )}
+          {selected === "typesafe" && (
             <small>
               {l(
                 "Decision checks only. Employee chat is unavailable for Jev.",
@@ -204,8 +231,8 @@ export default function Providers({ ko }: { ko: boolean }) {
       )}
       <p>
         {l(
-          "Keys stay in Windows Credential Manager. Check connection contacts only the selected service for metadata. No generation or credit purchases.",
-          "키는 Windows 자격 증명 관리자에 저장됩니다. 연결 확인 시 선택한 서비스에 메타데이터만 요청하며 AI 생성이나 크레딧 구매는 없습니다.",
+          "Use one shared OpenRouter key or add direct keys. Keys stay in Windows Credential Manager. Checks request metadata only.",
+          "OpenRouter 공유 키 또는 개별 API 키를 Windows 자격 증명 관리자에 저장합니다. 연결 확인 시 메타데이터만 요청합니다.",
         )}
       </p>
       {error && (
@@ -218,140 +245,147 @@ export default function Providers({ ko }: { ko: boolean }) {
         </p>
       )}
       {!data && !error && <p>{l("Loading…", "불러오는 중…")}</p>}
-      {data?.connections
-        .filter(
-          (c) =>
-            !family ||
-            c.provider === "openrouter" ||
-            c.provider === family.direct,
-        )
-        .map((c) => {
-          const p = c.provider,
-            saved = c.health !== "disconnected";
-          const description =
-            p === "openrouter"
-              ? l("Shared gateway", "공유 게이트웨이")
-              : l("Direct API", "직접 API");
-          return (
-            <article key={p}>
-              <strong>{names[p]}</strong>{" "}
-              <small>
-                {description} · {messages[c.health]}
-              </small>
-              {c.checked && (
-                <small>
-                  {l("Last check", "최근 확인")} ·{" "}
-                  {new Date(c.checked * 1000).toLocaleString(
-                    ko ? "ko-KR" : "en-US",
-                  )}
-                </small>
-              )}
-              {edit === p ? (
-                <form
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const key = input.current!.value.trim();
-                    input.current!.value = "";
-                    void run({ kind: "save", provider: p, key });
-                  }}
-                >
-                  <label>
-                    {names[p]} API {l("key", "키")}
-                    <input
-                      type="password"
-                      ref={input}
-                      autoFocus
-                      autoComplete="off"
-                      spellCheck={false}
-                      maxLength={2048}
-                      required
-                      disabled={busy}
-                    />
-                  </label>
-                  <div>
-                    <button disabled={busy} className="primary">
-                      {l("Save key", "키 저장")}
-                    </button>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={() => show(undefined)}
-                    >
-                      {l("Cancel", "취소")}
-                    </button>
-                  </div>
-                </form>
-              ) : remove === p ? (
-                <>
-                  <p>
-                    {l(
-                      "Remove this local key? This does not revoke it at the provider.",
-                      "로컬 키를 삭제할까요? 제공자 계정의 키는 유지됩니다.",
-                    )}
-                  </p>
+      <div className="keyList">
+        {data?.connections
+          .filter(
+            (c) =>
+              !family ||
+              c.provider === "openrouter" ||
+              c.provider === family.direct,
+          )
+          .map((c) => {
+            const p = c.provider,
+              saved = c.health !== "disconnected";
+            const description =
+              p === "openrouter"
+                ? l("Shared gateway", "공유 게이트웨이")
+                : l("Direct API", "직접 API");
+            return (
+              <div className="keyRow" key={p}>
+                <div className="keyInfo">
+                  <strong>{names[p]}</strong>{" "}
                   <small>
-                    {l("Linked employees", "연결된 직원")} {c.employees} ·{" "}
-                    {l("Assignments", "배정")} {c.assignments}
+                    {description} · {messages[c.health]}
                   </small>
-                  <div>
-                    <button
-                      className="fire"
-                      disabled={busy}
-                      onClick={() => run({ kind: "disconnect", provider: p })}
-                    >
-                      {l("Remove key", "키 삭제")}
-                    </button>
-                    <button disabled={busy} onClick={() => confirm(undefined)}>
-                      {l("Cancel", "취소")}
-                    </button>
-                  </div>
-                </>
-              ) : (
-                <div>
-                  <button
-                    disabled={busy}
-                    aria-label={
-                      names[p] +
-                      " " +
-                      (saved
-                        ? l("Replace key", "키 교체")
-                        : l("Add key", "키 추가"))
-                    }
-                    onClick={() => {
-                      warn("");
-                      confirm(undefined);
-                      show(p);
-                    }}
-                  >
-                    {saved
-                      ? l("Replace key", "키 교체")
-                      : l("Add key", "키 추가")}
-                  </button>
-                  {saved && (
-                    <>
-                      <button
-                        disabled={busy}
-                        onClick={() => run({ kind: "check", provider: p })}
-                      >
-                        {l("Check connection", "연결 확인")}
-                      </button>
-                      <button
-                        disabled={busy}
-                        onClick={() => {
-                          show(undefined);
-                          confirm(p);
-                        }}
-                      >
-                        {l("Disconnect", "연결 해제")}
-                      </button>
-                    </>
+                  {c.checked && (
+                    <small>
+                      {l("Last check", "최근 확인")} ·{" "}
+                      {new Date(c.checked * 1000).toLocaleString(
+                        ko ? "ko-KR" : "en-US",
+                      )}
+                    </small>
                   )}
                 </div>
-              )}
-            </article>
-          );
-        })}
-      {selected === "Jev" ? (
+                {edit === p ? (
+                  <form
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const key = input.current!.value.trim();
+                      input.current!.value = "";
+                      void run({ kind: "save", provider: p, key });
+                    }}
+                  >
+                    <label>
+                      {names[p]} API {l("key", "키")}
+                      <input
+                        type="password"
+                        ref={input}
+                        autoFocus
+                        autoComplete="off"
+                        spellCheck={false}
+                        maxLength={2048}
+                        required
+                        disabled={busy}
+                      />
+                    </label>
+                    <div>
+                      <button disabled={busy} className="primary">
+                        {l("Save key", "키 저장")}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => show(undefined)}
+                      >
+                        {l("Cancel", "취소")}
+                      </button>
+                    </div>
+                  </form>
+                ) : remove === p ? (
+                  <>
+                    <p>
+                      {l(
+                        "Remove this local key? This does not revoke it at the provider.",
+                        "로컬 키를 삭제할까요? 제공자 계정의 키는 유지됩니다.",
+                      )}
+                    </p>
+                    <small>
+                      {l("Linked employees", "연결된 직원")} {c.employees} ·{" "}
+                      {l("Assignments", "배정")} {c.assignments}
+                    </small>
+                    <div>
+                      <button
+                        className="fire"
+                        disabled={busy}
+                        onClick={() => run({ kind: "disconnect", provider: p })}
+                      >
+                        {l("Remove key", "키 삭제")}
+                      </button>
+                      <button
+                        disabled={busy}
+                        onClick={() => confirm(undefined)}
+                      >
+                        {l("Cancel", "취소")}
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <div>
+                    <button
+                      disabled={busy}
+                      aria-label={
+                        names[p] +
+                        " " +
+                        (saved
+                          ? l("Replace key", "키 교체")
+                          : l("Add key", "키 추가"))
+                      }
+                      onClick={() => {
+                        warn("");
+                        confirm(undefined);
+                        show(p);
+                      }}
+                    >
+                      {saved
+                        ? l("Replace key", "키 교체")
+                        : l("Add key", "키 추가")}
+                    </button>
+                    {saved && (
+                      <>
+                        <button
+                          disabled={busy}
+                          onClick={() => run({ kind: "check", provider: p })}
+                        >
+                          {l("Check connection", "연결 확인")}
+                        </button>
+                        <button
+                          disabled={busy}
+                          onClick={() => {
+                            show(undefined);
+                            confirm(p);
+                          }}
+                        >
+                          {l("Disconnect", "연결 해제")}
+                        </button>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+      </div>{" "}
+      {selected === "typesafe" ? (
         <small>
           {l(
             "Decision processing is off. Connecting a key does not activate Jev.",

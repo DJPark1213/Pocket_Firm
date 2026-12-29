@@ -28,6 +28,8 @@ Windows debug SHA-256 `55A60A114C5785C61257AB8206004B9AE9ED195CF9ED9197A94142125
 - One isolated native settings test passed for masked input, local persistence, an SQLite key scan and removal after restart in Korean. Test tracing was disabled. See test-results/provider-settings.png.
 - Synthetic credentials only. No live authentication, model calls, payments or recharge. API spending was zero. Live checks remain open for the owner-configured connections.
 
-### Model family selector
+### Company selector and direct keys
 
-GPT and Claude show gateway and direct options. Gemini, Grok, Llama and Jev use the shared OpenRouter connection. Selection filters the settings panel without making requests. Jev is reserved for decision checks and excluded from employee chat defaults. The six-button Windows settings test and Rust default rejection check passed without live calls.
+Settings → Systems groups the shared OpenRouter key and six independent direct keys in one section. Choose OpenAI, Anthropic, Google, xAI, Meta AI or TypeSafe to narrow the connection list. Meta AI includes Muse and Llama filters. Each connection can only show models reported by its catalog. TypeSafe Jev remains separate from employee chat defaults.
+
+Direct key management and metadata checks do not enable inference. Three targeted backend tests passed using controlled metadata. The native provider test opened all six direct forms, selected both Meta filters and exercised the synthetic OpenAI key across restart. No real credentials or live requests were used.

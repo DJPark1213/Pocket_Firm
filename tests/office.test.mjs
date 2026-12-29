@@ -1345,17 +1345,25 @@ test("provider settings save and remove an isolated Windows key across restart",
     async (p) => {
       await click(p, "Office settings");
       await click(p, "Systems");
-      for (const [name, count] of [
-        ["GPT", 2],
-        ["Claude", 2],
-        ["Gemini", 1],
-        ["Grok", 1],
-        ["Llama", 1],
-        ["Jev", 1],
+      for (const company of [
+        "OpenAI",
+        "Anthropic",
+        "Google",
+        "xAI",
+        "Meta AI",
+        "TypeSafe",
       ]) {
-        await p.locator(".familyGrid button").filter({ hasText: name }).click();
-        assert.equal(await p.locator(".providers article").count(), count);
+        await click(p.locator(".familyGrid"), company);
+        assert.equal(await p.locator(".keyRow").count(), 2);
         await p.getByLabel("OpenRouter Add key").waitFor();
+        await click(p, company + " Add key");
+        await p.getByLabel(company + " API key", { exact: true }).waitFor();
+        await click(p, "Cancel");
+        if (company === "Meta AI") {
+          await click(p, "Muse");
+          await click(p, "Llama");
+          await shot(p, "meta-settings");
+        }
       }
       await p.getByText(/Decision checks only/).waitFor();
       assert.equal(
@@ -1396,7 +1404,7 @@ test("provider settings save and remove an isolated Windows key across restart",
       await p
         .getByRole("button", { name: "OpenAI 키 추가", exact: true })
         .waitFor();
-      assert.equal(await p.locator(".providers article").count(), 3);
+      assert.equal(await p.locator(".keyRow").count(), 7);
     },
     root,
     false,

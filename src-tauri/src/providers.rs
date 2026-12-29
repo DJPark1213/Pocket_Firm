@@ -35,6 +35,10 @@ pub enum Provider {
     OpenRouter,
     OpenAI,
     Anthropic,
+    Google,
+    Xai,
+    Meta,
+    Typesafe,
 }
 impl Provider {
     fn name(self) -> &'static str {
@@ -42,6 +46,10 @@ impl Provider {
             Self::OpenRouter => "openrouter",
             Self::OpenAI => "openai",
             Self::Anthropic => "anthropic",
+            Self::Google => "google",
+            Self::Xai => "xai",
+            Self::Meta => "meta",
+            Self::Typesafe => "typesafe",
         }
     }
     fn host(self) -> &'static str {
@@ -49,6 +57,10 @@ impl Provider {
             Self::OpenRouter => "openrouter.ai",
             Self::OpenAI => "api.openai.com",
             Self::Anthropic => "api.anthropic.com",
+            Self::Google => "generativelanguage.googleapis.com",
+            Self::Xai => "api.x.ai",
+            Self::Meta => "api.meta.ai",
+            Self::Typesafe => "api.typesafe.ai",
         }
     }
 }
@@ -76,7 +88,15 @@ fn reference(db: &Connection, p: Provider) -> Result<Option<String>> {
 
 fn list(db: &Connection) -> Result<Value> {
     let mut rows = vec![];
-    for p in [Provider::OpenRouter, Provider::OpenAI, Provider::Anthropic] {
+    for p in [
+        Provider::OpenRouter,
+        Provider::OpenAI,
+        Provider::Anthropic,
+        Provider::Google,
+        Provider::Xai,
+        Provider::Meta,
+        Provider::Typesafe,
+    ] {
         let name = p.name();
         let Some(id) = reference(db, p)? else {
             rows.push(json!({"provider":name,"health":"disconnected","models":[]}));
@@ -144,14 +164,20 @@ fn metadata(
             "/api/v1/models"
         }
         Provider::Anthropic => "/v1/models?limit=1000",
-        Provider::OpenAI => "/v1/models",
+        Provider::Google => "/v1beta/models?pageSize=1000",
+        Provider::OpenAI | Provider::Meta | Provider::Xai | Provider::Typesafe => "/v1/models",
     };
     let data: Value = serde_json::from_slice(&get(p, path, key)?).map_err(|_| "response")?;
-    let mut models: Vec<_> = data["data"]
+    let (collection, field) = match p {
+        Provider::Google | Provider::Typesafe => ("models", "name"),
+        _ => ("data", "id"),
+    };
+    let mut models: Vec<_> = data[collection]
         .as_array()
         .ok_or("response")?
         .iter()
-        .filter_map(|m| m["id"].as_str())
+        .filter_map(|m| m[field].as_str())
+        .map(|id| id.strip_prefix("models/").unwrap_or(id))
         .filter(|id| {
             !id.is_empty()
                 && id.len() <= 200
@@ -193,7 +219,7 @@ fn check(
 }
 
 fn set_default(db: &mut Connection, p: Provider, model: &str) -> Result<()> {
-    if model.to_ascii_lowercase().starts_with("typesafe/jev") {
+    if matches!(p, Provider::Typesafe) || model.to_ascii_lowercase().starts_with("typesafe/jev") {
         return Err("model");
     }
     let tx = db

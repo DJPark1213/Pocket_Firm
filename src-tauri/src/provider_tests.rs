@@ -124,5 +124,39 @@ fn windows_vault_and_late_check() {
 #[test]
 fn jev_is_not_a_chat_default() {
     let mut db = Connection::open_in_memory().unwrap();
-    assert_eq!(set_default(&mut db, OpenRouter, "typesafe/jev"), Err("model"));
+    assert_eq!(
+        set_default(&mut db, OpenRouter, "typesafe/jev"),
+        Err("model")
+    );
+}
+
+#[test]
+fn expanded_catalogs() {
+    for (provider, host, path, id) in [
+        (
+            Google,
+            "generativelanguage.googleapis.com",
+            "/v1beta/models?pageSize=1000",
+            "gemini-test",
+        ),
+        (Typesafe, "api.typesafe.ai", "/v1/models", "jev-test"),
+        (Meta, "api.meta.ai", "/v1/models", "muse-test"),
+        (Xai, "api.x.ai", "/v1/models", "grok-test"),
+    ] {
+        assert_eq!(provider.host(), host);
+        let models = metadata(provider, FAKE, |_, url, _| {
+            assert_eq!(url, path);
+            Ok(match provider {
+                Google => json!({"models":[{"name":"models/gemini-test"}]}),
+                Typesafe => json!({"models":[{"name":id}]}),
+                _ => json!({"data":[{"id":id}]}),
+            }
+            .to_string()
+            .into_bytes())
+        })
+        .unwrap();
+        assert_eq!(models, [id]);
+    }
+    let mut db = Connection::open_in_memory().unwrap();
+    assert_eq!(set_default(&mut db, Typesafe, "jev-test"), Err("model"));
 }

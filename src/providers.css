@@ -1,15 +1,3 @@
-.providers article {
-  background: #fffcfa;
-  border: 1px solid #e3d8dc;
-  padding: 12px;
-  margin: 10px 0;
-}
-.providers article div {
-  display: flex;
-  gap: 5px;
-  flex-wrap: wrap;
-  margin-top: 9px;
-}
 .providers small {
   margin: 4px 0;
   line-height: 1.4;
@@ -34,7 +22,7 @@
 
 .familyGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
   margin: 12px 0;
 }
@@ -56,7 +44,7 @@
   margin: 2px 0 0;
   font-weight: 400;
 }
-.providers .familyGrid button[aria-pressed="true"] {
+.providers button[aria-pressed="true"] {
   border-color: #673e79;
   background: #f0e6f6;
   box-shadow: inset 0 0 0 1px #673e79;
@@ -67,4 +55,53 @@
 .familyInfo button {
   display: block;
   margin-top: 6px;
+}
+
+#root aside:has(details[open] .providers) {
+  width: clamp(365px, 37vw, 550px);
+}
+.providers {
+  container-type: inline-size;
+}
+.keyList {
+  border-block: 1px solid #dfd4d7;
+  margin: 14px 0 18px;
+}
+.keyRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 10px 0;
+}
+.keyRow + .keyRow {
+  border-top: 1px solid #e9e0df;
+}
+.keyRow > div:not(.keyInfo),
+.keyRow form div,
+.metaFilters,
+.familyInfo {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.keyRow form {
+  width: 100%;
+}
+.keyRow small {
+  margin: 2px 0;
+  font-size: 12px;
+}
+.familyInfo {
+  justify-content: space-between;
+}
+.familyInfo button {
+  margin: 0;
+}
+@container (max-width:390px) {
+  .familyGrid {
+    grid-template-columns: repeat(2, 1fr);
+  }
 }

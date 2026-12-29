@@ -95,6 +95,7 @@ pub fn get(provider: Provider, path: &str, key: &str) -> Result<Vec<u8>> {
     let host = wide(provider.host());
     let path = wide(path);
     let headers = wide(&match provider {
+        Provider::Google => format!("x-goog-api-key: {key}\r\n"),
         Provider::Anthropic => format!("x-api-key: {key}\r\nanthropic-version: 2023-06-01\r\n"),
         _ => format!("Authorization: Bearer {key}\r\n"),
     });
