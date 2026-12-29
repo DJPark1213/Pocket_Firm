@@ -1,0 +1,144 @@
+use base64::{engine::general_purpose::STANDARD, Engine};
+use rusqlite::{params, Connection};
+use serde::Deserialize;
+use serde_json::{json, Value};
+const LIMIT: usize = 10 * 1024 * 1024;
+#[derive(Deserialize)]
+pub struct File {
+    name: String,
+    voice: bool,
+    data: String,
+}
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "lowercase")]
+pub enum Request {
+    Recent,
+    Read {
+        recipient: String,
+        before: Option<i64>,
+    },
+    Send {
+        recipient: String,
+        body: String,
+        files: Vec<File>,
+    },
+}
+fn valid(db: &Connection, to: &str) -> bool {
+    if matches!(to, "company" | "meeting" | "creative" | "assistant") {
+        return true;
+    }
+    let Some((kind, id)) = to.split_once(':') else {
+        return false;
+    };
+    let Ok(n) = id.parse::<i64>() else {
+        return false;
+    };
+    let query = match kind {
+        "person" => "SELECT EXISTS(SELECT 1 FROM employee WHERE id=?)",
+        "team" => "SELECT EXISTS(SELECT 1 FROM department WHERE id=?)",
+        _ => return false,
+    };
+    n > 0
+        && n.to_string() == id
+        && db
+            .query_row(query, [n], |r| r.get::<_, bool>(0))
+            .unwrap_or(false)
+}
+pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str> {
+    let storage = |_: rusqlite::Error| "storage";
+    match request {
+        Request::Send {
+            recipient,
+            body,
+            files,
+        } => {
+            let tx = db.transaction().map_err(storage)?;
+            if !valid(&tx, &recipient)
+                || body.chars().count() > 8000
+                || body.contains('\0')
+                || files.len() > 8
+                || (body.trim().is_empty() && files.is_empty())
+            {
+                return Err("invalid");
+            }
+            tx.execute(
+                "INSERT INTO message(recipient,body) VALUES(?,?)",
+                params![recipient, body.trim()],
+            )
+            .map_err(storage)?;
+            let id = tx.last_insert_rowid();
+            let mut left = LIMIT;
+            for file in files {
+                if file.name.trim().is_empty()
+                    || file.name.len() > 1024
+                    || file.name.contains(['/', '\\'])
+                    || file.name.chars().any(char::is_control)
+                    || file.data.len() > left.div_ceil(3) * 4
+                {
+                    return Err("invalid");
+                }
+                let bytes = STANDARD.decode(file.data).map_err(|_| "invalid")?;
+                left = left.checked_sub(bytes.len()).ok_or("invalid")?;
+                tx.execute(
+                    "INSERT INTO material(message,name,voice,content) VALUES(?,?,?,?)",
+                    params![id, file.name, file.voice, bytes],
+                )
+                .map_err(storage)?;
+            }
+            tx.commit().map_err(storage)?;
+            Ok(json!(id))
+        }
+        Request::Recent => {
+            let mut stmt=db.prepare("SELECT recipient,substr(body,1,90),created FROM message WHERE id IN (SELECT max(id) FROM message GROUP BY recipient) ORDER BY id DESC").map_err(storage)?;
+            let rows=stmt.query_map([],|r|Ok(json!({"recipient":r.get::<_,String>(0)?,"body":r.get::<_,String>(1)?,"created":r.get::<_,i64>(2)?}))).map_err(storage)?;
+            Ok(Value::Array(
+                rows.collect::<Result<_, _>>().map_err(storage)?,
+            ))
+        }
+        Request::Read { recipient, before } => {
+            if !valid(db, &recipient) {
+                return Err("invalid");
+            }
+            let mut stmt=db.prepare("SELECT id,body,created FROM message WHERE recipient=? AND id<? ORDER BY id DESC LIMIT 50").map_err(storage)?;
+            let mut materials=db.prepare("SELECT id,name,voice,length(content) FROM material WHERE message=? ORDER BY id").map_err(storage)?;
+            let rows=stmt.query_map(params![recipient,before.unwrap_or(i64::MAX)],|r|{
+ let id=r.get::<_,i64>(0)?;
+ let files=materials.query_map([id],|f|Ok(json!({"id":f.get::<_,i64>(0)?,"name":f.get::<_,String>(1)?,"voice":f.get::<_,bool>(2)?,"size":f.get::<_,i64>(3)?})))?.collect::<Result<Vec<_>,_>>()?;
+ Ok(json!({"id":id,"body":r.get::<_,String>(1)?,"created":r.get::<_,i64>(2)?,"files":files}))
+ }).map_err(storage)?;
+            let mut list = rows.collect::<Result<Vec<_>, _>>().map_err(storage)?;
+            list.reverse();
+            Ok(Value::Array(list))
+        }
+    }
+}
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn atomic_and_scoped() {
+        let mut db = crate::store::open(std::path::Path::new(":memory:")).unwrap();
+        let send = |recipient: &str, data: &str| Request::Send {
+            recipient: recipient.into(),
+            body: "안녕".into(),
+            files: vec![File {
+                name: "note.txt".into(),
+                voice: false,
+                data: data.into(),
+            }],
+        };
+        assert!(run(&mut db, send("person:88", "YQ==")).is_err());
+        assert!(run(&mut db, send("company", "?")).is_err());
+        assert_eq!(run(&mut db, Request::Recent).unwrap(), json!([]));
+        run(&mut db, send("company", "YQ==")).unwrap();
+        let read = |recipient: &str| Request::Read {
+            recipient: recipient.into(),
+            before: None,
+        };
+        assert_eq!(run(&mut db, read("meeting")).unwrap(), json!([]));
+        assert_eq!(
+            run(&mut db, read("company")).unwrap()[0]["files"][0]["size"],
+            1
+        );
+    }
+}

@@ -15,7 +15,7 @@ const output = resolve("test-results");
 await mkdir(output, { recursive: true });
 const tmp = await mkdtemp(join(output, "company-"));
 const logs = [];
-async function start(run, root = tmp) {
+async function start(run, root = tmp, audio = false) {
   // An isolated WebView2 profile and SQLite location keep automation away from the real company.
   const server = createServer();
   server.listen(0, "127.0.0.1");
@@ -31,7 +31,10 @@ async function start(run, root = tmp) {
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
         "--remote-debugging-port=" +
         port +
-        " --remote-debugging-address=127.0.0.1 --disable-background-networking",
+        " --remote-debugging-address=127.0.0.1 --disable-background-networking" +
+        (audio
+          ? " --use-fake-device-for-media-stream --use-fake-ui-for-media-stream"
+          : ""),
     },
   });
   child.stderr.on("data", (buf) => console.error(buf.toString().slice(-500)));
@@ -92,7 +95,8 @@ const shot = (p, id) =>
   p.screenshot({ path: join(output, id + ".png"), animations: "allow" });
 const close = (p) => p.locator("aside .line button").click();
 const add = async (p, name, role, look) => {
-  await p.locator("footer button").click();
+  await p.locator(".toolbar button").last().click();
+  await p.locator("aside .primary").click();
   await p.locator("[name=name]").fill(name);
   await p.locator("[name=role]").fill(role);
   await p.locator("fieldset button").nth(look).click();
@@ -100,7 +104,8 @@ const add = async (p, name, role, look) => {
   await p.getByRole("heading", { name, exact: true }).waitFor();
 };
 const dept = async (p, name, i) => {
-  await p.locator("footer button").first().click();
+  await p.locator(".stats").click();
+  await p.locator("aside .primary").click();
   await p.locator("[name=name]").fill(name);
   await p.locator("[name=theme]").selectOption(String(i));
   await p.locator("form button").click();
@@ -278,7 +283,8 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     await p.locator("aside .row").waitFor();
     assert.equal(await p.locator(".room .sprite").count(), 9);
     await p.locator(".toolbar button").first().click();
-    await p.locator("footer button").click();
+    await p.locator(".stats").click();
+    await p.locator("aside .primary").click();
     await p.locator("[name=name]").fill("product");
     await p.locator("form button").click();
     await p.locator("[role=alert]").waitFor();
@@ -612,7 +618,7 @@ test(
         await shot(p, "team-" + n);
         if (n !== 32) await p.locator(".toolbar button").first().click();
       }
-      assert.ok(await p.locator("footer button").isDisabled());
+      assert.ok(await p.locator("aside .primary").isDisabled());
       await click(p, "Bulletin board");
       await p.locator("aside select").selectOption({ index: 2 });
       await p
@@ -649,6 +655,104 @@ test(
       const state = await snapshot(p);
       assert.deepEqual(state.meetings, []);
       assert.deepEqual(state.notes, []);
+    }, root);
+  },
+);
+test(
+  "owner desk, thread isolation, voice and local files",
+  { timeout: 60000 },
+  async () => {
+    const root = await mkdtemp(join(output, "chats-"));
+    const click = (p, name) =>
+      p.getByRole("button", { name, exact: true }).click();
+    await start(
+      async (p) => {
+        await click(p, "Security");
+        await click(p, "Rulebook");
+        await click(p, "Now");
+        await dept(p, "Engineering", 1);
+        await add(p, "Minji", "Engineer", 2);
+        await click(p, "Profile");
+        await click(p, "Chat");
+        const editor = p.locator(".composer textarea");
+        await editor.fill("Keep my draft");
+        await p.getByLabel("Recipient").selectOption("team:1");
+        assert.equal(await editor.inputValue(), "");
+        await editor.fill("Group only");
+        await editor.press("Enter");
+        await p.getByText("Group only", { exact: true }).waitFor();
+        await p.getByLabel("Recipient").selectOption("person:1");
+        assert.equal(await editor.inputValue(), "Keep my draft");
+        await p.locator(".composer [type=file]").setInputFiles({
+          name: "notes.txt",
+          mimeType: "text/plain",
+          buffer: Buffer.from("material text"),
+        });
+        await editor.press("Enter");
+        await p.getByText("Keep my draft", { exact: true }).waitFor();
+        await editor.fill("후속 메시지");
+        await click(p, "Enter ↵");
+        await p.getByText("후속 메시지", { exact: true }).waitFor();
+        assert.equal(await p.locator(".bubble").count(), 2);
+        await shot(p, "conversation");
+        await click(p, "Voice");
+        await wait(750);
+        await click(p, "Stop").catch(async () => {
+          throw new Error(await p.locator(".composer").innerText());
+        });
+        await p.locator(".chips button").waitFor();
+        await click(p, "Enter ↵");
+        await p.locator(".bubble").nth(2).waitFor();
+        await click(p, "Owner desk");
+        await shot(p, "owner");
+        await p.setViewportSize({ width: 900, height: 640 });
+        assert.ok(
+          await p.evaluate(() =>
+            [
+              document.body,
+              document.querySelector("header"),
+              document.querySelector(".composeRow"),
+            ].every((el) => el.scrollWidth <= el.clientWidth + 1),
+          ),
+        );
+        await p.setViewportSize(viewport);
+        await click(p, "Menu");
+        await click(p, "Database");
+        await click(p, "Conversations");
+        await p.locator("aside .row").first().click();
+        await p.locator(".bubble").nth(2).waitFor();
+        assert.equal(await p.locator(".bubble").count(), 3);
+      },
+      root,
+      true,
+    );
+    await start(async (p) => {
+      await p.getByLabel("Recipient").selectOption("person:1");
+      await p.locator(".bubble").nth(2).waitFor();
+      assert.equal(await p.locator(".bubble").count(), 3);
+      await p.locator(".fileLink").first().click();
+      await p.locator(".bubble a[download='notes.txt']").waitFor();
+      const text = await p.evaluate(async () =>
+        new TextDecoder().decode(
+          await window.__TAURI_INTERNALS__.invoke("material", { id: 1 }),
+        ),
+      );
+      assert.equal(text, "material text");
+      await p.locator(".fileLink").last().click();
+      await p.locator("audio").waitFor();
+      await p.waitForFunction(
+        () => document.querySelector("audio").readyState >= 1,
+      );
+      await p.locator("audio").evaluate(async (el) => {
+        el.muted = true;
+        await el.play();
+      });
+      await p.waitForFunction(
+        () => document.querySelector("audio").currentTime > 0,
+      );
+      await p.getByLabel("Recipient").selectOption("team:1");
+      await p.getByText("Group only", { exact: true }).waitFor();
+      assert.equal(await p.locator(".bubble").count(), 1);
     }, root);
   },
 );

@@ -1,5 +1,24 @@
 #![windows_subsystem = "windows"]
+mod chat;
 mod store;
+#[tauri::command]
+fn conversation(
+    request: chat::Request,
+    state: tauri::State<State>,
+) -> Result<serde_json::Value, &'static str> {
+    let mut db = state.0.lock().map_err(|_| "storage")?;
+    chat::run(&mut db, request)
+}
+#[tauri::command]
+fn material(id: i64, state: tauri::State<State>) -> Result<tauri::ipc::Response, &'static str> {
+    let db = state.0.lock().map_err(|_| "storage")?;
+    let bytes: Vec<u8> = db
+        .query_row("SELECT content FROM material WHERE id=?", [id], |r| {
+            r.get(0)
+        })
+        .map_err(|_| "storage")?;
+    Ok(tauri::ipc::Response::new(bytes))
+}
 use std::sync::Mutex;
 use tauri::Manager;
 struct State(Mutex<rusqlite::Connection>);
@@ -25,7 +44,7 @@ fn main() {
             app.manage(State(Mutex::new(store::open(&root.join("office.db"))?)));
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![office])
+        .invoke_handler(tauri::generate_handler![office, conversation, material])
         .run(tauri::generate_context!())
         .expect("Unable to start Pocket Firm");
 }

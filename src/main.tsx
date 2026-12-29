@@ -1,3 +1,6 @@
+import { Tabs, Owner, Workspace, History } from "./Workspace";
+import { useChat, Composer, Thread } from "./Chat";
+
 import { DepartmentPanel } from "./DepartmentPanel";
 import { Planner, floorsOf } from "./Planner";
 import { useState, useEffect, type FormEvent } from "react";
@@ -5,6 +8,7 @@ import { createRoot } from "react-dom/client";
 import { invoke } from "@tauri-apps/api/core";
 import Board, { Portrait, type Office, type Person, type Team } from "./Board";
 import "./office.css";
+import "./shell.css";
 
 const themes = [
   "Product",
@@ -29,11 +33,12 @@ const themesKo = [
 const unavailable: Record<string, string> = {
   Boardroom: "회의실",
   "Creative Room": "아이디어룸",
-  Database: "데이터베이스",
 };
 function App() {
   const [data, setData] = useState<Office>();
-  const [panel, setPanel] = useState("");
+  const [panel, setPanel] = useState("owner");
+  const chat = useChat(data);
+  const [tab, setTab] = useState(0);
   const [roomId, setRoom] = useState<number>();
   const [away, setAway] = useState(false);
   const [hidden, setHidden] = useState(document.hidden);
@@ -71,17 +76,28 @@ function App() {
     void save({ kind: "load" });
   }, []);
   const open = (name: string, p?: Person) => {
-    setPanel(name);
+    setTab(name === "profile" ? 1 : 0);
+    setPanel(name === "profile" ? "employee" : name);
+    if (p) chat.choose("person:" + p.id);
+    else if (name === "assistant") chat.choose("assistant");
+    else if (name === "Boardroom") chat.choose("meeting");
+    else if (name === "Creative Room") chat.choose("creative");
     select(p);
     setError("");
   };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !busy) open("");
+      if (
+        e.key === "Escape" &&
+        !busy &&
+        !planning &&
+        !document.querySelector(":popover-open")
+      )
+        open("");
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [busy]);
+  }, [busy, planning]);
   const message =
     error === "full"
       ? l("Department full · 32 seats", "정원 마감 · 32석")
@@ -133,12 +149,14 @@ function App() {
     return i;
   };
   const enter = (d: Team) => {
+    chat.choose("team:" + d.id);
     setRoom(d.id);
     const location = floors.findIndex((f) => f.tiles.includes(d.slot + 20));
     if (location >= 0) setFloor(location);
     open("roster");
   };
   const lobby = () => {
+    chat.choose("company");
     setRoom(undefined);
     open("");
   };
@@ -150,7 +168,7 @@ function App() {
   function inspect(person: Person) {
     open("employee", person);
   }
-  const pageTitle = room ? room.name : l("Office lobby", "사무실 로비");
+  const pageTitle = room ? room.name : l("Company overview", "회사 전경");
   const org = l("Organization", "조직도");
   const settings = l("Office settings", "사무실 설정");
   const add = l("New department", "부서 만들기");
@@ -166,7 +184,33 @@ function App() {
     "Executive office": l("Executive office", "대표실"),
     ceo: l("Owner desk", "대표 데스크"),
     assistant: l("Personal assistant", "개인 비서"),
-    Operations: org,
+    Organization: org,
+    Operations: l("Operations", "운영"),
+    Database: l("Database", "데이터베이스"),
+    Review: l("Review", "검토"),
+    Resources: l("Resources", "리소스"),
+    owner: l("Owner desk", "대표 데스크"),
+    history: l("Conversations", "대화"),
+    chat: chat.names[chat.to],
+    alerts: l("Alerts", "알림"),
+  };
+  const thread = (key: string) => {
+    open(
+      "chat",
+      people.find((p) => "person:" + p.id === key),
+    );
+    chat.choose(key);
+  };
+  const props = { chat, data, open, inspect, thread, enter };
+  const newTeam = () => {
+    if (data.floors) {
+      setRoom(undefined);
+      open("");
+      plan("new");
+    } else {
+      setSlot(firstFree());
+      open("department");
+    }
   };
   const membersOf = (id: number) => people.filter((p) => p.team === id).length;
   const teamName = (id: number) => teams.find((d) => d.id === id)?.name;
@@ -251,6 +295,49 @@ function App() {
   return (
     <>
       <header>
+        <button
+          className="plain"
+          aria-label={l("Menu", "메뉴")}
+          popoverTarget="drawer"
+        >
+          ☰
+        </button>
+        <nav popover="auto" id="drawer">
+          {[
+            "Office",
+            "Organization",
+            "Operations",
+            "Database",
+            "Resources",
+            "history",
+            "Review",
+            "Rulebook",
+            "Security",
+          ].map((k, i) => (
+            <button
+              key={k}
+              onClick={() => {
+                document.getElementById("drawer")?.hidePopover();
+                if (i === 0) lobby();
+                else if (i > 6) {
+                  open("owner");
+                  setTab(i - 5);
+                } else open(k);
+              }}
+            >
+              {titles[k] ??
+                (ko
+                  ? (
+                      {
+                        Office: "사무실",
+                        Rulebook: "규정집",
+                        Security: "보안",
+                      } as Record<string, string>
+                    )[k]
+                  : k)}
+            </button>
+          ))}
+        </nav>
         <button className="brand" onClick={lobby}>
           <img
             src={new URL("../src-tauri/icon.svg", import.meta.url).href}
@@ -260,9 +347,11 @@ function App() {
           />
           <strong>{name}</strong>
         </button>
-        <button className="stats" onClick={() => open("Operations")}>
-          <b>{teams.length}</b> {l("Departments", "부서")} <em />{" "}
-          <b>{people.length}</b> {l("Employees", "직원")}
+        <button className="stats" onClick={() => open("Organization")}>
+          <b>{teams.length}</b>{" "}
+          {l(teams.length === 1 ? "Department" : "Departments", "부서")} <em />{" "}
+          <b>{people.length}</b>{" "}
+          {l(people.length === 1 ? "Employee" : "Employees", "직원")}
         </button>
         <span className="local">● {l("Local", "로컬")}</span>
         <button
@@ -273,7 +362,37 @@ function App() {
         >
           {ko ? "English" : "한국어"}
         </button>
-        <button onClick={() => open("Administration")} aria-label={settings}>
+        <small className="usage">
+          {l("Tokens —　 Spent — · Earned —", "토큰 —　지출 — · 수익 —")}
+        </small>
+        <button
+          className="ownerButton"
+          aria-expanded={panel === "owner"}
+          onClick={() => open(panel === "owner" ? "" : "owner")}
+        >
+          {titles.owner}
+        </button>
+        <button
+          className="plain"
+          aria-label={titles.alerts}
+          onClick={() => open("alerts")}
+        >
+          <svg
+            width="19"
+            height="19"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.7"
+          >
+            <path d="M5 10a7 7 0 1 1 14 0v4l2 4H3l2-4zM10 21h4" />
+          </svg>
+        </button>
+        <button
+          className="plain"
+          onClick={() => open("Administration")}
+          aria-label={settings}
+        >
           ⚙
         </button>
       </header>
@@ -303,13 +422,15 @@ function App() {
                 ›
               </button>
             )}
-            <button onClick={() => open(room ? "roster" : "Operations")}>
-              {room ? l("Team", "직원 목록") : org}
-            </button>
+            {room && (
+              <button onClick={() => open("roster")}>
+                {l("Team", "직원 목록")}
+              </button>
+            )}
             {!room && (
               <button
                 className="planLaunch"
-                disabled={busy}
+                disabled={busy || chat.saving || chat.capturing}
                 onClick={() => {
                   open("");
                   plan("plan");
@@ -319,24 +440,78 @@ function App() {
               </button>
             )}
           </div>
-          <Board
-            office={data}
-            room={room}
-            page={current}
-            selected={selected?.id}
-            away={away || hidden}
-            {...{ enter, inspect, open }}
-          />
+          <div className="stage">
+            <Board
+              office={data}
+              room={room}
+              page={current}
+              selected={selected?.id}
+              away={away || hidden}
+              {...{ enter, inspect, open }}
+            />
+          </div>
+          <Composer chat={chat} thread={thread} />
         </section>
         {panel && (
-          <aside key={panel + slot + selected?.id}>
+          <aside
+            key={
+              panel + slot + selected?.id + (panel === "chat" ? chat.to : "")
+            }
+            className={panel === "chat" ? "thread" : ""}
+          >
             <div className="line">
-              <span />
+              {panel === "chat" ? (
+                <>
+                  <div className="threadTitle">
+                    <small>{l("Conversation", "대화")}</small>
+                    <h1>{heading}</h1>
+                  </div>
+                  {selected && (
+                    <Portrait
+                      look={selected.look}
+                      slot={teams.find((t) => t.id === selected.team)?.slot}
+                    />
+                  )}
+                </>
+              ) : (
+                <h1>{heading}</h1>
+              )}
               <button aria-label={l("Close", "닫기")} onClick={() => open("")}>
                 ×
               </button>
             </div>
-            <h1>{heading}</h1>
+            {panel === "owner" && (
+              <Owner {...props} tab={tab} change={setTab}>
+                <button className="row" onClick={() => open("ceo")}>
+                  {l("CEO settings", "대표 설정")} ›
+                </button>
+              </Owner>
+            )}
+            {panel === "history" && <History chat={chat} thread={thread} />}
+            {panel === "alerts" && (
+              <>
+                <p>{l("No local alerts.", "알림이 없습니다.")}</p>
+                <button onClick={() => open("Review")}>{titles.Review}</button>
+              </>
+            )}
+            {["Database", "Resources", "Operations", "Review"].includes(
+              panel,
+            ) && <Workspace {...props} panel={panel} />}
+            {panel === "chat" && (
+              <>
+                <div className="teamNav">
+                  <button onClick={() => open("history")}>
+                    {titles.history}
+                  </button>
+                  {selected && (
+                    <button onClick={() => open("profile", selected)}>
+                      {l("Employee profile", "직원 프로필")}
+                    </button>
+                  )}
+                </div>
+                <Thread chat={chat} />
+              </>
+            )}
             {panel === "Executive office" &&
               data.executives.map((e) => (
                 <button
@@ -386,6 +561,41 @@ function App() {
                 </div>
               ))}
             {panel === "Administration" && (
+              <Tabs
+                labels={
+                  ko
+                    ? ["일반", "시스템", "데이터"]
+                    : ["General", "Systems", "Data"]
+                }
+                active={tab}
+                change={setTab}
+              />
+            )}
+            {panel === "Administration" && tab > 0 && (
+              <>
+                {(tab === 1
+                  ? ko
+                    ? ["AI 제공자", "리소스", "연동"]
+                    : ["AI providers", "Resources", "Integrations"]
+                  : ko
+                    ? ["저장소", "데이터베이스", "보안"]
+                    : ["Storage", "Database", "Security"]
+                ).map((text, i) => (
+                  <details key={text} open={!i}>
+                    <summary>{text}</summary>
+                    <p>
+                      {tab === 2 && i === 0
+                        ? l("SQLite on this device", "이 기기의 SQLite")
+                        : l(
+                            "Configuration unavailable in this build.",
+                            "현재 버전에서 설정할 수 없습니다.",
+                          )}
+                    </p>
+                  </details>
+                ))}
+              </>
+            )}
+            {panel === "Administration" && tab === 0 && (
               <form onSubmit={submit}>
                 {field(l("Company name", "회사 이름"), "name", name)}
                 <label>
@@ -424,19 +634,12 @@ function App() {
                 {action(l("Create department", "부서 생성"))}
               </form>
             )}
-            {panel === "Operations" && (
+            {panel === "Organization" && (
               <>
                 <button
                   className="primary wide"
-                  onClick={() => {
-                    if (data.floors) {
-                      open("");
-                      plan("new");
-                    } else {
-                      setSlot(firstFree());
-                      open("department");
-                    }
-                  }}
+                  disabled={busy || chat.capturing || chat.saving}
+                  onClick={newTeam}
                 >
                   ＋ {add}
                 </button>
@@ -489,6 +692,17 @@ function App() {
             )}
             {panel === "employee" && selected && (
               <>
+                <Tabs
+                  labels={
+                    ko
+                      ? ["업무", "프로필", "대화"]
+                      : ["Work", "Profile", "Chat"]
+                  }
+                  active={tab}
+                  change={(i) =>
+                    i === 2 ? thread("person:" + selected.id) : setTab(i)
+                  }
+                />
                 <article className="row">
                   <Portrait
                     look={selected.look}
@@ -501,21 +715,50 @@ function App() {
                     </small>
                   </span>
                 </article>
-                <article>
-                  <b>
-                    {session
-                      ? l("In meeting", "회의 중")
-                      : l("Idle", "대기 중")}
-                  </b>
-                  <p>
-                    {session
-                      ? session.topic
-                      : l(
-                          "No assignment. This local profile has no AI provider connected.",
-                          "배정된 업무가 없습니다. 이 로컬 프로필에 연결된 AI 제공자가 없습니다.",
-                        )}
-                  </p>
-                </article>
+                {tab === 0 ? (
+                  <article>
+                    <b>
+                      {session
+                        ? l("In meeting", "회의 중")
+                        : l("Idle", "대기 중")}
+                    </b>
+                    <p>
+                      {session
+                        ? session.topic
+                        : l(
+                            "No assignment. This local profile has no AI provider connected.",
+                            "배정된 업무가 없습니다. 이 로컬 프로필에 연결된 AI 제공자가 없습니다.",
+                          )}
+                    </p>
+                  </article>
+                ) : (
+                  <>
+                    {(ko
+                      ? ["기술", "접근 권한", "경험"]
+                      : ["Skills", "Access", "Experience"]
+                    ).map((text) => (
+                      <details key={text}>
+                        <summary>{text}</summary>
+                        <p>
+                          {l(
+                            "No connected records.",
+                            "연결된 기록이 없습니다.",
+                          )}
+                        </p>
+                      </details>
+                    ))}
+                  </>
+                )}
+                {tab === 0 &&
+                  (ko
+                    ? ["업무 대기열", "마일스톤"]
+                    : ["Queue", "Milestones"]
+                  ).map((text) => (
+                    <details key={text}>
+                      <summary>{text}</summary>
+                      <p>{l("No linked work.", "연결된 업무가 없습니다.")}</p>
+                    </details>
+                  ))}
                 <button
                   className="wide"
                   onClick={() => {
@@ -546,29 +789,6 @@ function App() {
           </button>
         </div>
       )}
-      <footer>
-        <span>{room ? room.name : name}</span>
-        <button
-          className="primary"
-          disabled={busy || (!!room && members.length >= 32)}
-          onClick={() => {
-            if (room) hire();
-            else {
-              if (data.floors) {
-                open("");
-                plan("new");
-              } else {
-                setSlot(firstFree());
-                open("department");
-              }
-            }
-          }}
-        >
-          {room && members.length >= 32
-            ? l("Department full", "정원 마감")
-            : "＋ " + (room ? employee : add)}
-        </button>
-      </footer>
     </>
   );
 }

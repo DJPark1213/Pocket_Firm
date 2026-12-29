@@ -65,7 +65,7 @@ pub fn open(path: &std::path::Path) -> rusqlite::Result<Connection> {
     let mut db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version < 3 {
+    if version < 4 {
         if existing {
             let backup = path.with_extension(format!("before-layout-{}.db", std::process::id()));
             db.execute("VACUUM INTO ?1", [backup.to_string_lossy().as_ref()])?;
@@ -78,7 +78,10 @@ pub fn open(path: &std::path::Path) -> rusqlite::Result<Connection> {
         if version < 2 {
             tx.execute_batch("CREATE TABLE floor_plan (revision INTEGER NOT NULL,floors TEXT); INSERT INTO floor_plan VALUES(0,NULL); PRAGMA user_version=2;")?;
         }
-        tx.execute_batch(include_str!("department.sql"))?;
+        if version < 3 {
+            tx.execute_batch(include_str!("department.sql"))?;
+        }
+        tx.execute_batch(include_str!("chat.sql"))?;
         tx.commit()?;
     }
     Ok(db)
