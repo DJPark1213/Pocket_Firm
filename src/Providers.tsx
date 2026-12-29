@@ -13,7 +13,13 @@ const names = {
 };
 type Provider = keyof typeof names;
 type Choice = { provider: Provider; model: string };
+type Rates = {
+  input: number | null;
+  output: number | null;
+  request: number | null;
+};
 type Connection = {
+  prices?: Record<string, Rates>;
   provider: Provider;
   health: string;
   models: string[];
@@ -73,7 +79,14 @@ export default function Providers({ ko }: { ko: boolean }) {
     disconnected: l("No key", "키 없음"),
     unchecked: l("Key saved · Not checked", "키 저장됨 · 미확인"),
     verified: l("Verified", "확인됨"),
-    invalid: l("Key rejected", "키 거부됨"),
+    badRequest: l(
+      "Provider refused the request. Check the API key and provider.",
+      "요청이 거부되었습니다. API 키와 제공자를 확인하세요.",
+    ),
+    invalid: l(
+      "Invalid API key. Check the key and provider.",
+      "유효하지 않은 API 키입니다. 키와 제공자를 확인하세요.",
+    ),
     missing: l("Key missing on this device", "이 기기에 키 없음"),
     vault: l(
       "Windows Credential Manager unavailable",
@@ -90,7 +103,7 @@ export default function Providers({ ko }: { ko: boolean }) {
       "요청 제한. 나중에 다시 시도하세요.",
     ),
     format: l(
-      "Enter a valid API key without spaces.",
+      "Enter a valid API key for this provider. Paste only the key.",
       "공백이 없는 올바른 API 키를 입력하세요.",
     ),
     stale: l(
@@ -136,6 +149,31 @@ export default function Providers({ ko }: { ko: boolean }) {
       working(false);
     }
   }
+  const price = ({ provider, model }: Choice) => {
+    const r = data?.connections.find((c) => c.provider === provider)?.prices?.[
+      model
+    ];
+    if (!r) return l("Price unavailable", "가격 정보 없음");
+    const usd = (n: number | null, multiplier = 1) =>
+      n == null
+        ? "—"
+        : "$" +
+          new Intl.NumberFormat("en-US", {
+            maximumSignificantDigits: 6,
+          }).format(n * multiplier);
+    const tokens =
+      r.input != null || r.output != null
+        ? usd(r.input, 1e6) + " / " + usd(r.output, 1e6)
+        : "";
+    const perRequest =
+      r.request != null && r.request > 0
+        ? usd(r.request) + l("/request", "/요청")
+        : "";
+    return (
+      [tokens, perRequest].filter(Boolean).join(" + ") ||
+      l("Price unavailable", "가격 정보 없음")
+    );
+  };
   const current = data?.defaultModel;
   const available =
     data?.connections.filter((c) => c.health === "verified") ?? [];
@@ -229,13 +267,7 @@ export default function Providers({ ko }: { ko: boolean }) {
           </button>
         </div>
       )}
-      <p>
-        {l(
-          "Use one shared OpenRouter key or add direct keys. Keys stay in Windows Credential Manager. Checks request metadata only.",
-          "OpenRouter 공유 키 또는 개별 API 키를 Windows 자격 증명 관리자에 저장합니다. 연결 확인 시 메타데이터만 요청합니다.",
-        )}
-      </p>
-      {error && (
+      {error && !edit && (
         <p role="status">
           {messages[error] ??
             l(
@@ -297,6 +329,16 @@ export default function Providers({ ko }: { ko: boolean }) {
                       {names[p]} API {l("key", "키")}
                       <input
                         type="password"
+                        aria-invalid={error === "invalid" || error === "format"}
+                        aria-describedby={error ? "key-error" : undefined}
+                        onChange={(e) => {
+                          const key = e.currentTarget.value.trim();
+                          warn(
+                            key && !/^[!-~]{12,2048}$/.test(key)
+                              ? "format"
+                              : "",
+                          );
+                        }}
                         ref={input}
                         autoFocus
                         autoComplete="off"
@@ -324,29 +366,50 @@ export default function Providers({ ko }: { ko: boolean }) {
                         disabled={busy}
                       />
                     </label>
-                    <small>
-                      {l(
-                        "Check & save sends the key to " +
-                          names[p] +
-                          " to fetch model information. Save key stores it offline without checking.",
-                        "확인 후 저장을 선택하면 " +
-                          names[p] +
-                          "에 키를 보내 모델 정보를 확인합니다. 키 저장은 연결 확인 없이 로컬에 저장합니다.",
-                      )}
-                    </small>
+                    {error && (
+                      <p id="key-error" role="status">
+                        {messages[error] ??
+                          l(
+                            "Could not update this connection.",
+                            "연결 정보를 갱신할 수 없습니다.",
+                          )}
+                      </p>
+                    )}
                     <div>
-                      <button type="submit" disabled={busy} className="primary">
+                      <button
+                        title={l(
+                          "Check the key with " +
+                            names[p] +
+                            " and save only if the model list is available.",
+                          names[p] +
+                            "에서 키를 확인하고 모델 목록을 가져온 경우에만 저장합니다.",
+                        )}
+                        type="submit"
+                        disabled={busy}
+                        className="primary"
+                      >
                         {busy
                           ? l("Working…", "처리 중…")
                           : l("Check & save", "확인 후 저장")}
                       </button>
-                      <button type="submit" value="offline" disabled={busy}>
+                      <button
+                        title={l(
+                          "Save in Windows Credential Manager without contacting the provider.",
+                          "제공자에 연결하지 않고 Windows 자격 증명 관리자에 저장합니다.",
+                        )}
+                        type="submit"
+                        value="offline"
+                        disabled={busy}
+                      >
                         {l("Save key", "키 저장")}
                       </button>
                       <button
                         type="button"
                         disabled={busy}
-                        onClick={() => show(undefined)}
+                        onClick={() => {
+                          warn("");
+                          show(undefined);
+                        }}
                       >
                         {l("Cancel", "취소")}
                       </button>
@@ -444,19 +507,57 @@ export default function Providers({ ko }: { ko: boolean }) {
           )}
           {models.length > 0 ? (
             <>
-              <select
-                aria-label={l("Model", "모델")}
-                disabled={busy}
-                value={choice}
-                onChange={(e) => choose(e.target.value)}
+              <details
+                className="modelPicker"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    e.currentTarget.open = false;
+                    e.currentTarget.querySelector("summary")?.focus();
+                  }
+                }}
               >
-                <option value="">{l("Choose a model", "모델 선택")}</option>
-                {models.map(({ provider, model }, i) => (
-                  <option key={i} value={i}>
-                    {names[provider]} · {model}
-                  </option>
-                ))}
-              </select>
+                <summary aria-label={l("Model", "모델")}>
+                  {choice && models[Number(choice)] ? (
+                    <>
+                      <span>
+                        {names[models[Number(choice)].provider]} ·{" "}
+                        {models[Number(choice)].model}
+                      </span>
+                      <strong>{price(models[Number(choice)])}</strong>
+                    </>
+                  ) : (
+                    <span>{l("Choose a model", "모델 선택")}</span>
+                  )}
+                </summary>
+                <div className="modelMenu">
+                  <small>
+                    {l(
+                      "Input / output · USD per 1M tokens",
+                      "입력 / 출력 · 토큰 100만 개당 USD",
+                    )}
+                  </small>
+                  {models.map((m, i) => (
+                    <button
+                      key={m.provider + ":" + m.model}
+                      type="button"
+                      disabled={busy}
+                      aria-pressed={choice === String(i)}
+                      onClick={(e) => {
+                        const picker = e.currentTarget.closest("details")!;
+                        choose(String(i));
+                        picker.open = false;
+                        picker.querySelector("summary")?.focus();
+                      }}
+                    >
+                      <span>
+                        {m.model}
+                        <small>{names[m.provider]}</small>
+                      </span>
+                      <strong>{price(m)}</strong>
+                    </button>
+                  ))}
+                </div>
+              </details>
               <button
                 disabled={busy || !choice}
                 onClick={() =>

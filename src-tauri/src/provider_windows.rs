@@ -165,6 +165,7 @@ pub fn get(provider: Provider, path: &str, key: &str) -> Result<Vec<u8>> {
         }
         match status {
             200 => (),
+            400 => return Err("badRequest"),
             401 => return Err("invalid"),
             403 => return Err("denied"),
             429 => return Err("limited"),

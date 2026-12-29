@@ -134,8 +134,19 @@ fn list(db: &Connection) -> Result<Value> {
         if let Err(e) = platform::read(p, &id) {
             health = e.to_owned();
         }
-        let catalog: Vec<String> = serde_json::from_str(&models).map_err(|_| "storage")?;
-        rows.push(json!({"provider":name,"health":health,"checked":checked,"models":catalog,"employees":employees,"assignments":assignments}));
+        // Older catalogs contain bare model IDs. Only store allowlisted price fields.
+        let entries: Vec<Value> = serde_json::from_str(&models).map_err(|_| "storage")?;
+        let mut catalog = Vec::new();
+        let mut prices = serde_json::Map::new();
+        for entry in &entries {
+            if let Some(model) = entry.as_str() {
+                catalog.push(model);
+            } else if let Some(model) = entry["id"].as_str() {
+                catalog.push(model);
+                prices.insert(model.to_owned(), entry["rates"].clone());
+            }
+        }
+        rows.push(json!({"provider":name,"health":health,"checked":checked,"models":catalog,"prices":prices,"employees":employees,"assignments":assignments}));
     }
     let default=db.query_row("SELECT c.provider,f.model FROM runtime_settings s JOIN model_profiles f ON f.id=s.default_profile JOIN provider_connections c ON c.id=f.connection_id",[],|r|Ok(json!({"provider":r.get::<_,String>(0)?,"model":r.get::<_,String>(1)?}))).optional().map_err(storage)?;
     Ok(json!({"connections":rows,"defaultModel":default}))
@@ -165,7 +176,7 @@ fn replace(
     db: &mut Connection,
     p: Provider,
     key: Option<&str>,
-    verified: Option<(Option<String>, Vec<String>)>,
+    verified: Option<(Option<String>, Vec<Value>)>,
 ) -> Result<()> {
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
@@ -207,7 +218,7 @@ fn metadata(
     p: Provider,
     key: &str,
     get: impl Fn(Provider, &str, &str) -> Result<Vec<u8>>,
-) -> Result<Vec<String>> {
+) -> Result<Vec<Value>> {
     validate(p, key)?;
     let path = match p {
         Provider::OpenRouter => {
@@ -227,11 +238,28 @@ fn metadata(
         Provider::Google | Provider::Typesafe => ("models", "name"),
         _ => ("data", "id"),
     };
+    let mut prices = std::collections::HashMap::new();
     let mut models: Vec<_> = data[collection]
         .as_array()
         .ok_or("response")?
         .iter()
-        .filter_map(|m| m[field].as_str())
+        .filter_map(|m| {
+            let id = m[field].as_str()?;
+            if p == Provider::OpenRouter {
+                let rate = |field: &str| {
+                    let v = &m["pricing"][field];
+                    v.as_f64()
+                        .or_else(|| v.as_str()?.parse::<f64>().ok())
+                        .filter(|n| n.is_finite() && *n >= 0.)
+                };
+                let (input, output, request) =
+                    (rate("prompt"), rate("completion"), rate("request"));
+                if input.is_some() || output.is_some() || request.is_some() {
+                    prices.insert(id, json!({"input":input,"output":output,"request":request}));
+                }
+            }
+            Some(id)
+        })
         .map(|id| id.strip_prefix("models/").unwrap_or(id))
         .filter(|id| {
             !id.is_empty()
@@ -247,7 +275,13 @@ fn metadata(
     if models.is_empty() {
         return Err("response");
     }
-    Ok(models)
+    Ok(models
+        .into_iter()
+        .map(|id| match prices.get(id.as_str()) {
+            Some(rates) => json!({"id":id,"rates":rates}),
+            None => Value::String(id),
+        })
+        .collect())
 }
 
 fn check(
@@ -280,7 +314,7 @@ fn set_default(db: &mut Connection, p: Provider, model: &str) -> Result<()> {
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(storage)?;
-    let id:i64=tx.query_row("SELECT id FROM provider_connections WHERE alias=?1 AND provider=?1 AND enabled=1 AND health='verified' AND EXISTS(SELECT 1 FROM json_each(catalog) WHERE value=?2)",params![p.name(),model],|r|r.get(0)).optional().map_err(storage)?.ok_or("model")?;
+    let id:i64=tx.query_row("SELECT id FROM provider_connections WHERE alias=?1 AND provider=?1 AND enabled=1 AND health='verified' AND EXISTS(SELECT 1 FROM json_each(catalog) WHERE CASE WHEN type='object' THEN json_extract(value,'$.id') ELSE value END=?2)",params![p.name(),model],|r|r.get(0)).optional().map_err(storage)?.ok_or("model")?;
     platform::read(p, &reference(&tx, p)?.ok_or("missing")?)?;
     tx.execute(
         "INSERT OR IGNORE INTO model_profiles(connection_id,model) VALUES(?,?)",

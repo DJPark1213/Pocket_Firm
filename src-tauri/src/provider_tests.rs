@@ -194,7 +194,7 @@ fn checked_paste_only_commits_after_matching_metadata() {
         assert_eq!(key, FAKE);
         match path {
             "/api/v1/key" => Ok(br#"{"data":{"limit":null}}"#.to_vec()),
-            "/api/v1/models" => Ok(br#"{"data":[{"id":"example/model"}]}"#.to_vec()),
+            "/api/v1/models" => Ok(br#"{"data":[{"id":"example/model","pricing":{"prompt":"0.0000025","completion":"0.00001","request":"0","other":"never-store"}},{"id":"free","pricing":{"prompt":"0","completion":"-1"}}]}"#.to_vec()),
             _ => panic!("unexpected endpoint"),
         }
     })
@@ -203,6 +203,13 @@ fn checked_paste_only_commits_after_matching_metadata() {
     let mut db = store.lock().unwrap();
     assert_eq!(saved["connections"][0]["health"], "verified");
     assert_eq!(saved["connections"][0]["models"][0], "example/model");
+    let prices = &saved["connections"][0]["prices"];
+    assert_eq!(prices["example/model"]["input"], 0.0000025);
+    assert_eq!(prices["example/model"]["output"], 0.00001);
+    assert_eq!(prices["free"]["input"], 0.0);
+    assert!(prices["free"]["output"].is_null());
+    assert!(!saved.to_string().contains("never-store"));
+    set_default(&mut db, OpenRouter, "example/model").unwrap();
     let id = reference(&db, OpenRouter).unwrap().unwrap();
     assert_eq!(platform::read(OpenRouter, &id).unwrap(), FAKE);
     change(&mut db, OpenRouter, None).unwrap();
