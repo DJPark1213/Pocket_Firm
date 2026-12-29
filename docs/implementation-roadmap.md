@@ -4,6 +4,15 @@
 
 The [living specification](product-spec.md) defines intended behavior. This plan sequences it. Version 1.0 establishes the plan. Build acceptance is recorded separately.
 
+## Function and data flow record for every implementation
+
+Before closing each increment, link a versioned record from its milestone review. Use [2.3.3](reviews/2.3.3.md) as an example. Cover frontend, backend and test code. Check the inventory against the actual diff.
+
+1. Identify the change by milestone and source revision. List every new function or method, including helpers and tests. Distinguish changed, extracted, moved and removed functions. For each existing function used in the changed path, describe where it is called and why it is reused.
+2. Link source files and use searchable function names. Trace callers, callees, callbacks and entry points. Identify unwired code and test substitutes. Add a diagram when branches, asynchronous work or trust boundaries make the path harder to follow.
+3. Trace inputs to outputs. Show which fields change, their types or units, what is omitted or defaulted, and why. Include a sanitized example, side effects, storage, failure paths and who consumes each result.
+4. Link the checks that establish each behavior and flag unverified paths. Preserve the historical record when later increments change the design. Summarize the change and link the record in the owner handoff.
+
 ## Owner review for every backend change
 
 Show the owner the dependency and data flow in the implementation report. Label each step **REAL** for code actually exercised, **SIMULATED** for test inputs or substitutes, or **UNTESTED** for paths skipped. Separate real processing from simulated data. Identify where data is stored, which external services were contacted and whether any charges occurred.

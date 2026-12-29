@@ -81,6 +81,8 @@ References include OpenRouter [provider routing](https://openrouter.ai/docs/guid
 
 ## 2.3.3 · Direct text connectors · AC079 controlled pass
 
+[Function inventory, call flow and worked data example](reviews/2.3.3.md) for source revision `100edbd`.
+
 OpenAI, Anthropic, Google, xAI and Meta use fixed provider endpoints and the Chat Completions wire format. The direct path reads the selected workspace connection and its verified catalog at dispatch. It never routes through OpenRouter. Jev is reserved for typed decisions. Text only, up to 16,384 requested output tokens, subject to each model's actual limits. An absent usage field stays unknown.
 
 ### Terminal review from the repository root
