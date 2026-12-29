@@ -1,3 +1,4 @@
+import { roleLabel } from "./Roles";
 import { useState, type ReactNode } from "react";
 import { Portrait, type Person, type Office, type Team } from "./Board";
 import type { Chat } from "./Chat";
@@ -168,7 +169,7 @@ export function Owner({
                     <span>
                       {p.name}
                       <small>
-                        {p.role} ·{" "}
+                        {roleLabel(p.role, data.language === "ko")} ·{" "}
                         {attending.has(p.id)
                           ? l("In meeting", "회의 중")
                           : l("Idle", "대기")}

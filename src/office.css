@@ -452,3 +452,14 @@ fieldset:has(.looks) {
   place-content: center;
   min-width: 0;
 }
+
+aside button.fire {
+  color: #99293b;
+  border-color: #d9a4aa;
+  background: #fff1ef;
+  margin: 8px 0;
+}
+aside button.fire:hover {
+  background: #92233b;
+  color: white;
+}

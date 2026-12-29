@@ -1,3 +1,4 @@
+import { roleLabel } from "./Roles";
 import { useState } from "react";
 import { Portrait, type Office, type Person, type Team } from "./Board";
 type Props = {
@@ -29,7 +30,10 @@ export function DepartmentPanel({
   const team = room.id;
   const notes = office.notes.filter((n) => n.team === team);
   const meeting = office.meetings.find((m) => m.team === team);
-  const person = (id: number) => members.find((p) => p.id === id)?.name ?? "—";
+  const person = (id: number) =>
+    members.find((p) => p.id === id)?.name ??
+    office.former.find((p) => p.id === id)?.name ??
+    "—";
   return (
     <>
       <nav className="teamNav">
@@ -77,7 +81,7 @@ export function DepartmentPanel({
               <span>
                 {p.name}
                 <small>
-                  {p.role} ·{" "}
+                  {roleLabel(p.role, ko)} ·{" "}
                   {meeting?.attendees.includes(p.id)
                     ? l("In meeting", "회의 중")
                     : l("Desk ", "좌석 ") + (p.seat + 1)}

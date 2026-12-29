@@ -33,6 +33,7 @@ export type Office = {
   revision: number;
   executives: { role: "ceo" | "assistant"; look: number }[];
   people: Person[];
+  former: { id: number; name: string; role: string; team: number }[];
   name: string;
   language: "en" | "ko";
 };

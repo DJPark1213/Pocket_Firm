@@ -1,3 +1,4 @@
+import { Roles, roleLabel } from "./Roles";
 import { Tabs, Owner, Workspace, History } from "./Workspace";
 import { useChat, Composer, Thread } from "./Chat";
 
@@ -224,6 +225,10 @@ function App() {
     );
   const { teams, people, language, name } = data;
   const room = teams.find((d) => d.id === roomId);
+  const editing = panel === "edit";
+  const targetTeam = editing
+    ? teams.find((t) => t.id === selected?.team)
+    : room;
   const session =
     selected && data.meetings.find((m) => m.attendees.includes(selected.id));
   const members = people.filter((p) => p.team === roomId);
@@ -268,6 +273,8 @@ function App() {
     board: room?.name ?? "",
     employee: selected?.name ?? "",
     hire: employee,
+    edit: l("Edit employee", "직원 수정"),
+    fire: l("Fire employee", "직원 해고"),
     department: add,
     Administration: settings,
     "Executive office": l("Executive office", "대표실"),
@@ -321,16 +328,19 @@ function App() {
         enter(added);
         setFloor(Math.floor(added.slot / 5));
       }
-    } else if (panel === "hire" && room) {
+    } else if ((panel === "hire" || editing) && targetTeam) {
       const next = await save({
-        kind: "employee",
-        team: room.id,
+        kind: editing ? "edit" : "employee",
+        id: editing ? selected?.id : undefined,
+        team: targetTeam.id,
         name,
-        role: f.get("role"),
+        role: f.get("customRole") ?? f.get("role"),
         look,
       });
-      const added = next?.people.at(-1);
-      if (added) inspect(added);
+      const added = editing
+        ? next?.people.find((p) => p.id === selected?.id)
+        : next?.people.at(-1);
+      if (added) open(editing ? "profile" : "employee", added);
     } else if (
       await save({ kind: "settings", name, language: f.get("language") })
     )
@@ -755,22 +765,93 @@ function App() {
                 {...{ room, members, panel, busy, open, inspect, hire, save }}
               />
             )}
-            {panel === "hire" && (
+            {(panel === "hire" || editing) && targetTeam && (
               <form onSubmit={submit}>
-                <small>{room?.name}</small>
-                {field(l("Name", "이름"), "name")}
-                {field(l("Role", "직무"), "role")}
+                <small>{targetTeam.name}</small>
+                {field(
+                  l("Name", "이름"),
+                  "name",
+                  editing ? selected?.name : "",
+                )}
+                <Roles
+                  office={data}
+                  team={targetTeam}
+                  initial={editing ? selected?.role : ""}
+                />
                 <fieldset>
                   <legend>{l("Appearance", "외모")}</legend>
                   <Styles
                     look={look}
-                    slot={room?.slot}
+                    slot={targetTeam.slot}
                     ko={ko}
                     choose={setLook}
                   />
                 </fieldset>
-                {action(l("Save employee", "직원 저장"))}
+                {action(
+                  editing
+                    ? l("Save changes", "변경 사항 저장")
+                    : l("Save employee", "직원 저장"),
+                )}
+                {editing && (
+                  <button
+                    type="button"
+                    className="wide"
+                    onClick={() => open("profile", selected)}
+                  >
+                    {l("Cancel", "취소")}
+                  </button>
+                )}
               </form>
+            )}
+            {panel === "fire" && selected && (
+              <article>
+                <h3>
+                  {selected.name} · {teamName(selected.team)} ·{" "}
+                  {caption(selected)}
+                </h3>
+                <p>
+                  {l(
+                    "This will free the desk and remove this employee from the roster. Notes and read-only conversations will remain. This cannot be undone.",
+                    "직원을 명단에서 제외하고 좌석을 비웁니다. 메모와 읽기 전용 대화 기록은 유지됩니다. 되돌릴 수 없습니다.",
+                  )}
+                </p>
+                {session && (
+                  <p>
+                    {session.attendees.length === 1
+                      ? l("This ends the meeting", "다음 회의가 종료됩니다")
+                      : l(
+                          "This employee will leave the meeting",
+                          "다음 회의에서 나갑니다",
+                        )}{" "}
+                    · {session.topic}
+                  </p>
+                )}
+                <button
+                  className="wide"
+                  disabled={busy}
+                  onClick={() => open("profile", selected)}
+                >
+                  {l("Cancel", "취소")}
+                </button>
+                <button
+                  className="wide fire"
+                  disabled={busy || chat.capturing || chat.saving}
+                  onClick={async () => {
+                    if (
+                      await save({
+                        kind: "fire",
+                        id: selected.id,
+                        team: selected.team,
+                      })
+                    ) {
+                      chat.choose(room ? "team:" + room.id : "company");
+                      open(room ? "roster" : "owner");
+                    }
+                  }}
+                >
+                  {l("Confirm firing", "해고 확정")}
+                </button>
+              </article>
             )}
             {panel === "employee" && selected && (
               <>
@@ -791,7 +872,7 @@ function App() {
                     slot={teams.find((t) => t.id === selected.team)?.slot}
                   />
                   <span>
-                    {selected.role}
+                    {roleLabel(selected.role, ko)}
                     <small>
                       {teamName(selected.team)} · {caption(selected)}
                     </small>
@@ -815,6 +896,21 @@ function App() {
                   </article>
                 ) : (
                   <>
+                    <button
+                      className="wide primary"
+                      onClick={() => {
+                        setLook(selected.look);
+                        open("edit", selected);
+                      }}
+                    >
+                      {titles.edit}
+                    </button>
+                    <button
+                      className="wide fire"
+                      onClick={() => open("fire", selected)}
+                    >
+                      {titles.fire}…
+                    </button>
                     {(ko
                       ? ["기술", "접근 권한", "경험"]
                       : ["Skills", "Access", "Experience"]

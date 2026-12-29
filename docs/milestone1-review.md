@@ -1,30 +1,30 @@
 # milestone1 · Windows acceptance review
 
-**Automated checks passed. Owner visual decision pending.** Open the [nine-view comparison](../test-results/milestone1-review.html) and select Company and Engineering first. Click an image to expand it. The report embeds isolated test screenshots and stays outside Git. The [Windows development build](../src-tauri/target/debug/pocket-firm.exe) opens the local company.
+**Automated checks passed. Owner visual decision pending.** Open the [ten-view comparison](../test-results/milestone1-review.html) and select Company and Engineering first. Click an image to expand it. The report embeds isolated test screenshots and stays outside Git. The [Windows development build](../src-tauri/target/debug/pocket-firm.exe) opens the local company.
 
 ## milestone1.7 · Final verification
 
 - AC006 passed. The fifth employee appears in the full roster and department count while four named representatives remain visible in the overview. Appearance, seating, department membership and the language selection survived restart.
 - AC078 navigation passed in English and Korean. The owner decides whether to accept the visual direction. Review layout legibility, office movement, sidebar placement and chat discoverability. The comparison covers both reference generations at 1440 × 900 with default zoom. The matched study uses 47 employees and two executive characters. The original grid comparison uses eight departments and 19 employees. No sample activity was imported into the live company.
-- Five Rust tests and seven Node tests passed. The Windows suite blocks and checks for external web requests during tested flows. No model calls were needed. It exercises invalid and stale floor plan rejection, rollback, restart, the 55-employee fixture, 32-person capacity, meetings, notes, attachment bytes, conversation isolation and simulated microphone playback. Physical microphone permission and recording remain a device check. The app has no live AI execution or message delivery in this milestone.
+- Seven Rust tests and eleven Node tests passed. The Windows suite blocks and checks for external web requests during tested flows. No model calls were needed. It exercises invalid and stale floor plan rejection, rollback, restart, the 55-employee fixture, 32-person capacity, meetings, notes, attachment bytes, conversation isolation and simulated microphone playback. Physical microphone permission and recording remain a device check. The app has no live AI execution or message delivery in this milestone.
 - Checked both languages at 900 × 640, 1280 × 720 and 1920 × 1080 in addition to the review viewport. A rack partially obscured a seated engineer. The renderer now checks projected clearance for tall props and adjusts signs around seated employees. Custom layouts still need visual judgment.
 - A separate private SQLite snapshot opened twice with the roster and employee inspector. Its database hash stayed identical. No screenshots or traces were taken of that copy. The temporary database was removed.
 
 ## Performance sample
 
-Windows debug build, 32 logical processors, seven app and WebView2 processes, trace recording disabled. Each view was sampled for about 6.7 seconds without user interaction. CPU is normalized to total logical processors. Memory is end-of-sample private committed memory. GPU is the highest individual process engine counter among five readings. These short samples do not establish a peak, a leak or a hardware requirement.
+Windows debug build B347CECFF8FC, sampled immediately before the compatibility adjustment for previously edited floors. 32 logical processors, seven app and WebView2 processes, trace recording disabled. Each view was sampled for about 6.7 seconds without user interaction. CPU is normalized to total logical processors. Memory is end-of-sample private committed memory. GPU is the highest individual process engine counter among five readings. These short samples do not establish a peak, a leak or a hardware requirement.
 
 | View | CPU | Private memory | Highest GPU reading |
 | --- | ---: | ---: | ---: |
-| Overview | 0.11% | 255.8 MiB | 2% |
-| Engineering | 0.07% | 322.6 MiB | 3% |
-| Planner | 0.00% rounded | 364.2 MiB | 0% |
+| Overview | 0.07% | 289.3 MiB | 2% |
+| Engineering | 0.04% | 328.2 MiB | 2% |
+| Planner | 0.00% rounded | 371.3 MiB | 0% |
 
 ## Evidence and reproduction
 
-- Executable SHA-256 E46E7F0542EB58E45BDA12E1B7E71DB7225FF660DD9088F5B2C298298C84197D.
+- Executable SHA-256 0A3FED78D315C3A81056EF9EEB560E7A47A4BBFE140A6BE4E587093B8709A7A0.
 - Original HTML SHA-256 9b47b8269a2d5426c7f2e8ae17a32e9eae2edc77b345893116df5a4b28026712. The isometric reference fingerprint is recorded below.
-- Both test-results/company-ICIasT/before.json and after.json have SHA-256 5C01755E59A90A3348C5768DC3CA9EDAC7BA15B16FF8817EFBF60708C987FDA4. Native interaction traces include trace-1798521273226.zip and trace-1798521275296.zip under test-results. Open them locally with the Playwright trace viewer.
+- Both test-results/company-dAKVTy/before.json and after.json have SHA-256 416EB42291EE6AF7A621C4ECF2FB847A2469CE7DEA8B41018178355D1C7208F8. Native interaction traces are stored under test-results as trace-*.zip. Open them locally with the Playwright trace viewer.
 - Build on Windows with the locked dependencies, WebView2, MSVC and Playwright Chromium. Close the development executable before rebuilding. The optional profiler uses Windows GPU performance counters. Preserve the current report before regenerating.
 
 ~~~powershell
@@ -83,8 +83,11 @@ The isolated native test checks recipient isolation, drafts, Korean text, attach
 ## Milestone1 follow-up for owner review
 
 - A new company starts with Engineering, Marketing & Growth, Research, Design and Finance. The saved first-floor reference sets the default room shapes and the front station locations. Empty floor clears rooms and decor in the draft while preserving the roster, required stations and first-floor executive suite.
-- Search by room name and sort by name, tile count or staffing. Token usage remains unrecorded in the offline build. A department needs two accessible openings when applying a plan. The solver prefers cutaway sides and checks both routes. Desk counts depend on room size and staffing, while up to four employees appear per department on the overview.
+- Search by room name and sort by name, tile count or staffing. Token usage remains unrecorded in the offline build. A department needs two accessible openings on different sides when applying a plan. The solver prefers cutaway sides and checks both routes. Desk counts depend on room size and staffing, while up to four employees appear per department on the overview.
 - Department presets have one name field in the current language. Built-in translations follow the language switch. Custom names are kept as entered.
 - Use the checkmark to finish placing an item within the draft. Apply saves the whole plan. Try dragging a furnishing and moving each station. Check that the original tile clears, rotation stays intact and blocked moves leave the draft unchanged. Start a new department and erase its first tile. Existing rooms still retain at least four tiles.
 - Compare all 60 appearances across three pages in the executive and employee pickers. Check the executive desks, rug, couch, sideboard and bookcase at normal window size.
-- SQLite schema 7 extends the appearance range to 60. The migration keeps existing IDs and takes a backup before updating an existing office. Earlier build measurements apply to their recorded builds.
+- SQLite schema 8 preserves former employee identities outside the active roster. The migration keeps existing IDs and takes a backup before updating an existing office. Earlier build measurements apply to their recorded builds.
+
+- Select an employee and open Profile to edit their name, role or appearance, or fire them after confirmation. The role list combines presets with titles used by the same department. Firing ends a solo meeting or removes that participant from a group. Former employees retain their memo attribution and read-only conversations. This milestone has no connected employee runtime or grants. Transfers, standby and broader offboarding remain in milestone6.
+- One tile on the Design boundary becomes a corridor to allow Research entrances on different sides. This applies to the previous default footprint. Customized rooms need two eligible sides before applying another floor plan.

@@ -48,6 +48,9 @@ export function useChat(office?: Office) {
       )
         ? " · #" + (p.seat + 1)
         : "");
+  const former = new Set((office?.former ?? []).map((p) => "person:" + p.id));
+  for (const p of office?.former ?? [])
+    names["person:" + p.id] = p.name + l(" · Former employee", " · 퇴사자");
   const draft = drafts[to] ?? { body: "", files: [] };
   useEffect(() => {
     let live = true;
@@ -113,6 +116,7 @@ export function useChat(office?: Office) {
   return {
     to,
     names,
+    former,
     version,
     recent,
     draft,
@@ -220,6 +224,17 @@ export function Composer({
       pending(false);
     }
   }
+  if (chat.former.has(to))
+    return (
+      <div className="composer">
+        <button onClick={() => thread("company")}>
+          {l(
+            "Read-only history · Return to company chat",
+            "읽기 전용 기록 · 회사 대화로 돌아가기",
+          )}
+        </button>
+      </div>
+    );
   const locked = saving || waiting || recording;
   async function submit() {
     if (!locked && (await send()) && alive.current && current.current === to) {
@@ -253,11 +268,13 @@ export function Composer({
           disabled={locked}
           onChange={(e) => thread(e.target.value)}
         >
-          {Object.entries(names).map(([key, text]) => (
-            <option key={key} value={key}>
-              {text}
-            </option>
-          ))}
+          {Object.entries(names)
+            .filter(([key]) => !chat.former.has(key))
+            .map(([key, text]) => (
+              <option key={key} value={key}>
+                {text}
+              </option>
+            ))}
         </select>
         <input
           hidden

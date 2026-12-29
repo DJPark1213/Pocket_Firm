@@ -9,8 +9,26 @@ export type Floor = {
   tiles: number[];
   turns: number[];
 };
-export const floorsOf = (o: Office): Floor[] =>
-  o.floors ?? initialFloors(o.teams);
+export function floorsOf(o: Office): Floor[] {
+  if (!o.floors) return initialFloors(o.teams);
+  // Only adapt the old Research/Design boundary, preserving other room edits.
+  const first = o.floors[0];
+  if (first?.tiles[58] !== 23 || first.tiles[57] !== -1) return o.floors;
+  const research = [10, 11, 22, 23, 34, 35, 46, 47],
+    design = [58, 59, 70, 71, 82, 83, 94, 95];
+  if (
+    !first.tiles.every(
+      (v, j) =>
+        (v === 22) === research.includes(j) &&
+        (v === 23) === design.includes(j),
+    )
+  )
+    return o.floors;
+  const tiles = first.tiles.slice();
+  tiles[58] = -1;
+  if (!connected(tiles, 4).has(58)) return o.floors;
+  return [{ ...first, tiles }, ...o.floors.slice(1)];
+}
 export function groupsFor(o: Office, teams: Team[]) {
   return teams.map((team) => ({
     team,
@@ -154,8 +172,8 @@ export function Planner({
     "오른쪽 드래그로 모든 방을 줄일 수 있습니다. 연결된 4칸 이상을 유지하세요.",
   );
   const access = l(
-    "Leave two corridor entrances per department and a clear route to each desk and station.",
-    "부서마다 복도로 연결되는 출입구 두 곳과 책상 및 시설로 가는 통로를 확보하세요.",
+    "Leave corridor entrances on two different sides of each department and a clear route to each desk and station.",
+    "부서마다 서로 다른 두 면에 복도로 연결되는 출입구과 책상 및 시설로 가는 통로를 확보하세요.",
   );
   const drawing = room(tool),
     fresh = tool === next;

@@ -126,7 +126,8 @@ const add = async (p, name, role, look) => {
   await p.locator(".toolbar button").last().click();
   await p.locator("aside .primary").click();
   await p.locator("[name=name]").fill(name);
-  await p.locator("[name=role]").fill(role);
+  await p.locator("[name=role]").selectOption("__custom__");
+  await p.locator("[name=customRole]").fill(role);
   await p.locator("fieldset button").nth(look).click();
   await p.locator("form button[type=submit]").click();
   await p.getByRole("heading", { name, exact: true }).waitFor();
@@ -571,6 +572,13 @@ test(
       for (const j of [24, 2, 13]) await tile(j, "right");
       await p.getByRole("status").waitFor();
       for (const j of [24, 25, 36, 37]) await tile(j);
+      await click("Apply");
+      await p
+        .getByRole("status")
+        .filter({ hasText: "two different sides" })
+        .waitFor();
+      for (const j of [24, 25]) await tile(j, "right");
+      for (const j of [48, 49]) await tile(j);
       await click("Apply");
       await p.locator(".board").waitFor();
       saved = await snapshot(p);
@@ -1075,4 +1083,84 @@ test("room filters and empty floor preserve the roster", async () => {
     false,
     false,
   );
+});
+
+test("profile edits, department roles, firing and historic identity", async () => {
+  const root = await mkdtemp(join(output, "people-"));
+  await start(async (p) => {
+    const click = (name) =>
+      p.getByRole("button", { name, exact: true }).click();
+    await dept(p, "Engineering", 1);
+    await add(p, "Sam", "Platform Lead", 3);
+    await click("Profile");
+    await click("Edit employee");
+    assert.equal(
+      await p.locator("select[name=role]").inputValue(),
+      "Platform Lead",
+    );
+    await p.locator("[name=name]").fill("Jamie");
+    await p.locator("select[name=role]").selectOption("Backend Engineer");
+    await click("Style 9");
+    await click("Save changes");
+    await p.getByRole("heading", { name: "Jamie" }).waitFor();
+    const employee = (await snapshot(p)).people[0];
+    assert.equal(employee.look, 8);
+    assert.equal(employee.role, "Backend Engineer");
+    await shot(p, "employee-profile");
+    await click("Fire employee…");
+    await click("Cancel");
+    assert.deepEqual((await snapshot(p)).people, [employee]);
+    await p.evaluate(async ({ id, team }) => {
+      const invoke = window.__TAURI_INTERNALS__.invoke;
+      await invoke("office", {
+        action: { kind: "meet", team, topic: "Review", attendees: [id] },
+      });
+      await invoke("office", {
+        action: { kind: "post", team, author: id, body: "Retained memo" },
+      });
+      await invoke("conversation", {
+        request: {
+          kind: "send",
+          recipient: "person:" + id,
+          body: "Retained message",
+          files: [],
+        },
+      });
+    }, employee);
+    await p.reload();
+    await p.getByLabel("Jamie", { exact: true }).click();
+    await click("Profile");
+    await click("Fire employee…");
+    await p.getByText(/ends the meeting/).waitFor();
+    await click("Confirm firing");
+    await p.getByRole("heading", { name: "Owner desk" }).waitFor();
+    const data = await snapshot(p);
+    assert.equal(data.people.length, 0);
+    assert.equal(data.notes[0].author, employee.id);
+    assert.equal(data.meetings.length, 0);
+    await p
+      .getByText(/Former employee/)
+      .first()
+      .click();
+    await p.getByRole("log").getByText("Retained message").waitFor();
+    assert.equal(await p.locator(".composer textarea").count(), 0);
+    await p.getByLabel("Engineering · 0").click();
+    await add(p, "Jo", "Platform Lead", 2);
+    const jo = (await snapshot(p)).people[0];
+    assert.equal(jo.seat, employee.seat);
+    assert.notEqual(jo.id, employee.id);
+  }, root);
+  await start(async (p) => {
+    const data = await snapshot(p);
+    assert.equal(data.people[0].name, "Jo");
+    assert.equal(data.former[0].name, "Jamie");
+    await p.getByLabel("Engineering · 1").click();
+    await p.locator("aside .primary").click();
+    assert.equal(
+      await p
+        .locator('select[name=role] option[value="Platform Lead"]')
+        .count(),
+      1,
+    );
+  }, root);
 });

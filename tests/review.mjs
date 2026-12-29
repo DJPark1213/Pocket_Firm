@@ -27,6 +27,14 @@ const views = [
     "Engineering · 32",
   ],
   [
+    "Employees",
+    "employee-profile",
+    "styles2",
+    "Choose a department role or a custom title when editing. Firing requires confirmation. Former employees retain read-only conversation history.",
+    "Employee profile",
+    "Character picker",
+  ],
+  [
     "Planning",
     "planner",
     "motion-scale",
@@ -129,7 +137,7 @@ const html =
     .join("") +
   "</nav>" +
   panels.join("") +
-  "<details><summary>Test conditions and performance</summary><p>Isolated fixtures · 1440 × 900 unless marked · no owner data. Samples include the app and WebView2 processes, normalized to " +
+  "<details><summary>Test conditions and performance</summary><p>Isolated fixtures · 1440 × 900 unless marked · no owner data. Samples from the preceding Windows build (B347CECFF8FC) include the app and WebView2 processes, normalized to " +
   perf.overview.LogicalProcessors +
   " logical processors. Memory is private committed memory at the end of each sample. GPU columns show the busiest individual engine counter each second. These short samples are observations, not limits.</p><table><tr><th>View</th><th>CPU</th><th>Private memory</th><th>GPU samples</th></tr>" +
   rows +

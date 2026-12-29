@@ -385,7 +385,7 @@ export function initialFloors(teams) {
       "AAAA.BBBB.RR",
       "AAA..BBB..RR",
       "AA........RR",
-      "AA.MMM.KK.DD",
+      "AA.MMM.KK..D",
       "AA.MMM.KK.DD",
       "AA.MMM.KK.DD",
       "...MMM.KK.DD",
@@ -1032,10 +1032,11 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
         const distance = (e) =>
           Math.abs(fx(e.n) - fx(door.n)) + Math.abs(fy(e.n) - fy(door.n));
         const second = edges
-          .filter((e) => e !== door && tile(e.k) !== tile(door.k))
+          .filter((e) => e.d !== door.d && tile(e.k) !== tile(door.k))
           .sort(
             (a, b) => (b.d % 2) - (a.d % 2) || distance(b) - distance(a),
           )[0];
+        if (i >= 20 && !second && edges.some((e) => e.d !== door.d)) continue;
         const doors = second && i >= 20 ? [door, second] : [door];
         let blocked = new Set(),
           objects = [],

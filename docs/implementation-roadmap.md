@@ -26,7 +26,7 @@ milestone1–milestone5 form the first usable release. milestone6–milestone11 
 
 ### milestone1 · Inspect the office before expanding it
 
-- Open a Windows development build offline in English and Korean. Start with an empty company. Create a real department and employee profile without invoking a model. Restart and verify the name, appearance, seating and department persist in SQLite.
+- Open a Windows development build offline in English and Korean. Start with five default departments and an empty roster. Exercise blank-company creation separately. Create and edit a real local employee profile without invoking a model. Confirm removal, preserve read-only history and verify desk reuse. Restart and verify the name, appearance, seating and department persist in SQLite.
 - Compare the lobby and department view with the O1 reference at matched viewport, scale and camera. Show side-by-side views to explain design choices. Judge pixel-art coherence, legibility, navigable paths, discoverable controls, sidebar behavior, localization and real counts. Layout and art may depart creatively from the reference. Pixel matching is not an acceptance threshold. Use a separate layout test company to reproduce the reference population. Never seed the owner's company with demo history.
 - Click a sign, return, select an employee mid-walk and inspect the sidebar. Verify only movement stops. Show unavailable capabilities honestly. Record the reference fingerprint, viewport, interaction recording and before/after restart evidence. Review the overall direction with the owner at milestone1.
 

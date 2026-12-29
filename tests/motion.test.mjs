@@ -57,6 +57,7 @@ test("both doors reach the hallway and desk capacity scales with staffing", () =
   for (const id of [20, 21, 22, 23, 24]) {
     const room = busy.layouts[id];
     assert.equal(room.doors.length, 2);
+    assert.notEqual(room.doors[0].d, room.doors[1].d);
     assert.ok(room.seats.length > sparse.layouts[id].seats.length);
     for (const [index, d] of room.doors.entries()) {
       assert.ok(room.paths[index].includes(d.n));
