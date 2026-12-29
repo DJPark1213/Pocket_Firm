@@ -1,3 +1,5 @@
+#[path = "employee_models.rs"]
+pub(crate) mod employee;
 #[path = "completion.rs"]
 mod completion;
 #[path = "direct.rs"]
@@ -161,7 +163,8 @@ fn list(db: &Connection) -> Result<Value> {
                 prices.insert(model.to_owned(), entry["rates"].clone());
             }
         }
-        rows.push(json!({"provider":name,"health":health,"checked":checked,"models":catalog,"prices":prices,"retired":retired,"employees":employees,"assignments":assignments}));
+        let unsupported: Vec<_> = catalog.iter().filter(|id|!employee::supported(p,id)).collect();
+        rows.push(json!({"provider":name,"unsupported":unsupported,"health":health,"checked":checked,"models":catalog,"prices":prices,"retired":retired,"employees":employees,"assignments":assignments}));
     }
     let default=db.query_row("SELECT c.provider,f.model FROM runtime_settings s JOIN model_profiles f ON f.id=s.default_profile JOIN provider_connections c ON c.id=f.connection_id",[],|r|Ok(json!({"provider":r.get::<_,String>(0)?,"model":r.get::<_,String>(1)?}))).optional().map_err(storage)?;
     Ok(json!({"connections":rows,"defaultModel":default}))
@@ -333,23 +336,13 @@ fn check(
 }
 
 fn set_default(db: &mut Connection, p: Provider, model: &str) -> Result<()> {
-    if model_status::deprecated(p, model)
-        || matches!(p, Provider::Typesafe)
-        || model.to_ascii_lowercase().starts_with("typesafe/jev")
-    {
+    if !employee::supported(p, model) {
         return Err("model");
     }
-    let tx = db
-        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
-        .map_err(storage)?;
-    let id:i64=tx.query_row("SELECT id FROM provider_connections WHERE alias=?1 AND provider=?1 AND enabled=1 AND health='verified' AND EXISTS(SELECT 1 FROM json_each(catalog) WHERE CASE WHEN type='object' THEN CASE WHEN coalesce(json_extract(value,'$.deprecated'),0)=0 THEN json_extract(value,'$.id') END ELSE value END=?2)",params![p.name(),model],|r|r.get(0)).optional().map_err(storage)?.ok_or("model")?;
+    let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate).map_err(storage)?;
+    let profile = employee::profile(&tx,p,model)?;
     platform::read(p, &reference(&tx, p)?.ok_or("missing")?)?;
-    tx.execute(
-        "INSERT OR IGNORE INTO model_profiles(connection_id,model) VALUES(?,?)",
-        params![id, model],
-    )
-    .map_err(storage)?;
-    tx.execute("UPDATE runtime_settings SET default_profile=(SELECT id FROM model_profiles WHERE connection_id=? AND model=? AND effort='') WHERE id=1",params![id,model]).map_err(storage)?;
+    tx.execute("UPDATE runtime_settings SET default_profile=? WHERE id=1",[profile]).map_err(storage)?;
     tx.commit().map_err(storage)
 }
 

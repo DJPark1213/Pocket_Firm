@@ -6,7 +6,7 @@ AC004,milestone6,O9,"Share a lab across disciplines and import furniture alone. 
 AC005,milestone4,O10,"Observe unassigned wandering without inference. Start two tasks and verify one avatar reflects the higher priority. Single-click mid-walk and inspect both live sessions in the right sidebar while work continues. Deselect to resume movement. Hide previews, inspect the conversation and verify offscreen work continues.",Not run,,,,
 AC006,milestone1,O1–O3,Fifth hire appears in full roster and count while only four appear in lobby. Sign and avatar clicks differ. Custom appearances persist.,Pass,8D738A10C67A,milestone1-review.md,Codex,Automated Windows checks
 AC007,milestone9,O4,Resolving a notice decrements the bell once across views. Reading a report leaves it unchanged. The assistant's edited schedule persists.,Not run,,,,
-AC008,milestone2,O4 / E2,Hire inherits the default model. Override it and resolve provider disconnection. No credential appears in business records.,Not run,,,,
+AC008,milestone2,O4 / E2,Hire inherits the default model. Override it and resolve provider disconnection. No credential appears in business records.,Pass,milestone2.3.4,reviews/2.3.4.md,Automated,Controlled SQLite and picker checks. Owner UI review pending.
 AC009,milestone2,E1–E2,Real task produces linked evidence and a report after restart. Waiting alone never advances progress.,Not run,,,,
 AC010,milestone3,D1,A decision links to its source and successor. A peer with equal clearance outside the sector cannot recover restricted context through a summary.,Not run,,,,
 AC011,milestone7,G1–G2,A limit above $10 allows exactly $10 and gates $10.01 including subtasks. A direct owner request cannot silently bypass the gate.,Not run,,,,

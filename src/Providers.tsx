@@ -20,6 +20,7 @@ type Rates = {
   request: number | null;
 };
 type Connection = {
+  unsupported?: string[];
   retired?: string[];
   prices?: Record<string, Rates>;
   provider: Provider;
@@ -72,16 +73,6 @@ export default function Providers({ ko }: { ko: boolean }) {
   const [remove, confirm] = useState<Provider>();
   const [busy, working] = useState(false);
   const [error, warn] = useState("");
-  const [query, setQuery] = useState("");
-  const [route, setRoute] = useState("all");
-  const [sort, setSort] = useState("default");
-  const [priced, setPriced] = useState(false);
-  function resetFilters() {
-    setQuery("");
-    setRoute("all");
-    setSort("default");
-    setPriced(false);
-  }
   const [choice, choose] = useState("");
   const [selected, select] = useState("");
   const family = families.find((f) => f.direct === selected);
@@ -161,60 +152,9 @@ export default function Providers({ ko }: { ko: boolean }) {
       working(false);
     }
   }
-  const price = ({ provider, model }: Choice) => {
-    const fetched = data?.connections.find((c) => c.provider === provider)
-      ?.prices?.[model];
-    const r = fetched ?? lookup(provider, model);
-    if (!r) return l("Price unavailable", "가격 정보 없음");
-    const usd = (n: number | null, multiplier = 1) =>
-      n == null
-        ? "—"
-        : "$" +
-          new Intl.NumberFormat("en-US", {
-            minimumFractionDigits: 2,
-            maximumFractionDigits: 12,
-          }).format(Number((n * multiplier).toPrecision(10)));
-    const tokens =
-      r.input != null || r.output != null
-        ? usd(r.input, 1e6) + " / " + usd(r.output, 1e6)
-        : "";
-    const perRequest =
-      r.request != null && r.request > 0
-        ? usd(r.request) + l("/request", "/요청")
-        : "";
-    const long = "long" in r && Array.isArray(r.long) ? r.long : undefined;
-    const extra = long
-      ? l("Long context", "긴 컨텍스트") +
-        " · " +
-        usd(long[0]) +
-        " / " +
-        usd(long[1])
-      : "";
-    const source = fetched
-      ? l("Last provider check", "최근 제공자 확인")
-      : l("Standard text rates · 2026-12-29", "표준 텍스트 요금 · 2026-12-29");
-    return (
-      <span title={[source, extra].filter(Boolean).join(" · ")}>
-        {[tokens, perRequest].filter(Boolean).join(" + ") ||
-          l("Price unavailable", "가격 정보 없음")}
-        {long ? "*" : ""}
-        {provider === "google" && model.startsWith("gemma-4-") &&
-          r.input === 0 && r.output === 0 &&
-          l(" · Free tier only", " · 무료 등급 전용")}
-      </span>
-    );
-  };
+  const price = modelPrice(data, ko);
   const current = data?.defaultModel;
-  const available =
-    data?.connections.filter((c) => c.health === "verified") ?? [];
-  const catalog = available.flatMap((c) =>
-    c.models.map((model) => ({ provider: c.provider, model })),
-  );
-  const eligible = catalog.filter(
-    (m) =>
-      m.provider !== "typesafe" &&
-      !m.model.toLowerCase().startsWith("typesafe/jev"),
-  );
+  const { available, eligible } = catalogFor(data);
   const models = eligible.filter((m) => {
     if (!family) return true;
     const id = m.model.toLowerCase();
@@ -230,38 +170,6 @@ export default function Providers({ ko }: { ko: boolean }) {
       ? name.startsWith(metaFamily)
       : name.startsWith("muse") || name.startsWith("llama");
   });
-  // Keep the original catalog index so filtering never changes a pending selection.
-  const words = query.trim().toLowerCase().split(/\s+/);
-  const results = models
-    .map((m, i) => ({
-      m,
-      i,
-      r:
-        data?.connections.find((c) => c.provider === m.provider)?.prices?.[
-          m.model
-        ] ?? lookup(m.provider, m.model),
-    }))
-    .filter(({ m, r }) => {
-      if (
-        route !== "all" &&
-        (route === "gateway") !== (m.provider === "openrouter")
-      )
-        return false;
-      if (priced && (r?.input == null || r.output == null)) return false;
-      const text = (names[m.provider] + " " + m.model).toLowerCase();
-      return words.every((w) => text.includes(w));
-    });
-  const [key, descending] = sort.split("-");
-  const direction = descending ? -1 : 1;
-  if (key === "name")
-    results.sort((a, b) => direction * a.m.model.localeCompare(b.m.model));
-  if (key === "input" || key === "output") {
-    results.sort((a, b) => {
-      const x = a.r?.[key], y = b.r?.[key];
-      if (x == null || y == null) return Number(x == null) - Number(y == null);
-      return direction * (x - y) || a.i - b.i;
-    });
-  }
   const active =
     current &&
     eligible.some(
@@ -277,7 +185,6 @@ export default function Providers({ ko }: { ko: boolean }) {
             aria-pressed={selected === f.direct}
             disabled={busy || !!edit || !!remove}
             onClick={() => {
-              resetFilters();
               filterMeta("");
               select(selected === f.direct ? "" : f.direct);
               choose("");
@@ -302,7 +209,6 @@ export default function Providers({ ko }: { ko: boolean }) {
                   disabled={busy}
                   aria-pressed={v === metaFamily}
                   onClick={() => {
-                    resetFilters();
                     filterMeta(v);
                     choose("");
                   }}
@@ -323,7 +229,6 @@ export default function Providers({ ko }: { ko: boolean }) {
           <button
             disabled={busy || !!edit || !!remove}
             onClick={() => {
-              resetFilters();
               select("");
               choose("");
             }}
@@ -581,143 +486,10 @@ export default function Providers({ ko }: { ko: boolean }) {
             </p>
           )}
 
-          <details
-            className="modelPicker"
-            onKeyDown={(e) => {
-              if (e.key === "Escape") {
-                e.currentTarget.open = false;
-                e.currentTarget.querySelector("summary")?.focus();
-              }
-            }}
-          >
-            <summary aria-label={l("Model", "모델")}>
-              {choice === "none" || (!choice && !current) ? (
-                <span>{l("None", "없음")}</span>
-              ) : choice && models[Number(choice)] ? (
-                <>
-                  <span>
-                    {names[models[Number(choice)].provider]} ·{" "}
-                    {models[Number(choice)].model}
-                  </span>
-                  <strong>{price(models[Number(choice)])}</strong>
-                </>
-              ) : (
-                <span>{l("Choose a model", "모델 선택")}</span>
-              )}
-            </summary>
-            <div className="modelFilters">
-              <input
-                type="search"
-                aria-label={l("Search models", "모델 검색")}
-                placeholder={l(
-                  "Search model or provider",
-                  "모델 또는 제공자 검색",
-                )}
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-              />
-              <select
-                aria-label={l("Connection type", "연결 유형")}
-                value={route}
-                onChange={(e) => setRoute(e.target.value)}
-              >
-                <option value="all">{l("All connections", "모든 연결")}</option>
-                <option value="gateway">OpenRouter</option>
-                <option value="direct">{l("Direct API", "직접 API")}</option>
-              </select>
-              <select
-                aria-label={l("Sort models", "모델 정렬")}
-                value={sort}
-                onChange={(e) => setSort(e.target.value)}
-              >
-                <option value="default">
-                  {l("Default order", "기본 순서")}
-                </option>
-                <option value="name">{l("Name A–Z", "이름 오름차순")}</option>
-                <option value="name-desc">{l("Name Z–A", "이름 내림차순")}</option>
-                <option value="input">
-                  {l("Input cost ↑", "입력 단가 ↑")}
-                </option>
-                <option value="input-desc">{l("Input cost ↓", "입력 단가 ↓")}</option>
-                <option value="output">
-                  {l("Output cost ↑", "출력 단가 ↑")}
-                </option>
-                <option value="output-desc">{l("Output cost ↓", "출력 단가 ↓")}</option>
-              </select>
-              <label>
-                <input
-                  type="checkbox"
-                  checked={priced}
-                  onChange={(e) => setPriced(e.target.checked)}
-                />
-                {l("Priced only", "가격 있는 모델만")}
-              </label>
-              <div>
-                <small aria-live="polite">
-                  {results.length} / {models.length}
-                </small>{" "}
-                <button type="button" onClick={resetFilters}>
-                  {l("Reset", "초기화")}
-                </button>
-              </div>
-            </div>
-            <div
-              className="modelMenu"
-              key={JSON.stringify([
-                query,
-                route,
-                sort,
-                priced,
-                selected,
-                metaFamily,
-              ])}
-            >
-              <small>
-                {l(
-                  "Input / output · USD per 1M tokens",
-                  "입력 / 출력 · 토큰 100만 개당 USD",
-                )}
-              </small>
-              <button
-                type="button"
-                disabled={busy}
-                aria-pressed={choice === "none" || (!choice && !current)}
-                onClick={(e) => {
-                  choose("none");
-                  const picker = e.currentTarget.closest("details")!;
-                  picker.open = false;
-                  picker.querySelector("summary")?.focus();
-                }}
-              >
-                {l("None", "없음")}
-              </button>
-              {!results.length && models.length > 0 && (
-                <p className="modelEmpty">
-                  {l("No matching models", "일치하는 모델이 없습니다")}
-                </p>
-              )}
-              {results.map(({ m, i }) => (
-                <button
-                  key={m.provider + ":" + m.model}
-                  type="button"
-                  disabled={busy}
-                  aria-pressed={choice === String(i)}
-                  onClick={(e) => {
-                    const picker = e.currentTarget.closest("details")!;
-                    choose(String(i));
-                    picker.open = false;
-                    picker.querySelector("summary")?.focus();
-                  }}
-                >
-                  <span>
-                    {m.model}
-                    <small>{names[m.provider]}</small>
-                  </span>
-                  <strong>{price(m)}</strong>
-                </button>
-              ))}
-            </div>
-          </details>
+          <ModelPicker
+            key={selected + metaFamily}
+            {...{ ko, models, choice, choose, busy, current, data }}
+          />
           <button
             disabled={busy || !choice}
             onClick={() =>
@@ -750,5 +522,441 @@ export default function Providers({ ko }: { ko: boolean }) {
         </>
       )}
     </div>
+  );
+}
+
+function modelPrice(data: Data | undefined, ko: boolean) {
+  const l = (en: string, kr: string) => (ko ? kr : en);
+  const price = ({ provider, model }: Choice) => {
+    const fetched = data?.connections.find((c) => c.provider === provider)
+      ?.prices?.[model];
+    const r = fetched ?? lookup(provider, model);
+    if (!r) return l("Price unavailable", "가격 정보 없음");
+    const usd = (n: number | null, multiplier = 1) =>
+      n == null
+        ? "—"
+        : "$" +
+          new Intl.NumberFormat("en-US", {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 12,
+          }).format(Number((n * multiplier).toPrecision(10)));
+    const tokens =
+      r.input != null || r.output != null
+        ? usd(r.input, 1e6) + " / " + usd(r.output, 1e6)
+        : "";
+    const perRequest =
+      r.request != null && r.request > 0
+        ? usd(r.request) + l("/request", "/요청")
+        : "";
+    const long = "long" in r && Array.isArray(r.long) ? r.long : undefined;
+    const extra = long
+      ? l("Long context", "긴 컨텍스트") +
+        " · " +
+        usd(long[0]) +
+        " / " +
+        usd(long[1])
+      : "";
+    const source = fetched
+      ? l("Last provider check", "최근 제공자 확인")
+      : l("Standard text rates · 2026-12-29", "표준 텍스트 요금 · 2026-12-29");
+    return (
+      <span title={[source, extra].filter(Boolean).join(" · ")}>
+        {[tokens, perRequest].filter(Boolean).join(" + ") ||
+          l("Price unavailable", "가격 정보 없음")}
+        {long ? "*" : ""}
+        {provider === "google" &&
+          model.startsWith("gemma-4-") &&
+          r.input === 0 &&
+          r.output === 0 &&
+          l(" · Free tier only", " · 무료 등급 전용")}
+      </span>
+    );
+  };
+  return price;
+}
+function catalogFor(data?: Data) {
+  const available =
+    data?.connections.filter((c) => c.health === "verified") ?? [];
+  const catalog = available.flatMap((c) =>
+    c.models
+      .filter((id) => !c.unsupported?.includes(id))
+      .map((model) => ({ provider: c.provider, model })),
+  );
+  const eligible = catalog.filter(
+    (m) =>
+      m.provider !== "typesafe" &&
+      !m.model.toLowerCase().startsWith("typesafe/jev"),
+  );
+  return { available, eligible };
+}
+function ModelPicker({
+  ko,
+  models,
+  choice,
+  choose,
+  busy,
+  current,
+  data,
+}: {
+  ko: boolean;
+  models: Choice[];
+  choice: string;
+  choose: (v: string) => void;
+  busy: boolean;
+  current?: Choice | null;
+  data?: Data;
+}) {
+  const l = (en: string, kr: string) => (ko ? kr : en);
+  const price = modelPrice(data, ko);
+  const [query, setQuery] = useState("");
+  const [route, setRoute] = useState("all");
+  const [sort, setSort] = useState("default");
+  const [priced, setPriced] = useState(false);
+  function resetFilters() {
+    setQuery("");
+    setRoute("all");
+    setSort("default");
+    setPriced(false);
+  }
+  // Keep the original catalog index so filtering never changes a pending selection.
+  const words = query.trim().toLowerCase().split(/\s+/);
+  const results = models
+    .map((m, i) => ({
+      m,
+      i,
+      r:
+        data?.connections.find((c) => c.provider === m.provider)?.prices?.[
+          m.model
+        ] ?? lookup(m.provider, m.model),
+    }))
+    .filter(({ m, r }) => {
+      if (
+        route !== "all" &&
+        (route === "gateway") !== (m.provider === "openrouter")
+      )
+        return false;
+      if (priced && (r?.input == null || r.output == null)) return false;
+      const text = (names[m.provider] + " " + m.model).toLowerCase();
+      return words.every((w) => text.includes(w));
+    });
+  const [key, descending] = sort.split("-");
+  const direction = descending ? -1 : 1;
+  if (key === "name")
+    results.sort((a, b) => direction * a.m.model.localeCompare(b.m.model));
+  if (key === "input" || key === "output") {
+    results.sort((a, b) => {
+      const x = a.r?.[key],
+        y = b.r?.[key];
+      if (x == null || y == null) return Number(x == null) - Number(y == null);
+      return direction * (x - y) || a.i - b.i;
+    });
+  }
+  return (
+    <details
+      className="modelPicker"
+      onKeyDown={(e) => {
+        if (e.key === "Escape") {
+          e.currentTarget.open = false;
+          e.currentTarget.querySelector("summary")?.focus();
+        }
+      }}
+    >
+      <summary aria-label={l("Model", "모델")}>
+        {choice === "none" || (!choice && !current) ? (
+          <span>{l("None", "없음")}</span>
+        ) : choice && models[Number(choice)] ? (
+          <>
+            <span>
+              {names[models[Number(choice)].provider]} ·{" "}
+              {models[Number(choice)].model}
+            </span>
+            <strong>{price(models[Number(choice)])}</strong>
+          </>
+        ) : (
+          <span>{l("Choose a model", "모델 선택")}</span>
+        )}
+      </summary>
+      <div className="modelFilters">
+        <input
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.preventDefault();
+          }}
+          type="search"
+          aria-label={l("Search models", "모델 검색")}
+          placeholder={l("Search model or provider", "모델 또는 제공자 검색")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          aria-label={l("Connection type", "연결 유형")}
+          value={route}
+          onChange={(e) => setRoute(e.target.value)}
+        >
+          <option value="all">{l("All connections", "모든 연결")}</option>
+          <option value="gateway">OpenRouter</option>
+          <option value="direct">{l("Direct API", "직접 API")}</option>
+        </select>
+        <select
+          aria-label={l("Sort models", "모델 정렬")}
+          value={sort}
+          onChange={(e) => setSort(e.target.value)}
+        >
+          <option value="default">{l("Default order", "기본 순서")}</option>
+          <option value="name">{l("Name A–Z", "이름 오름차순")}</option>
+          <option value="name-desc">{l("Name Z–A", "이름 내림차순")}</option>
+          <option value="input">{l("Input cost ↑", "입력 단가 ↑")}</option>
+          <option value="input-desc">{l("Input cost ↓", "입력 단가 ↓")}</option>
+          <option value="output">{l("Output cost ↑", "출력 단가 ↑")}</option>
+          <option value="output-desc">
+            {l("Output cost ↓", "출력 단가 ↓")}
+          </option>
+        </select>
+        <label>
+          <input
+            type="checkbox"
+            checked={priced}
+            onChange={(e) => setPriced(e.target.checked)}
+          />
+          {l("Priced only", "가격 있는 모델만")}
+        </label>
+        <div>
+          <small aria-live="polite">
+            {results.length} / {models.length}
+          </small>{" "}
+          <button type="button" onClick={resetFilters}>
+            {l("Reset", "초기화")}
+          </button>
+        </div>
+      </div>
+      <div
+        className="modelMenu"
+        key={JSON.stringify([query, route, sort, priced])}
+      >
+        <small>
+          {l(
+            "Input / output · USD per 1M tokens",
+            "입력 / 출력 · 토큰 100만 개당 USD",
+          )}
+        </small>
+        <button
+          type="button"
+          disabled={busy}
+          aria-pressed={choice === "none" || (!choice && !current)}
+          onClick={(e) => {
+            choose("none");
+            const picker = e.currentTarget.closest("details")!;
+            picker.open = false;
+            picker.querySelector("summary")?.focus();
+          }}
+        >
+          {l("None", "없음")}
+        </button>
+        {!results.length && models.length > 0 && (
+          <p className="modelEmpty">
+            {l("No matching models", "일치하는 모델이 없습니다")}
+          </p>
+        )}
+        {results.map(({ m, i }) => (
+          <button
+            key={m.provider + ":" + m.model}
+            type="button"
+            disabled={busy}
+            aria-pressed={choice === String(i)}
+            onClick={(e) => {
+              const picker = e.currentTarget.closest("details")!;
+              choose(String(i));
+              picker.open = false;
+              picker.querySelector("summary")?.focus();
+            }}
+          >
+            <span>
+              {m.model}
+              <small>{names[m.provider]}</small>
+            </span>
+            <strong>{price(m)}</strong>
+          </button>
+        ))}
+      </div>
+    </details>
+  );
+}
+
+export type EmployeeAssignment = Choice & { maxOutput: number | null };
+
+export function EmployeeModel({
+  ko,
+  saved,
+  editing,
+  readOnly = false,
+}: {
+  ko: boolean;
+  saved?: EmployeeAssignment;
+  editing: boolean;
+  readOnly?: boolean;
+}) {
+  const l = (en: string, kr: string) => (ko ? kr : en);
+  const [data, setData] = useState<Data>();
+  const [failed, setFailed] = useState(false);
+  const [override, setOverride] = useState<string>();
+  const [limit, setLimit] = useState(String(saved?.maxOutput ?? ""));
+  useEffect(() => {
+    let live = true;
+    if (!readOnly || saved)
+      call({ kind: "list" })
+        .then((v) => {
+          if (live) setData(v);
+        })
+        .catch(() => {
+          if (live) setFailed(true);
+        });
+    return () => {
+      live = false;
+    };
+  }, [readOnly, saved]);
+  const { eligible } = catalogFor(data);
+  const original = editing ? saved : data?.defaultModel;
+  const index = original
+    ? eligible.findIndex(
+        (m) => m.provider === original.provider && m.model === original.model,
+      )
+    : -1;
+  const unavailable = !!original && index < 0;
+  const choice = override ?? (index < 0 ? "none" : String(index));
+  const chosen = eligible[Number(choice)];
+  const unchanged =
+    editing &&
+    override === undefined &&
+    limit === String(saved?.maxOutput ?? "");
+  const value = unchanged
+    ? undefined
+    : chosen
+      ? { mode: "fixed", ...chosen, maxOutput: limit ? Number(limit) : null }
+      : { mode: "none" };
+  const title = l("AI model", "AI 모델");
+  const display = original
+    ? names[original.provider] + " · " + original.model
+    : l("None", "없음");
+  const warning = l(
+    "Unavailable. Reconnect in Systems or choose another model.",
+    "사용 불가. 시스템에서 다시 연결하거나 다른 모델을 선택하세요.",
+  );
+  if (readOnly)
+    return (
+      <article className="employeeModel">
+        <b>{title}</b>
+        <p>{display}</p>
+        {saved?.maxOutput != null && (
+          <small>
+            {l("Output limit", "출력 한도")} · {saved.maxOutput}{" "}
+            {l("tokens", "토큰")}
+          </small>
+        )}
+        {failed ? (
+          <small>{l("Connection status unknown", "연결 상태 확인 불가")}</small>
+        ) : (
+          data && unavailable && <small>{warning}</small>
+        )}
+      </article>
+    );
+  if (!data && !failed)
+    return (
+      <small role="status">
+        <input type="hidden" name="loadingModels" />
+        {l("Loading models…", "모델 불러오는 중…")}
+      </small>
+    );
+  return (
+    <section className="providers employeeModel">
+      <b>{title}</b>
+      {failed ? (
+        <p role="status">
+          {!editing && (
+            <input
+              type="hidden"
+              name="assignment"
+              value={JSON.stringify({ mode: "none" })}
+            />
+          )}
+          {l(
+            "Catalog unavailable. Reopen to retry.",
+            "목록을 불러오지 못했습니다. 다시 열어 주세요.",
+          )}
+        </p>
+      ) : (
+        <>
+          {unavailable && override === undefined && (
+            <p role="status">
+              {display} · {warning}
+            </p>
+          )}
+          <ModelPicker
+            {...{ ko, data, choice }}
+            busy={false}
+            models={eligible}
+            choose={setOverride}
+          />
+          {!editing && original && index >= 0 && override === undefined && (
+            <small>
+              {l(
+                "Company default · fixed when hired",
+                "회사 기본값 · 채용 시 고정",
+              )}
+            </small>
+          )}
+          {editing && unavailable && override === undefined && (
+            <small>
+              {l(
+                "Saved model kept until you select a replacement or None.",
+                "새 모델 또는 없음을 선택하기 전까지 기존 모델이 유지됩니다.",
+              )}
+            </small>
+          )}
+          {!eligible.length && (
+            <small>
+              {l(
+                "You can assign a model later in Edit employee.",
+                "나중에 직원 수정에서 모델을 지정할 수 있습니다.",
+              )}
+            </small>
+          )}
+          {chosen && (
+            <details>
+              <summary>{l("Advanced settings", "고급 설정")}</summary>
+              <label>
+                {l("Output token limit", "출력 토큰 한도")}
+                <input
+                  type="number"
+                  min="1"
+                  max="16384"
+                  step="1"
+                  placeholder={l("Use task limit", "작업 한도 사용")}
+                  value={limit}
+                  onChange={(e) => setLimit(e.target.value)}
+                />
+              </label>
+              <small>
+                {l(
+                  "1–16,384 tokens · applies to new sessions only.",
+                  "1~16,384 토큰 · 새 세션부터 적용됩니다.",
+                )}
+              </small>
+              <small>
+                {l(
+                  "Text only. Reasoning effort, sampling, context and tools are unavailable.",
+                  "텍스트 전용입니다. 추론 강도, 샘플링, 컨텍스트 및 도구는 지원되지 않습니다.",
+                )}
+              </small>
+            </details>
+          )}
+          {value && (
+            <input
+              type="hidden"
+              name="assignment"
+              value={JSON.stringify(value)}
+            />
+          )}
+        </>
+      )}
+    </section>
   );
 }

@@ -67,7 +67,7 @@ fn migrate_v8_and_restart() {
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        10
+        11
     );
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 2);
     drop(db);
@@ -134,7 +134,7 @@ fn recovery_is_idempotent_and_keeps_uncertain_costs() {
     employee(&db);
     db.execute_batch("INSERT INTO provider_connections(alias,provider) VALUES('test','offline');
  INSERT INTO model_profiles(connection_id,model) VALUES(1,'fixture');
- INSERT INTO employee_models VALUES(42,1);
+ INSERT INTO employee_models(employee_id,profile_id) VALUES(42,1);
  INSERT INTO assignments(employee_id,objective,status) VALUES(42,'test','running');
  INSERT INTO execution_sessions(assignment_id,profile_id,status,checkpoint) VALUES(1,1,'running','step1');
  INSERT INTO api_requests(session_id,purpose) VALUES(1,'test');

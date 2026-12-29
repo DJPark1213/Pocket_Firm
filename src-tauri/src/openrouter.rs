@@ -14,7 +14,7 @@ pub(crate) struct Gateway<'a> {
     post: Post,
 }
 
-fn eligible(model: &str, catalog: &Value) -> bool {
+pub(super) fn fixed_route(model: &str) -> bool {
     let Some((vendor, id)) = model.strip_suffix(":free").unwrap_or(model).split_once('/') else {
         return false;
     };
@@ -28,6 +28,9 @@ fn eligible(model: &str, catalog: &Value) -> bool {
             .bytes()
             .all(|c| c.is_ascii_alphanumeric() || b"/._-".contains(&c))
         && !model_status::deprecated(OpenRouter, model)
+}
+fn eligible(model: &str, catalog: &Value) -> bool {
+    fixed_route(model)
         && catalog.as_array().is_some_and(|items| {
             items.iter().any(|v| {
                 (v.as_str().or_else(|| v["id"].as_str()) == Some(model))

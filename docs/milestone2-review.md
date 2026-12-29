@@ -107,3 +107,9 @@ UNTESTED   Windows vault with real keys, live service behavior and billing
 - Edge cases PASS. Zero and 16,385 output tokens rejected, 16,384 accepted. Missing usage remained unknown. Cancellation after dispatch preserved billing uncertainty.
 - Stress PASS. Eight workers with independent in-memory databases completed 200 requests with 200 dispatches in 20.4 ms and a follow-up succeeded. This measures local fixture handling only. No production database writes, live inference calls or charges. No persistence change to inspect.
 - Provider references for the [OpenAI](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), [Anthropic](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk), [Google](https://ai.google.dev/gemini-api/docs/openai), [xAI](https://grok.com/product/api/chat) and [Meta](https://dev.meta.ai/docs/protocols/chat-completions) adapters.
+
+## 2.3.4 · Employee model selection · AC008 controlled pass
+
+The owner can accept the company suggestion at hire, pick a fixed provider and model, or choose None. Editing an employee leaves the assignment alone unless explicitly changed. New sessions copy the employee output limit. A disconnected profile stays visible until the owner reconnects or replaces it. Reasoning effort, sampling, context controls and tools remain unavailable under the current text contract.
+
+[Function inventory, data transformations, test commands and security evidence](reviews/2.3.4.md). Fourteen focused Rust checks and one headless UI check passed. The Windows release build succeeded. Desktop owner review remains open.

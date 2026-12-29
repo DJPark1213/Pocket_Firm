@@ -124,6 +124,7 @@ mod tests {
             store::run(
                 &mut db,
                 Action::Employee {
+                    assignment: None,
                     name: name.into(),
                     role: "Engineer".into(),
                     team: 1,

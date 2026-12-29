@@ -1,4 +1,4 @@
-import Providers from "./Providers";
+import Providers, { EmployeeModel } from "./Providers";
 import { useViewport } from "./Viewport";
 import { Roles, roleLabel } from "./Roles";
 import { Tabs, Owner, Workspace, History } from "./Workspace";
@@ -192,27 +192,32 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [busy, planning]);
   const message =
-    error === "full"
-      ? l("Department full · 32 seats", "정원 마감 · 32석")
-      : error === "stale"
-        ? l(
-            "This record changed. Reload the office.",
-            "정보가 변경되었습니다. 다시 불러오세요.",
-          )
-        : error === "duplicate"
+    error === "model"
+      ? l(
+          "Check the model connection and output limit, or choose None.",
+          "모델 연결과 출력 한도를 확인하거나 없음을 선택하세요.",
+        )
+      : error === "full"
+        ? l("Department full · 32 seats", "정원 마감 · 32석")
+        : error === "stale"
           ? l(
-              "That name or suite is already taken.",
-              "이미 사용 중인 이름 또는 사무실입니다.",
+              "This record changed. Reload the office.",
+              "정보가 변경되었습니다. 다시 불러오세요.",
             )
-          : error === "invalid"
+          : error === "duplicate"
             ? l(
-                "Check the name and role. Blank fields are not allowed.",
-                "이름과 직무를 확인하세요. 빈칸은 허용되지 않습니다.",
+                "That name or suite is already taken.",
+                "이미 사용 중인 이름 또는 사무실입니다.",
               )
-            : l(
-                "Could not confirm local changes. Reload before retrying.",
-                "변경 사항을 확인할 수 없습니다. 다시 불러온 후 시도하세요.",
-              );
+            : error === "invalid"
+              ? l(
+                  "Check the name and role. Blank fields are not allowed.",
+                  "이름과 직무를 확인하세요. 빈칸은 허용되지 않습니다.",
+                )
+              : l(
+                  "Could not confirm local changes. Reload before retrying.",
+                  "변경 사항을 확인할 수 없습니다. 다시 불러온 후 시도하세요.",
+                );
   if (!data)
     return (
       <main className="loading">
@@ -333,7 +338,10 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
         setFloor(Math.floor(added.slot / 5));
       }
     } else if ((panel === "hire" || editing) && targetTeam) {
+      if (f.has("loadingModels")) return;
+      const assignment = f.get("assignment");
       const next = await save({
+        assignment: assignment ? JSON.parse(String(assignment)) : undefined,
         kind: editing ? "edit" : "employee",
         id: editing ? selected?.id : undefined,
         team: targetTeam.id,
@@ -850,6 +858,11 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                   team={targetTeam}
                   initial={editing ? selected?.role : ""}
                 />
+                <EmployeeModel
+                  ko={ko}
+                  editing={editing}
+                  saved={editing ? selected?.assignment : undefined}
+                />
                 <fieldset>
                   <legend>{l("Appearance", "외모")}</legend>
                   <Styles
@@ -1002,14 +1015,17 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                     <p>
                       {session
                         ? session.topic
-                        : l(
-                            "No assignment. This local profile has no AI provider connected.",
-                            "배정된 업무가 없습니다. 이 로컬 프로필에 연결된 AI 제공자가 없습니다.",
-                          )}
+                        : l("No assignment.", "배정된 업무가 없습니다.")}
                     </p>
                   </article>
                 ) : (
                   <>
+                    <EmployeeModel
+                      ko={ko}
+                      editing
+                      saved={selected.assignment}
+                      readOnly
+                    />
                     {(ko
                       ? ["기술", "접근 권한", "경험"]
                       : ["Skills", "Access", "Experience"]

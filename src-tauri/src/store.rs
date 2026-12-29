@@ -46,6 +46,7 @@ pub enum Action {
         slot: u32,
     },
     Edit {
+        assignment: Option<crate::providers::employee::Selection>,
         id: i64,
         team: i64,
         name: String,
@@ -57,6 +58,7 @@ pub enum Action {
         team: i64,
     },
     Employee {
+        assignment: Option<crate::providers::employee::Selection>,
         name: String,
         role: String,
         look: u8,
@@ -83,10 +85,10 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
     let mut db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 10 {
+    if version > 11 {
         return Err(rusqlite::Error::InvalidQuery);
     }
-    if version < 10 {
+    if version < 11 {
         if existing {
             let mut backup =
                 path.with_extension(format!("before-layout-{}.db", std::process::id()));
@@ -147,7 +149,10 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
         if version < 9 {
             tx.execute_batch(include_str!("runtime.sql"))?;
         }
-        tx.execute_batch(include_str!("providers.sql"))?;
+        if version < 10 {
+            tx.execute_batch(include_str!("providers.sql"))?;
+        }
+        tx.execute_batch(include_str!("employee_models.sql"))?;
         if furnished && version == 0 {
             for (slot, (name, theme)) in [
                 ("Engineering", 1),
@@ -309,12 +314,13 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
                 return Err("duplicate");
             }
         }
-        Action::Edit{id,team,name,role,look}=>{
+        Action::Edit{id,team,name,role,look,assignment}=>{
             member(team,id)?;
             if look>59{return Err("invalid");}
             tx.execute("UPDATE employee SET name=?1,role=?2,look=?3%8,palette=(?3/8)%2,
                 extended_look=CASE WHEN ?3>=16 THEN ?3 END WHERE id=?4",
                 params![clean(&name)?,clean(&role)?,look,id]).map_err(sql)?;
+            crate::providers::employee::apply(&tx,id,assignment,false)?;
         }
         Action::Fire{id,team}=>{
             member(team,id)?;
@@ -324,6 +330,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
             tx.execute("UPDATE meeting SET attendees=(SELECT json_group_array(value) FROM json_each(attendees) WHERE value<>?2) WHERE team=?1",params![team,id]).map_err(sql)?;
         }
         Action::Employee {
+            assignment,
             name,
             role,
             look,
@@ -342,6 +349,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
                 return Err("full");
             }
             tx.execute("INSERT INTO employee(name,role,look,palette,extended_look,team,seat) SELECT ?1,?2,?3%8,(?3/8)%2,CASE WHEN ?3>=16 THEN ?3 END,?4,(SELECT min(n) FROM (SELECT 0 n UNION ALL SELECT seat+1 FROM employee WHERE team=?4 AND retired=0) WHERE n NOT IN (SELECT seat FROM employee WHERE team=?4))",params![clean(&name)?,clean(&role)?,look,team]).map_err(sql)?;
+            crate::providers::employee::apply(&tx,tx.last_insert_rowid(),assignment,true)?;
         }
     }
     let mut result = tx
@@ -372,6 +380,7 @@ pub fn run(db: &mut Connection, action: Action) -> Result<Value, &'static str> {
         }
         result[key]=Value::Array(list);
     }
+    crate::providers::employee::attach(&tx,&mut result)?;
     tx.commit().map_err(sql)?;
     Ok(result)
 }
@@ -415,6 +424,7 @@ mod tests {
         let data = run(
             &mut db,
             Action::Employee {
+                assignment: None,
                 team: 9,
                 name: "Jo".into(),
                 role: "Developer".into(),
@@ -447,6 +457,7 @@ mod tests {
             .unwrap();
         }
         let hire = || Action::Employee {
+            assignment: None,
             team: 1,
             name: "A".into(),
             role: "Engineer".into(),
@@ -531,6 +542,7 @@ mod tests {
         run(&mut db, dept(" Engineering ")).unwrap();
         assert_eq!(run(&mut db, dept("engineering")), Err("duplicate"));
         let hire = |team| Action::Employee {
+            assignment: None,
             name: "민준".into(),
             role: "개발자".into(),
             look: 5,

@@ -62,7 +62,7 @@ fn v9_catalog_upgrade() {
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        10
+        11
     );
     drop(db);
     for entry in std::fs::read_dir(&dir).unwrap() {

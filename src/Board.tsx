@@ -12,6 +12,7 @@ export type Team = {
   theme: number;
 };
 export type Person = {
+  assignment?: import("./Providers").EmployeeAssignment;
   id: number;
   name: string;
   role: string;

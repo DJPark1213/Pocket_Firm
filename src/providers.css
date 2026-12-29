@@ -214,3 +214,15 @@
   padding: 0 10px 10px;
   font-size: 13px;
 }
+
+.employeeModel {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+}
+.employeeModel > details:not(.modelPicker) {
+  margin-top: 8px;
+}
+.employeeModel small {
+  display: block;
+  line-height: 1.45;
+}
