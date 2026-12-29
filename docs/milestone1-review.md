@@ -1,8 +1,8 @@
 # milestone1 · Windows office review
 
-Awaiting owner visual review. First submission, build 0.1.0 at c136f110f01bc79a368653934f963d701748450e. Approximately seven minutes elapsed from initial Cargo project creation to comparison capture, excluding setup and review. No model calls or paid tests. Accepted milestones remain 0/5 for MVP and 0/11 overall.
+Awaiting owner visual review. Pool icon revision, build 0.1.0 at 095159a2548c11736c322432de35d4f71bd79ba7. The original build at c136f11 remains available as PocketFirm-milestone1.exe. The updated executable embeds ten icon sizes and shows Pool in the office header. Approximately seven minutes elapsed from initial Cargo project creation to comparison capture, excluding setup and review. No model calls or paid tests. Accepted milestones remain 0/5 for MVP and 0/11 overall.
 
-Open the local [comparison](../test-results/review.html) and toggle full width to judge labels, paths and sidebar placement. The [Windows development build](../test-results/PocketFirm-milestone1.exe) opens an empty company on first use. Use the footer to add a department and employee. Click a sign to enter, return to the lobby and click a walking employee. Close the sidebar to resume movement. Switch languages and reopen the app.
+Open the local [comparison](../test-results/review.html) and toggle full width to judge labels, paths and sidebar placement. The [Windows development build](../test-results/PocketFirm-milestone1-Pool.exe) opens an empty company on first use. Use the footer to add a department and employee. Click a sign to enter, return to the lobby and click a walking employee. Close the sidebar to resume movement. Switch languages and reopen the app.
 
 ## Verification
 
@@ -12,9 +12,9 @@ Open the local [comparison](../test-results/review.html) and toggle full width t
 
 ## Local evidence and reproduction
 
-Evidence stays outside Git. At 1440 × 900 with default zoom, the comparison pairs the lobby and first department with PocketFirm-Office-Reference.html. Reference SHA-256 is 9b47b8269a2d5426c7f2e8ae17a32e9eae2edc77b345893116df5a4b28026712. Executable SHA-256 is 6DB3ECD63A3518A4233E475393B370DFA20255B0EB21A99EB88C856E5314B172.
+Evidence stays outside Git. At 1440 × 900 with default zoom, the comparison pairs the lobby and first department with PocketFirm-Office-Reference.html. Reference SHA-256 is 9b47b8269a2d5426c7f2e8ae17a32e9eae2edc77b345893116df5a4b28026712. Executable SHA-256 is 1F14113E2331F5EACF033788B2B758061EC471990AD70AF893AD70FEC24ADE40.
 
-Under test-results, company-fCJ46r/before.json and after.json both hash to 1FAAFEFCF954A88E57E72377235670430C26497A93B199231759BFDCA1D55C9B. Interaction recordings are trace-1798501018637.zip and trace-1798501020803.zip. Open either with npx.cmd playwright show-trace followed by its path. Preserve this folder before rerunning since screenshots are replaced.
+Under test-results, company-Cr4ADi/before.json and after.json both hash to 1FAAFEFCF954A88E57E72377235670430C26497A93B199231759BFDCA1D55C9B. Interaction recordings are trace-1798507870724.zip and trace-1798507872717.zip. Open either with npx.cmd playwright show-trace followed by its path. Preserve this folder before rerunning since screenshots are replaced.
 
 On Windows with Node 22, Rust 1.95 MSVC, Visual Studio C++ tools and WebView2, run from the repository root. Omit Chromium installation and OFFICE_REFERENCE for application-only checks.
 
