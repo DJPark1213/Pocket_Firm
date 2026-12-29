@@ -274,7 +274,7 @@ function App() {
     meetings: room?.name ?? "",
     board: room?.name ?? "",
     employee: selected?.name ?? "",
-    hire: employee,
+    hire: targetTeam?.name + " – " + employee,
     edit: l("Edit employee", "직원 수정"),
     fire: l("Fire employee", "직원 해고"),
     department: add,
@@ -293,10 +293,11 @@ function App() {
     alerts: l("Alerts", "알림"),
   };
   const thread = (key: string) => {
-    open(
-      "chat",
-      people.find((p) => "person:" + p.id === key),
-    );
+    const person = people.find((p) => "person:" + p.id === key);
+    if (person) {
+      open("employee", person);
+      setTab(2);
+    } else open("chat");
     chat.choose(key);
   };
   const props = { chat, data, open, inspect, thread, enter };
@@ -527,12 +528,35 @@ function App() {
                 ›
               </button>
             )}
+            {camera.controls}
             {room && (
-              <button onClick={() => open("roster")}>
-                {l("Team", "직원 목록")}
+              <button
+                className="teamToggle"
+                title={l("Department sidebar", "부서 사이드바")}
+                aria-label={l("Team", "직원 목록")}
+                aria-expanded={["roster", "meetings", "board"].includes(panel)}
+                onClick={() =>
+                  open(
+                    ["roster", "meetings", "board"].includes(panel)
+                      ? ""
+                      : "roster",
+                  )
+                }
+              >
+                <svg
+                  width="18"
+                  height="18"
+                  viewBox="0 0 24 24"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  fill="none"
+                >
+                  <rect x="3" y="4" width="18" height="16" rx="2" />
+                  <path d="M15 4v16" />
+                  <path d="M17 7h2v10h-2z" fill="currentColor" stroke="none" />
+                </svg>
               </button>
             )}
-            {camera.controls}
             {!room && (
               <button
                 className="planLaunch"
@@ -565,7 +589,11 @@ function App() {
             key={
               panel + slot + selected?.id + (panel === "chat" ? chat.to : "")
             }
-            className={panel === "chat" ? "thread" : ""}
+            className={
+              panel === "chat" || (panel === "employee" && tab === 2)
+                ? "thread"
+                : ""
+            }
           >
             <div className="line">
               {panel === "chat" ? (
@@ -771,8 +799,8 @@ function App() {
               />
             )}
             {(panel === "hire" || editing) && targetTeam && (
-              <form onSubmit={submit}>
-                <small>{targetTeam.name}</small>
+              <form className="personForm" onSubmit={submit}>
+                {editing && <small>{targetTeam.name}</small>}
                 {field(
                   l("Name", "이름"),
                   "name",
@@ -867,9 +895,19 @@ function App() {
                       : ["Work", "Profile", "Chat"]
                   }
                   active={tab}
-                  change={(i) =>
-                    i === 2 ? thread("person:" + selected.id) : setTab(i)
-                  }
+                  change={(i) => {
+                    setTab(i);
+                    if (i === 2) {
+                      chat.choose("person:" + selected.id);
+                      requestAnimationFrame(() =>
+                        document
+                          .querySelector<HTMLTextAreaElement>(
+                            ".composer textarea",
+                          )
+                          ?.focus(),
+                      );
+                    }
+                  }}
                 />
                 <article className="row">
                   <Portrait
@@ -882,8 +920,35 @@ function App() {
                       {teamName(selected.team)} · {caption(selected)}
                     </small>
                   </span>
+                  <div className="employeeActions">
+                    <button
+                      aria-label={titles.edit}
+                      title={titles.edit}
+                      onClick={() => {
+                        setLook(selected.look);
+                        open("edit", selected);
+                      }}
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <path d="m4 16 12-12q2-2 4 0t0 4L8 20l-5 1zM14 6l4 4" />
+                      </svg>
+                    </button>
+                    <button
+                      className="fire"
+                      aria-label={titles.fire}
+                      title={titles.fire}
+                      onClick={() => open("fire", selected)}
+                    >
+                      <svg viewBox="0 0 24 24">
+                        <circle cx="9" cy="7" r="4" />
+                        <path d="M2 20v-2a7 5 0 0 1 13-2m0-5h7" />
+                      </svg>
+                    </button>
+                  </div>
                 </article>
-                {tab === 0 ? (
+                {tab === 2 ? (
+                  <Thread key={chat.to} chat={chat} />
+                ) : tab === 0 ? (
                   <article>
                     <b>
                       {session
@@ -901,21 +966,6 @@ function App() {
                   </article>
                 ) : (
                   <>
-                    <button
-                      className="wide primary"
-                      onClick={() => {
-                        setLook(selected.look);
-                        open("edit", selected);
-                      }}
-                    >
-                      {titles.edit}
-                    </button>
-                    <button
-                      className="wide fire"
-                      onClick={() => open("fire", selected)}
-                    >
-                      {titles.fire}…
-                    </button>
                     {(ko
                       ? ["기술", "접근 권한", "경험"]
                       : ["Skills", "Access", "Experience"]
@@ -942,15 +992,17 @@ function App() {
                       <p>{l("No linked work.", "연결된 업무가 없습니다.")}</p>
                     </details>
                   ))}
-                <button
-                  className="wide"
-                  onClick={() => {
-                    const t = teams.find((d) => d.id === selected.team)!;
-                    enter(t);
-                  }}
-                >
-                  {l("Show department", "부서 보기")} →
-                </button>
+                {tab !== 2 && (
+                  <button
+                    className="wide"
+                    onClick={() => {
+                      const t = teams.find((d) => d.id === selected.team)!;
+                      enter(t);
+                    }}
+                  >
+                    {l("Show department", "부서 보기")} →
+                  </button>
+                )}
               </>
             )}
             {unavailable[panel] && (

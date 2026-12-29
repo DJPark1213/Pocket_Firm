@@ -4,12 +4,13 @@ import "./viewport.css";
 export function useViewport(ko: boolean, labels = true) {
   const [view, set] = useState({ scale: 1, x: 0, y: 0 });
   const [hidden, hide] = useState(false);
+  const moved = useRef(false);
   const drag = useRef<{ id: number; x: number; y: number } | null>(null);
   const host = useRef<HTMLDivElement>(null);
   const l = (en: string, kr: string) => (ko ? kr : en);
   function zoom(step: number, px = 0, py = 0) {
     set((v) => {
-      const scale = Math.min(3, Math.max(0.5, v.scale + step * 0.25));
+      const scale = Math.min(2, Math.max(0.75, v.scale + step * 0.25));
       const ratio = scale / v.scale;
       return { scale, x: px + (v.x - px) * ratio, y: py + (v.y - py) * ratio };
     });
@@ -32,6 +33,11 @@ export function useViewport(ko: boolean, labels = true) {
       );
     },
     onPointerDownCapture: (e: PointerEvent<HTMLDivElement>) => {
+      moved.current = false;
+      if (e.button === 0 && labels) {
+        drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
+        return;
+      }
       if (e.button !== 1) return;
       e.preventDefault();
       e.stopPropagation();
@@ -43,6 +49,16 @@ export function useViewport(ko: boolean, labels = true) {
       const d = drag.current;
       if (!d || d.id !== e.pointerId) return;
       e.stopPropagation();
+      if (!e.buttons) {
+        end(e);
+        return;
+      }
+      if (!moved.current && Math.hypot(e.clientX - d.x, e.clientY - d.y) < 4)
+        return;
+      moved.current = true;
+      if (!e.currentTarget.hasPointerCapture(e.pointerId))
+        e.currentTarget.setPointerCapture(e.pointerId);
+      e.currentTarget.classList.add("panning");
       const dx = (e.clientX - d.x) / e.currentTarget.clientWidth,
         dy = (e.clientY - d.y) / e.currentTarget.clientHeight;
       d.x = e.clientX;
@@ -56,6 +72,13 @@ export function useViewport(ko: boolean, labels = true) {
     onPointerUpCapture: end,
     onPointerCancel: end,
     onLostPointerCapture: end,
+    onClickCapture: (e: React.MouseEvent) => {
+      if (moved.current && e.detail) {
+        e.preventDefault();
+        e.stopPropagation();
+        moved.current = false;
+      }
+    },
     onAuxClick: (e: React.MouseEvent) => {
       if (e.button === 1) e.preventDefault();
     },
@@ -79,7 +102,7 @@ export function useViewport(ko: boolean, labels = true) {
       <button
         title={l("Zoom out", "축소")}
         aria-label={l("Zoom out", "축소")}
-        disabled={view.scale <= 0.5}
+        disabled={view.scale <= 0.75}
         onClick={() => zoom(-1)}
       >
         −
@@ -98,10 +121,28 @@ export function useViewport(ko: boolean, labels = true) {
       <button
         title={l("Zoom in", "확대")}
         aria-label={l("Zoom in", "확대")}
-        disabled={view.scale >= 3}
+        disabled={view.scale >= 2}
         onClick={() => zoom(1)}
       >
         +
+      </button>
+      <button
+        aria-label={l("Recenter", "중앙 정렬")}
+        title={l("Recenter", "중앙 정렬")}
+        onClick={() => set((v) => ({ ...v, x: 0, y: 0 }))}
+      >
+        <svg
+          width="17"
+          height="17"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.8"
+        >
+          <circle cx="12" cy="12" r="7.5" />
+          <circle cx="12" cy="12" r="2" />
+          <path d="M12 1v5m0 12v5M1 12h5m12 0h5" />
+        </svg>
       </button>
       {labels && (
         <button title={eye} aria-label={eye} onClick={() => hide(!hidden)}>

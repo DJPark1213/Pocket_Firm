@@ -123,10 +123,11 @@ const shot = (p, id) =>
   p.screenshot({ path: join(output, id + ".png"), animations: "allow" });
 const close = (p) => p.locator("aside .line button").click();
 const add = async (p, name, role, look) => {
-  await p
-    .locator(".toolbar")
-    .getByRole("button", { name: /^(Team|직원 목록)$/ })
-    .click();
+  if ((await p.locator(".teamToggle").getAttribute("aria-expanded")) !== "true")
+    await p
+      .locator(".toolbar")
+      .getByRole("button", { name: /^(Team|직원 목록)$/ })
+      .click();
   await p.locator("aside .primary").click();
   await p.locator("[name=name]").fill(name);
   await p.locator("[name=role]").selectOption("__custom__");
@@ -816,9 +817,14 @@ test(
         await click(p, "Rulebook");
         await click(p, "Now");
         await dept(p, "Engineering", 1);
+        await p.locator("aside .line button").first().click();
+        await p.locator(".teamToggle").click();
+        await p.locator("aside .primary").waitFor();
         await add(p, "Minji", "Engineer", 2);
         await click(p, "Profile");
         await click(p, "Chat");
+        await p.getByRole("log").waitFor();
+        await p.getByRole("button", { name: "Work", exact: true }).waitFor();
         const editor = p.locator(".composer textarea");
         await editor.fill("Keep my draft");
         await p.getByLabel("Recipient").selectOption("team:1");
@@ -1098,6 +1104,24 @@ test("default office uses the five HTML departments and localized labels", async
         b.x,
         { timeout: 2500 },
       );
+      await click("Recenter");
+      const reset = await map.boundingBox();
+      assert.ok(
+        Math.abs(reset.x - b.x) < 1 && Math.abs(reset.width - b.width) < 1,
+      );
+      await p.mouse.move(cx, cy);
+      await p.mouse.down();
+      await p.mouse.move(cx - 50, cy - 10);
+      await p.mouse.up();
+      await p.waitForFunction(
+        (x) =>
+          document.querySelector("canvas.map").getBoundingClientRect().left <
+          x - 40,
+        b.x,
+        { timeout: 2500 },
+      );
+      await click("Recenter");
+      await p.mouse.move(cx, cy);
       await p.mouse.wheel(0, 100);
       await p.waitForFunction(
         (w) =>
@@ -1108,6 +1132,11 @@ test("default office uses the five HTML departments and localized labels", async
         before.width,
         { timeout: 2500 },
       );
+      await click("Reset view");
+      await click("Zoom out");
+      assert.ok(await p.getByLabel("Zoom out", { exact: true }).isDisabled());
+      for (let i = 0; i < 5; i++) await click("Zoom in");
+      assert.ok(await p.getByLabel("Zoom in", { exact: true }).isDisabled());
       await click("Reset view");
       await click("Show labels");
 
@@ -1184,7 +1213,7 @@ test("profile edits, department roles, firing and historic identity", async () =
     assert.equal(employee.look, 8);
     assert.equal(employee.role, "Backend Engineer");
     await shot(p, "employee-profile");
-    await click("Fire employee…");
+    await click("Fire employee");
     await click("Cancel");
     assert.deepEqual((await snapshot(p)).people, [employee]);
     await p.evaluate(async ({ id, team }) => {
@@ -1207,7 +1236,7 @@ test("profile edits, department roles, firing and historic identity", async () =
     await p.reload();
     await p.getByLabel("Jamie", { exact: true }).click();
     await click("Profile");
-    await click("Fire employee…");
+    await click("Fire employee");
     await p.getByText(/ends the meeting/).waitFor();
     await click("Confirm firing");
     await p.getByRole("heading", { name: "Owner desk" }).waitFor();

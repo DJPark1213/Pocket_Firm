@@ -319,3 +319,43 @@ aside summary {
     margin: 0 3px;
   }
 }
+
+#root .toolbar .teamToggle {
+  display: grid;
+  place-items: center;
+  padding: 7px;
+  background: #ffca80;
+  color: #33243e;
+  border-color: #ffca80;
+}
+.employeeActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+#root .employeeActions button {
+  display: grid;
+  place-items: center;
+  padding: 6px;
+  margin: 0;
+  width: 31px;
+  height: 31px;
+}
+.employeeActions svg {
+  width: 17px;
+  height: 17px;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  fill: none;
+}
+.personForm {
+  padding-top: 10px;
+}
+.thread [role="log"] {
+  min-height: 110px;
+}
+.stage .board {
+  cursor: grab;
+}

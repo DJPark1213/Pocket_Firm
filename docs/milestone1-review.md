@@ -22,9 +22,9 @@ Windows debug build B347CECFF8FC, sampled immediately before the compatibility a
 
 ## Evidence and reproduction
 
-- Executable SHA-256 DEDAAC023EFD053B2C6F430A62A4923D116C70DFC9712F8464A074CB50A03B9D.
+- Executable SHA-256 8D738A10C67A69843F84EB6252489E45900F8649E77417835A4373FB5D4E04B5.
 - Original HTML SHA-256 9b47b8269a2d5426c7f2e8ae17a32e9eae2edc77b345893116df5a4b28026712. The isometric reference fingerprint is recorded below.
-- Both test-results/company-4Gib3y/before.json and after.json have SHA-256 416EB42291EE6AF7A621C4ECF2FB847A2469CE7DEA8B41018178355D1C7208F8. Native interaction traces are stored under test-results as trace-*.zip. Open them locally with the Playwright trace viewer.
+- Both test-results/company-afHH4X/before.json and after.json have SHA-256 416EB42291EE6AF7A621C4ECF2FB847A2469CE7DEA8B41018178355D1C7208F8. Native interaction traces are stored under test-results as trace-*.zip. Open them locally with the Playwright trace viewer.
 - Build on Windows with the locked dependencies, WebView2, MSVC and Playwright Chromium. Close the development executable before rebuilding. The optional profiler uses Windows GPU performance counters. Preserve the current report before regenerating.
 
 ~~~powershell
@@ -86,9 +86,9 @@ The isolated native test checks recipient isolation, drafts, Korean text, attach
 - Search by room name and sort by name, tile count or staffing. Token usage remains unrecorded in the offline build. Departments, meeting rooms and creative rooms need two accessible entrances on different sides. Their centers must be at least √2.5 tiles apart to keep them away from the same corner. The solver prefers cutaway sides and checks both routes. Desk counts depend on room size and staffing, while up to four employees appear per department on the overview.
 - Department presets have one name field in the current language. Built-in translations follow the language switch. Custom names are kept as entered.
 - Use the checkmark to finish placing an item within the draft. Apply saves the whole plan. Try dragging a furnishing and moving each station. Check that the original tile clears, rotation stays intact and blocked moves leave the draft unchanged. Start a new department and erase its first tile. Existing rooms still retain at least four tiles.
-- Compare all 60 appearances across three pages in the executive and employee pickers. Check the sofa backrest in front of the glass. Zoom with the wheel, pan with the middle button and reset via the percentage. Hide labels and hover over rooms and staff.
+- Compare all 60 appearances across three pages in the executive and employee pickers. Check the sofa backrest in front of the glass. Zoom from 75% to 200%. Drag with the left or middle button to pan. Plan Office reserves left drag for editing. The target button recenters at current zoom and the percentage resets to 100%. Hide labels and hover over rooms and staff.
 - Check the shared conference table, creative workbench and boards. Rotate a bench beside a wall and verify that only directions facing an adjacent wall are skipped. Verify chairs face their desks and fade only while occupied. Check the executive desks, rug, couch, sideboard and bookcase at normal window size.
 - SQLite schema 8 preserves former employee identities outside the active roster. The migration keeps existing IDs and takes a backup before updating an existing office. Earlier build measurements apply to their recorded builds.
 
-- Select an employee and open Profile to edit their name, role or appearance, or fire them after confirmation. The role list combines presets with titles used by the same department. Firing ends a solo meeting or removes that participant from a group. Former employees retain their memo attribution and read-only conversations. This milestone has no connected employee runtime or grants. Transfers, standby and broader offboarding remain in milestone6.
+- Reopen the department sidebar with the upper-right icon. Check that employee Chat preserves the Work, Profile and Chat tabs. Use the employee card icons to edit their name, role or appearance, or fire them after confirmation. The role list combines presets with titles used by the same department. Firing ends a solo meeting or removes that participant from a group. Former employees retain their memo attribution and read-only conversations. This milestone has no connected employee runtime or grants. Transfers, standby and broader offboarding remain in milestone6.
 - One tile on the Design boundary becomes a corridor to allow Research entrances on different sides. This compatibility adjustment applies only to earlier saved boundaries. Customized rooms need two eligible sides before applying another floor plan.
