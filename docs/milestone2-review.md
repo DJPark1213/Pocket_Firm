@@ -78,3 +78,30 @@ Regular and streamed replies return finish state, generation ID and reported usa
 Nine focused Rust tests passed across the connector, inference contract, lifecycle and provider metadata. Controlled tests used in-memory SQLite, synthetic credentials and response bodies. No live HTTP dispatch, paid generation or renderer command was enabled. Live transport, authentication and billing remain unverified. Employee selection and durable accounting follow in 2.3.4 and 2.3.5.
 
 References include OpenRouter [provider routing](https://openrouter.ai/docs/guides/routing/provider-selection), [streaming](https://openrouter.ai/docs/api/reference/streaming) and [usage accounting](https://openrouter.ai/docs/guides/guides/usage-accounting).
+
+## 2.3.3 · Direct text connectors · AC079 controlled pass
+
+OpenAI, Anthropic, Google, xAI and Meta use fixed provider endpoints and the Chat Completions wire format. The direct path reads the selected workspace connection and its verified catalog at dispatch. It never routes through OpenRouter. Jev is reserved for typed decisions. Text only, up to 16,384 requested output tokens, subject to each model's actual limits. An absent usage field stays unknown.
+
+### Terminal review from the repository root
+
+```powershell
+cargo test --offline --locked --manifest-path src-tauri/Cargo.toml providers::direct::tests -- --nocapture --test-threads=1
+```
+
+Expect nine passes, zero failures and one PASS line per provider. A panic, missing provider or mismatch in dispatch count fails review. The broader focused run including shared OpenRouter parsing and the inference contract passed 15 tests. The optional gateway demo was ignored.
+
+```text
+SIMULATED  employee, messages, model catalog and key references
+REAL       request checks and in-memory SQLite lookup within the supplied workspace
+SIMULATED  vault read
+REAL       credential validation, provider selection and JSON serialization
+SIMULATED  HTTP transport and provider replies
+REAL       stream decoding, usage extraction, cancellation and failure mapping
+UNTESTED   Windows vault with real keys, live service behavior and billing
+```
+
+- Security PASS in controlled tests. Wrong connection, a mismatched key prefix, missing vault entry, disabled connection, changed model and retired entries were denied. Two databases with the same connection ID selected distinct references. Synthetic keys stayed out of request bodies. No fallback or retries after 401, 402, 429, 503 or malformed output. Code inspection confirmed fixed HTTPS destinations and disabled redirects. Live identity, authorization and budget enforcement remain untested.
+- Edge cases PASS. Zero and 16,385 output tokens rejected, 16,384 accepted. Missing usage remained unknown. Cancellation after dispatch preserved billing uncertainty.
+- Stress PASS. Eight workers with independent in-memory databases completed 200 requests with 200 dispatches in 20.4 ms and a follow-up succeeded. This measures local fixture handling only. No production database writes, live inference calls or charges. No persistence change to inspect.
+- Provider references for the [OpenAI](https://developers.openai.com/api/reference/resources/chat/subresources/completions/methods/create), [Anthropic](https://platform.claude.com/docs/en/cli-sdks-libraries/libraries/openai-sdk), [Google](https://ai.google.dev/gemini-api/docs/openai), [xAI](https://grok.com/product/api/chat) and [Meta](https://dev.meta.ai/docs/protocols/chat-completions) adapters.

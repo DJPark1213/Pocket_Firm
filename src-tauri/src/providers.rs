@@ -1,3 +1,7 @@
+#[path = "completion.rs"]
+mod completion;
+#[path = "direct.rs"]
+pub(crate) mod direct;
 #[path = "openrouter.rs"]
 pub(crate) mod openrouter;
 #[path = "model_status.rs"]

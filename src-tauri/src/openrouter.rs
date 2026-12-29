@@ -1,12 +1,11 @@
 //! Internal only. No command, credential import, retry or automatic route selection.
 #![allow(dead_code)]
+use super::completion::{messages, response, Reply};
 use super::{model_status, validate, Provider::OpenRouter};
 use crate::inference::*;
 use rusqlite::Connection;
 use serde_json::{json, Value};
-use std::io::{BufRead, BufReader, Read};
 
-pub(super) type Reply = Result<(u32, Box<dyn Read>), Failure>;
 type Post = fn(&str, &[u8], &Request<'_>) -> Reply;
 pub(crate) struct Gateway<'a> {
     profile: Profile<'a>,
@@ -96,18 +95,7 @@ impl Connector for Gateway<'_> {
         if r.profile != self.profile {
             return Err(Failure::ProfileMismatch);
         }
-        let messages: Vec<_> = r
-            .messages
-            .iter()
-            .map(|m| {
-                let role = match m.role {
-                    Role::System => "system",
-                    Role::Assistant => "assistant",
-                    Role::User => "user",
-                };
-                json!({"role": role, "content": m.text})
-            })
-            .collect();
+        let messages = messages(r);
         let body = json!({
             "model": self.profile.model,
             "messages": messages,
@@ -126,136 +114,13 @@ impl Connector for Gateway<'_> {
         }
         r.check_stop()?;
         let (status, reader) = (self.post)(&self.key, body.as_bytes(), r)?;
-        match status {
-            200 => decode(reader, r, delta),
-            400 | 422 => Err(Failure::Invalid),
-            401 | 403 => Err(Failure::Denied),
-            402 => Err(Failure::NoCredit),
-            429 => Err(Failure::Limited),
-            404 | 503 => Err(Failure::Unavailable),
-            _ => Err(Failure::Uncertain),
-        }
+        response(status, reader, r, delta)
     }
-}
-
-fn usage(v: &Value) -> Usage {
-    Usage {
-        input: v["prompt_tokens"].as_u64(),
-        output: v["completion_tokens"].as_u64(),
-        cached: v["prompt_tokens_details"]["cached_tokens"].as_u64(),
-        reasoning: v["completion_tokens_details"]["reasoning_tokens"].as_u64(),
-        reported_microusd: v["cost"]
-            .as_f64()
-            .filter(|c| (0.0..1e12).contains(c))
-            .map(|c| (c * 1e6).round() as u64),
-    }
-}
-
-// Parse only complete SSE lines. Bound the entire response, including keepalives.
-struct CheckedRead<'a>(&'a Request<'a>, Box<dyn Read>);
-impl Read for CheckedRead<'_> {
-    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
-        if self.0.check_stop().is_err() {
-            return Err(std::io::Error::other("stopped"));
-        }
-        self.1.read(b)
-    }
-}
-fn decode(
-    reader: Box<dyn Read>,
-    r: &Request<'_>,
-    delta: &mut dyn FnMut(&str),
-) -> Result<Response, Failure> {
-    let mut input = BufReader::new(CheckedRead(r, reader).take(8 * 1024 * 1024));
-    let mut text = String::new();
-    let mut id = None;
-    let mut counts = Usage::default();
-    let mut finish = None;
-    let mut line = String::new();
-    loop {
-        if r.check_stop().is_err() {
-            return Err(Failure::Uncertain);
-        }
-        line.clear();
-        let read = if r.stream {
-            input.read_line(&mut line)
-        } else {
-            input.read_to_string(&mut line)
-        };
-        if read.unwrap_or(0) == 0 || input.get_ref().limit() == 0 || r.check_stop().is_err() {
-            return Err(Failure::Uncertain);
-        }
-        let data = if r.stream {
-            if !line.ends_with('\n') {
-                return Err(Failure::Uncertain);
-            }
-            let Some(s) = line.strip_prefix("data:") else {
-                continue;
-            };
-            if s.trim() == "[DONE]" {
-                break;
-            }
-            s.trim()
-        } else {
-            line.trim()
-        };
-        let v: Value = serde_json::from_str(data).map_err(|_| Failure::Uncertain)?;
-        if !v["error"].is_null() {
-            return Err(Failure::Uncertain);
-        }
-        if let Some(next) = v["id"].as_str() {
-            if id.as_deref().is_some_and(|old| old != next) {
-                return Err(Failure::Uncertain);
-            }
-            id = Some(next.to_owned());
-        }
-        if v["usage"].is_object() {
-            counts = usage(&v["usage"])
-        }
-        let c = &v["choices"][0];
-        if c.is_null() && r.stream && v["usage"].is_object() {
-            continue;
-        }
-        if !c.is_object() || finish.is_some() || !c["error"].is_null() {
-            return Err(Failure::Uncertain);
-        }
-        let m = &c[if r.stream { "delta" } else { "message" }];
-        if m["tool_calls"]
-            .as_array()
-            .is_some_and(|calls| !calls.is_empty())
-            || !m["function_call"].is_null()
-        {
-            return Err(Failure::Uncertain);
-        }
-        if let Some(s) = m["content"].as_str() {
-            text.push_str(s);
-            if r.stream && !s.is_empty() {
-                delta(s)
-            }
-        }
-        if let Some(reason) = c["finish_reason"].as_str() {
-            finish = Some(match reason {
-                "stop" if !text.is_empty() => Finish::Complete,
-                "length" => Finish::OutputLimit,
-                "content_filter" => Finish::Refused,
-                "tool_calls" | "function_call" => Finish::ToolBlocked,
-                _ => return Err(Failure::Uncertain),
-            });
-        }
-        if !r.stream {
-            break;
-        }
-    }
-    Ok(Response {
-        text,
-        provider_id: id,
-        usage: counts,
-        finish: finish.ok_or(Failure::Uncertain)?,
-    })
 }
 
 #[cfg(test)]
 mod tests {
+    use super::super::completion::{decode, usage};
     use super::*;
     use std::{
         io::Cursor,
@@ -307,6 +172,53 @@ mod tests {
         "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":3,\"prompt_tokens_details\":{\"cached_tokens\":2},\"completion_tokens_details\":{\"reasoning_tokens\":1},\"cost\":0.000012}}\n\n",
         "data: [DONE]\n\n");
         Ok((200, Box::new(Cursor::new(s))))
+    }
+    #[test]
+    #[ignore = "interactive offline demonstration"]
+    fn backend_demo() {
+        println!("\nPOCKET FIRM / OpenRouter / 2.3.2  |  OFFLINE fixtures, no API calls");
+        let cancel = AtomicBool::new(false);
+        let req = request(&cancel);
+        let connector = gateway(|key, bytes, r| {
+            let reply = stream(key, bytes, r)?;
+            println!("Request    {}", std::str::from_utf8(bytes).unwrap());
+            Ok(reply)
+        });
+        let reply = execute(&connector, &req, &mut |s| println!("Stream     {s:?}")).unwrap();
+        assert!(matches!(reply.finish, Finish::Complete));
+        println!(
+            "Completed  {:?}   generation {}",
+            reply.text,
+            reply.provider_id.unwrap()
+        );
+        let u = reply.usage;
+        println!(
+            "Tokens     {} input, {} output, {} cached, {} reasoning",
+            u.input.unwrap(),
+            u.output.unwrap(),
+            u.cached.unwrap(),
+            u.reasoning.unwrap()
+        );
+        println!(
+            "Cost       ${:.6} simulated, $0.00 actually spent",
+            u.reported_microusd.unwrap() as f64 / 1e6
+        );
+        let denied = gateway(|_, _, _| Ok((402, Box::new(std::io::empty()))));
+        let credit = execute(&denied, &req, &mut |_| panic!()).err().unwrap();
+        assert_eq!(credit, Failure::NoCredit);
+        println!("HTTP 402   {credit:?}");
+        let interrupted = execute(&gateway(stream), &req, &mut |_| {
+            cancel.store(true, Ordering::Release)
+        })
+        .err()
+        .unwrap();
+        assert_eq!(interrupted, Failure::Uncertain);
+        println!("Mid-stream cancellation   {interrupted:?} billing");
+        let stopped = execute(&gateway(stream), &req, &mut |_| panic!())
+            .err()
+            .unwrap();
+        assert_eq!(stopped, Failure::Cancelled);
+        println!("Before dispatch           {stopped:?}\n");
     }
     #[test]
     fn pinned_route_stream_usage_and_cancel() {

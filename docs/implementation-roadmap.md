@@ -4,6 +4,39 @@
 
 The [living specification](product-spec.md) defines intended behavior. This plan sequences it. Version 1.0 establishes the plan. Build acceptance is recorded separately.
 
+## Owner review for every backend change
+
+Show the owner the dependency and data flow in the implementation report. Label each step **REAL** for code actually exercised, **SIMULATED** for test inputs or substitutes, or **UNTESTED** for paths skipped. Separate real processing from simulated data. Identify where data is stored, which external services were contacted and whether any charges occurred.
+
+Provide a copyable PowerShell command from the repository root, the expected terminal output and the signals that indicate success or failure. Explain what the focused test verified and what remains unverified. Include a reproducible offline demonstration when useful. Keep any live or paid checks separate and state their requirements before running them.
+
+Frontend changes receive direct visual and interaction review. For changes spanning both layers, provide both review paths.
+
+### Review levels
+
+| Level | When | Evidence for the owner |
+|---|---|---|
+| A. Component | Every submilestone | Run focused tests of the changed logic. Demonstrate a successful request and relevant failure cases, including what side effects were prevented. |
+| B. Integration | Once components connect | Trace real internal data across boundaries. For persistent changes, provide a read-only inspection command and compare sanitized results before, after and following restart in an isolated workspace. |
+| C. Live | Before milestone acceptance where external services apply | Identify the service, data sent and spending limit. Obtain required owner approval first. Verify each supported integration independently and reconcile usage with provider billing when available. Record any unresolved differences. |
+
+### Failure scenarios, edge cases and stress testing
+
+Include edge cases and stress testing in each backend failure review. Select cases relevant to the change and explain any exclusions.
+
+- **Edge cases** — Exercise empty, malformed and duplicate inputs, values just below, at and above limits, and cancellation or interruption at critical points.
+- **Stress tests** — Use bounded, reproducible workloads in isolation. Simulate external services by default. Test relevant bursts, concurrency, large payloads or sustained load. Define pass criteria before running and check recovery after the load stops.
+- **Evidence** — Provide a terminal command, workload size, expected behavior, observed results and any untested limits. Check for lost or duplicated work, unexpected charges and resource exhaustion where applicable. Distinguish observed capacity from estimates.
+
+### Security check at every review level
+
+For each change, identify the relevant trust boundaries in the flow diagram. Report each applicable check as **PASS**, **FAIL** or **UNTESTED** with evidence and remaining risk. Explain exclusions. Distinguish code inspection from executed tests.
+
+- Verify the backend enforces identity, company isolation, permissions and spending limits wherever applicable. Demonstrate that an unauthorized request is denied before it can read protected data, change state or trigger an external call.
+- Check that credentials and restricted content stay out of unauthorized destinations, logs, error messages, terminal demonstrations and stored records. Use synthetic secrets for leakage checks.
+- Exercise relevant invalid inputs, interrupted requests and retries. Check for unintended routing, elevated access, duplicate writes and duplicate charges.
+- Before acceptance, review unresolved findings across the connected workflow. Block acceptance for known authorization bypasses, secret exposure or unauthorized spending. Record fixes and rerun the affected checks. Keep unverified live behavior visible.
+
 ## Release boundaries
 
 | Milestone | Result the owner can inspect | Depends on | Owner review |
@@ -20,7 +53,7 @@ The [living specification](product-spec.md) defines intended behavior. This plan
 | milestone10 | Sweyvi product, inventory, finance and correspondence workflow | milestone9 | Evidence packet |
 | milestone11 | Windows release candidate and whole-product regression | milestone10 | Release decision |
 
-milestone1–milestone5 form the first usable release. milestone6–milestone11 extend it. One milestone is accepted out of five for the MVP and eleven overall. [milestone2.1 through 2.2.1](milestone2-review.md) cover runtime storage, provider settings and local owner login. The adaptive company overview and 20 department themes are approved. The internal connector contract and manual key checks shipped in 2.3.1. The internal OpenRouter connector passed controlled tests in 2.3.2. Next is **milestone2.3.3**, direct connectors starting with OpenAI and Anthropic. Live provider authentication is unverified. The guided office tour and Settings replay (U1, AC031) remain open for a later milestone2 increment once the controls they explain are available. Rulebook and Security controls will ship alongside their planned functionality. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
+milestone1–milestone5 form the first usable release. milestone6–milestone11 extend it. One milestone is accepted out of five for the MVP and eleven overall. [milestone2.1 through 2.2.1](milestone2-review.md) cover runtime storage, provider settings and local owner login. The adaptive company overview and 20 department themes are approved. The internal connector contract and manual key checks shipped in 2.3.1. The internal OpenRouter connector passed controlled tests in 2.3.2. Five direct text adapters passed controlled checks in 2.3.3. Next is **milestone2.3.4**, employee model assignments. Live provider authentication is unverified. The guided office tour and Settings replay (U1, AC031) remain open for a later milestone2 increment once the controls they explain are available. Rulebook and Security controls will ship alongside their planned functionality. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
 
 ## First usable release
 

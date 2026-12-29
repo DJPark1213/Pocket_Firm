@@ -1,0 +1,17 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Pocket Firm OpenRouter demo",
+      "type": "process",
+      "command": "cargo",
+      "args": [
+        "test", "--offline", "--locked", "--manifest-path", "src-tauri/Cargo.toml",
+        "providers::openrouter::tests::backend_demo", "--", "--exact", "--ignored", "--nocapture"
+      ],
+      "options": { "cwd": "${workspaceFolder}" },
+      "presentation": { "reveal": "always", "panel": "dedicated", "clear": true },
+      "problemMatcher": []
+    }
+  ]
+}

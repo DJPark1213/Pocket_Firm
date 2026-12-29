@@ -236,10 +236,20 @@ pub(super) fn chat(
     key: &str,
     body: &[u8],
     request: &crate::inference::Request<'_>,
-) -> super::openrouter::Reply {
+) -> super::completion::Reply {
+    post_chat(Provider::OpenRouter, key, body, request)
+}
+
+pub(super) fn post_chat(
+    provider: Provider,
+    key: &str,
+    body: &[u8],
+    request: &crate::inference::Request<'_>,
+) -> super::completion::Reply {
     use crate::inference::Failure;
-    let (req, connection, session) = open(Provider::OpenRouter, "/api/v1/chat/completions", "POST")
-        .map_err(|_| Failure::Unavailable)?;
+    let path = super::completion::path(provider)?;
+    let (req, connection, session) =
+        open(provider, path, "POST").map_err(|_| Failure::Unavailable)?;
     let headers = wide(&format!(
         "Authorization: Bearer {key}\r\nContent-Type: application/json\r\n"
     ));
