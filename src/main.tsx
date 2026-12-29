@@ -460,7 +460,7 @@ function App() {
                 </button>
                 {members.map((p) => (
                   <button key={p.id} className="row" onClick={() => inspect(p)}>
-                    <Portrait look={p.look} />
+                    <Portrait look={p.look} slot={room.slot} />
                     <span>
                       {p.name}
                       <small>
@@ -495,7 +495,7 @@ function App() {
                       aria-label={l("Style ", "스타일 ") + (i + 1)}
                       aria-pressed={i === look}
                     >
-                      <Portrait look={i} />
+                      <Portrait look={i} slot={room?.slot} />
                     </button>
                   ))}
                 </fieldset>
@@ -505,7 +505,10 @@ function App() {
             {panel === "employee" && selected && (
               <>
                 <article className="row">
-                  <Portrait look={selected.look} />
+                  <Portrait
+                    look={selected.look}
+                    slot={teams.find((t) => t.id === selected.team)?.slot}
+                  />
                   <span>
                     {selected.role}
                     <small>

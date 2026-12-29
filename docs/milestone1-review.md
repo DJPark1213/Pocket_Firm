@@ -43,3 +43,11 @@ Open Plan office from the overview. Rooms and Floors operate on a draft. Done re
 SQLite schema version 2 stores a revisioned floor plan with tile ownership and furniture orientation. Before the first custom plan is applied, the original quick-create flow still provides preset space. Afterwards New department opens the drawing tools. The planner validates reachability and desk fit, and storage checks room connectivity, station counts, floor access and revision consistency.
 
 Native tests exercise drag painting, minimum size, reclaiming tiles, meeting room reset, floor creation and removal, station moves, rotation, removal, undo, cancel, apply and restart. The isolated test screenshot is test-results/planner.png.
+
+## milestone1.4 · Employee movement
+
+In the company overview, hover over a walking employee to hold the target still. Select them and move the pointer away. Their position should stay fixed until the inspector closes, while other employees can walk. The executive pair remains seated. The planner stays static and the overview honors reduced motion.
+
+The animation uses desk routes through the room door to the adjacent corridor and back. Up to three employees walk simultaneously on the visible floor. A paused walker keeps their route reserved. This is local visual activity only. Department interiors still use the earlier short idle animation pending milestone1.5.
+
+The native test creates an isolated company of 16 departments and 55 employees over four floors. See test-results/walking.png and test-results/motion-scale.png. The motion unit test checks shared routes, waiting order, return to seat and the concurrency limit.

@@ -8,7 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "desktop": "tauri dev",
     "package:dev": "tauri build --debug --no-bundle",
-    "test": "node --test tests/office.test.mjs"
+    "test": "node --test tests/motion.test.mjs tests/office.test.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "^2",

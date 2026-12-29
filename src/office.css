@@ -435,3 +435,9 @@ main:has(aside) section:has(.iso) .toolbar {
 .looks button[aria-pressed="true"] {
   outline: 3px solid #e69634;
 }
+.iso .sprite {
+  z-index: 1;
+}
+.iso .sprite span {
+  pointer-events: none;
+}

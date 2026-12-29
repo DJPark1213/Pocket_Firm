@@ -1,5 +1,5 @@
 import { floorsOf, groupsFor, type Floor } from "./Planner";
-import { paintOffice } from "./isometric";
+import { actor, paintOffice, uniformFor } from "./isometric";
 import { useState, useLayoutEffect, useRef, type CSSProperties } from "react";
 import { studio } from "./art";
 
@@ -32,17 +32,18 @@ type Props = {
   open: (item: string) => void;
 };
 
-export function Portrait({ look }: { look: number }) {
+export function Portrait({ look, slot }: { look: number; slot?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const c = ref.current!.getContext("2d")!;
     c.clearRect(0, 0, 40, 52);
-    studio(c).drawPerson(look, 20, 46, 0, false);
-  }, [look]);
+    actor(c, uniformFor(slot), 0)({ i: look, x: 20, y: 46, path: [] });
+  }, [look, slot]);
   return <canvas aria-hidden ref={ref} width="40" height="52" />;
 }
 function Walker({
   person,
+  uniform,
   x,
   y,
   w,
@@ -50,6 +51,7 @@ function Walker({
   selected,
   onClick,
 }: {
+  uniform: string;
   person: Person;
   x: number;
   y: number;
@@ -62,21 +64,27 @@ function Walker({
   const host = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     const ctx = ref.current!.getContext("2d")!;
-    const brush = studio(ctx);
+
     const reduce = window.matchMedia("(prefers-reduced-motion: reduce)");
     function paint() {
       const anim = host.current?.getAnimations()[0];
       const time = Number(anim?.currentTime ?? 0) / 1000;
-      const walking = !!anim && !reduce.matches && !selected;
+      if (document.hidden) return;
+      const walking =
+        !!anim && anim.playState === "running" && !reduce.matches && !selected;
       ctx.clearRect(0, 0, 40, 52);
-      brush.drawPerson(person.look, 20, 46, walking ? time : 0, walking);
+      actor(
+        ctx,
+        uniform,
+        walking ? time : 0,
+      )({ i: person.look, x: 20, y: 46, path: walking ? [1] : [] });
     }
     paint();
     if (!selected) {
       const tick = setInterval(paint, 140);
       return () => clearInterval(tick);
     }
-  }, [person.look, selected]);
+  }, [person.look, selected, uniform]);
   return (
     <button
       ref={host}
@@ -129,6 +137,7 @@ function Overview({
   selected,
 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const targets = useRef(new Map<number, HTMLButtonElement>());
   const [scene, setScene] = useState<{
     hits: Hit[];
     roomAt: (x: number, y: number) => Hit | undefined;
@@ -150,8 +159,37 @@ function Overview({
       groupsFor(office, office.teams),
       office.executives,
       plan,
+      { animate: true },
     );
-    if (scene && typeof scene !== "boolean") setScene(scene);
+    if (!scene || typeof scene === "boolean") return;
+    setScene(scene);
+    const hits: Hit[] = scene.hits;
+    if (!hits.some((h) => h.person && "id" in h.person)) return;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+    let last = performance.now();
+    function paused(id: number) {
+      const node = targets.current.get(id);
+      return (
+        !node ||
+        node.getAttribute("aria-pressed") === "true" ||
+        node.matches(":hover,:focus-visible")
+      );
+    }
+    const clock = setInterval(() => {
+      const now = performance.now(),
+        dt = Math.min(0.12, (now - last) / 1000);
+      last = now;
+      if (document.hidden || reduced.matches || !scene.tick(dt, paused)) return;
+      for (const h of hits) {
+        if (!h.person || !("id" in h.person)) continue;
+        const el = targets.current.get(h.person.id);
+        if (el) {
+          el.style.left = h.x / 10 + "%";
+          el.style.top = h.y / 5.9 + "%";
+        }
+      }
+    }, 65);
+    return () => clearInterval(clock);
   }, [office, page]);
   function go(h?: Hit) {
     if (h?.person)
@@ -196,6 +234,12 @@ function Overview({
         return (
           <button
             key={i}
+            ref={(node) => {
+              if (p && "id" in p) {
+                if (node) targets.current.set(p.id, node);
+                else targets.current.delete(p.id);
+              }
+            }}
             className={p ? "sprite" : "sign"}
             title={label}
             aria-label={label}
@@ -265,6 +309,7 @@ function Interior({
     return (
       <Walker
         key={person.id}
+        uniform={uniformFor(room.slot)}
         {...{ person, x, y, w, h }}
         selected={person.id === selected}
         onClick={() => inspect(person)}

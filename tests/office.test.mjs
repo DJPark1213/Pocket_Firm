@@ -15,7 +15,7 @@ const output = resolve("test-results");
 await mkdir(output, { recursive: true });
 const tmp = await mkdtemp(join(output, "company-"));
 const logs = [];
-async function start(run) {
+async function start(run, root = tmp) {
   // An isolated WebView2 profile and SQLite location keep automation away from the real company.
   const server = createServer();
   server.listen(0, "127.0.0.1");
@@ -26,8 +26,8 @@ async function start(run) {
     windowsHide: true,
     env: {
       ...process.env,
-      POCKET_FIRM_TEST_DIR: tmp,
-      WEBVIEW2_USER_DATA_FOLDER: join(tmp, "profile-" + port),
+      POCKET_FIRM_TEST_DIR: root,
+      WEBVIEW2_USER_DATA_FOLDER: join(root, "profile-" + port),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
         "--remote-debugging-port=" +
         port +
@@ -205,9 +205,38 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     await add(p, "민지", "개발자", 5);
     await p.locator(".toolbar button").first().click();
     await p.getByLabel("Product · 5").waitFor();
-    await p.getByLabel("Mia", { exact: true }).click();
+    const mia = p.getByLabel("Mia", { exact: true });
+    const position = (el) =>
+      el.evaluate((node) => node.style.left + "," + node.style.top);
+    const ceo = p.getByLabel("CEO", { exact: true }),
+      desk = await position(ceo);
+    await p.mouse.move(1, 1);
+    const moved = async (el) => {
+      const from = await position(el);
+      for (let i = 0; i < 30; i++) {
+        await wait(70);
+        if ((await position(el)) !== from) return;
+      }
+      assert.fail("Expected movement from " + from);
+    };
+    await moved(mia);
+    await mia.click();
+    await p.mouse.move(1, 1);
+    const stopped = await position(mia);
+    await wait(400);
+    assert.equal(await position(mia), stopped);
+    await shot(p, "walking");
+    assert.equal(await position(ceo), desk);
     await p.getByRole("heading", { name: "Mia" }).waitFor();
     await close(p);
+    await p.mouse.move(1, 1);
+    await moved(mia);
+    await p.emulateMedia({ reducedMotion: "reduce" });
+    await wait(100);
+    const reduced = await position(mia);
+    await wait(300);
+    assert.equal(await position(mia), reduced);
+    await p.emulateMedia({ reducedMotion: "no-preference" });
     await p.getByLabel("Product · 5").click();
     await close(p);
     const walker = p.locator(".walker").first();
@@ -465,5 +494,79 @@ test(
       assert.deepEqual(now.teams, saved.teams);
       assert.equal(now.floors.length, saved.floors.length - 1);
     });
+  },
+);
+test(
+  "16 departments and 55 employees across four floors",
+  { timeout: 60000 },
+  async () => {
+    await start(
+      async (p) => {
+        const base = await snapshot(p);
+        const action = (action) =>
+          p.evaluate(
+            (action) => window.__TAURI_INTERNALS__.invoke("office", { action }),
+            action,
+          );
+        // This test can also run separately, using the empty isolated database.
+        const floors = Array.from({ length: 4 }, (_, i) => ({
+          name: "Wing " + (i + 1),
+          tiles: Array(144).fill(-1),
+          turns: Array(144).fill(0),
+        }));
+        const additions = [];
+        const offset = base.teams.length
+          ? Math.max(...base.teams.map((t) => t.slot)) + 1
+          : 0;
+        for (const [index, f] of floors.entries()) {
+          f.tiles[112] = 16;
+          f.tiles[113] = 17;
+          if (index === 0)
+            for (let y = 9; y < 12; y++)
+              for (let x = 9; x < 12; x++) f.tiles[y * 12 + x] = 14;
+          for (let i = 0; i < 4; i++) {
+            const slot = offset + index * 4 + i;
+            additions.push({ slot, name: "Wing team " + slot, theme: i });
+            for (let y = 0; y < 3; y++)
+              for (let x = 0; x < 4; x++)
+                f.tiles[(y + (i >= 2 ? 5 : 0)) * 12 + x + (i % 2 ? 8 : 0)] =
+                  slot + 20;
+          }
+        }
+        const result = await action({
+          kind: "plan",
+          floors,
+          additions,
+          revision: base.revision,
+        });
+        for (let j = 0; j < 55; j++)
+          await action({
+            kind: "employee",
+            team: result.teams.at(-16 + (j % 16)).id,
+            role: "Designer",
+            name: "Walker " + j,
+            look: j % 8,
+          });
+        await p.reload();
+        for (let i = 0; i < 4; i++) {
+          await p.getByText("Wing " + (i + 1), { exact: true }).waitFor();
+          const sprites = p.locator(".sprite");
+          await sprites.first().waitFor();
+          const coords = () =>
+            sprites.evaluateAll((nodes) =>
+              nodes.map((n) => n.style.left + "/" + n.style.top),
+            );
+          const before = await coords();
+          assert.equal(before.length, [18, 15, 12, 12][i]);
+          await wait(1150);
+          const after = await coords();
+          assert.notDeepEqual(after, before);
+          assert.equal(new Set(after).size, before.length);
+          if (i === 0) await shot(p, "motion-scale");
+          if (i < 3) await p.getByLabel("Next", { exact: true }).click();
+        }
+      },
+      await mkdtemp(join(output, "scale-")),
+    );
   },
 );

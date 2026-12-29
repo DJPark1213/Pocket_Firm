@@ -1,3 +1,128 @@
+import { idleWalks } from "./motion.js";
+function shade(c, n) {
+  return (
+    "#" +
+    c
+      .slice(1)
+      .match(/../g)
+      .map((v) =>
+        Math.min(255, Math.max(0, parseInt(v, 16) + n))
+          .toString(16)
+          .padStart(2, "0"),
+      )
+      .join("")
+  );
+}
+
+export function actor(ctx, uniform, time) {
+  const c = ctx,
+    ink = "#30243c",
+    cream = "#fff3cd";
+  let t = time;
+  function rect(x, y, w, h, color) {
+    c.fillStyle = color;
+    c.fillRect(Math.round(x), Math.round(y), w, h);
+  }
+  function box(x, y, w, h, color) {
+    rect(x, y, w, h, ink);
+    rect(x + 2, y + 2, w - 4, h - 4, color);
+  }
+  const colors = [
+    "#ec826a",
+    "#7ba8f0",
+    "#f7c258",
+    "#83cbaa",
+    "#c68bec",
+    "#ec92ab",
+    "#69c7d6",
+    "#db9365",
+  ];
+  function sprite(a) {
+    const x = Math.round(a.x),
+      y = Math.round(a.y),
+      walk = a.path.length > 0,
+      step = walk ? Math.floor(t * 7) % 2 : 0;
+    const bob = walk ? step * 2 : Math.round(Math.sin(t * 3 + a.i)),
+      hair = [
+        ink,
+        "#73432f",
+        "#c85c61",
+        "#453253",
+        "#84482f",
+        "#342435",
+        "#ad673d",
+        "#543747",
+      ][a.i % 8];
+    rect(x - 12, y, 25, 4, "#48263955");
+    for (let j of [-1, 1])
+      rect(
+        x + j * 5 - 3,
+        y - 6 + (walk && step === (j + 1) / 2 ? 3 : 0),
+        6,
+        8,
+        ink,
+      );
+    const v = y - 2 - bob;
+    const accent = colors[a.i % 8],
+      skin = a.i % 3 === 1 ? "#ce875c" : "#ffcc9c";
+    box(x - 10, v - 15, 21, 15, uniform);
+    for (let j of [-1, 1])
+      rect(
+        x + j * 11 - 2,
+        v - 10 + (walk && step === (1 - j) / 2 ? 2 : 0),
+        5,
+        7,
+        skin,
+      );
+
+    rect(x - 8, v - 6, 17, 4, shade(uniform, -23));
+    rect(x - 6, v - 12, 12, 2, shade(uniform, 32));
+    rect(x - 3, v - 13, 6, 3, cream);
+    rect(x - 1, v - 11, 2, 7, ink);
+    rect(x + 4, v - 9, 4, 4, cream);
+    rect(x + 4, v - 9, 4, 1, accent);
+    if (a.i === 3 || a.i === 7) {
+      rect(x - 13, v - 26, 5, 16, hair);
+      rect(x + 8, v - 26, 5, 16, hair);
+    }
+    box(x - 11, v - 33, 23, 21, a.i % 3 === 1 ? "#ce875c" : "#ffcc9c");
+    rect(x - 12, v - 32, 25, 8, hair);
+    rect(x - 8, v - 36, 17, 6, hair);
+    rect(x - 11, v - 27, 5, 9, hair);
+    if (a.i % 2 === 0) rect(x - 13, v - 39, 10, 9, hair);
+    if (a.i === 2 || a.i === 6) rect(x - 13, v - 33, 27, 7, colors[a.i % 8]);
+
+    const shine = shade(hair, 36);
+    rect(x - 6, v - 35, 10, 2, shine);
+    if (a.i === 1 || a.i === 5) {
+      rect(x - 3, v - 38, 7, 4, hair);
+      rect(x + 6, v - 34, 5, 5, hair);
+    }
+    if (a.i === 3) rect(x + 7, v - 27, 4, 10, hair);
+    if (a.i === 0 || a.i === 4) {
+      rect(x - 3, v - 26, 6, 4, hair);
+      rect(x + 5, v - 27, 3, 3, hair);
+    }
+    if (a.i === 6) {
+      rect(x - 14, v - 28, 12, 2, ink);
+      rect(x - 12, v - 31, 22, 2, cream);
+    }
+    if (a.i === 5) {
+      rect(x - 13, v - 26, 4, 9, accent);
+      rect(x + 10, v - 26, 4, 9, accent);
+    }
+    rect(x - 8, v - 17, 3, 2, "#c76e64");
+    rect(x + 6, v - 17, 3, 2, "#c76e64");
+    if (a.i % 3 === 1) rect(x - 2, v - 21, 5, 2, ink);
+    for (let j of [-1, 1]) {
+      if (a.i % 3 === 1) box(x + j * 5 - 4, v - 24, 9, 9, cream);
+      rect(x + j * 5 - 1, v - 22, 3, 4, ink);
+    }
+    rect(x - 1, v - 16, 4, 1, ink);
+    rect(x + 3, v - 17, 1, 1, ink);
+  }
+  return sprite;
+}
 // Pixel art and path solver adapted from the approved Pocket Firm office study.
 // The room keys below are local to a floor. They are never employee or team IDs.
 
@@ -52,26 +177,33 @@ export function initialFloors(teams) {
     }),
   );
 }
+const paletteColors = ["#527ed8", "#e66a54", "#389977", "#ad71bd"];
+paletteColors.push(
+  "#df9636",
+  "#3999bf",
+  "#8864a5",
+  "#ae7841",
+  "#469a98",
+  "#57649a",
+  "#c875aa",
+  "#448eab",
+  "#607d91",
+  "#e6a338",
+);
+paletteColors.push("#ad7145", "#bf68af", "#576eaa", "#429997");
+
+function paletteFor(slot) {
+  return [0, 1, 10, 15, 2, 3, 4, 5, 6, 8, 9, 11][slot % 12];
+}
+export function uniformFor(slot) {
+  return paletteColors[slot == null ? 14 : paletteFor(slot)];
+}
 export function paintOffice(C, floor, groups, executives, plan, options = {}) {
   const g = C.getContext("2d"),
     ink = "#372b42",
     paper = "#fff1ce",
     hits = [];
-  const colors = ["#527ed8", "#e66a54", "#389977", "#ad71bd"];
-  colors.push(
-    "#df9636",
-    "#3999bf",
-    "#8864a5",
-    "#ae7841",
-    "#469a98",
-    "#57649a",
-    "#c875aa",
-    "#448eab",
-    "#607d91",
-    "#e6a338",
-  );
-  colors.push("#ad7145", "#bf68af", "#576eaa", "#429997");
-
+  const colors = paletteColors.slice();
   const types = colors.map((_, i) => i);
   const names = {
     12: "Boardroom",
@@ -91,7 +223,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
   groups.forEach(({ team, people }, slot) => {
     const i = keys[slot];
     types[i] = [11, 0, 10, 1, 15, 2, 6, 4][team.theme];
-    const palette = [0, 1, 10, 15, 2, 3, 4, 5, 6, 8, 9, 11][team.slot % 12];
+    const palette = paletteFor(team.slot);
     colors[i] = colors[palette];
     tints[i] = tints[palette];
     occupants[i] = people;
@@ -105,20 +237,6 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
   function R(x, y, w, h, c) {
     g.fillStyle = c;
     g.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
-  }
-  function shade(c, n) {
-    return (
-      "#" +
-      c
-        .slice(1)
-        .match(/../g)
-        .map((v) =>
-          Math.min(255, Math.max(0, parseInt(v, 16) + n))
-            .toString(16)
-            .padStart(2, "0"),
-        )
-        .join("")
-    );
   }
   function slab(x, y, w, h, z, d, c) {
     if (orientation) {
@@ -143,6 +261,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     R(x + 1, y + 1, w - 2, h - 2, c);
   }
   let q = [];
+  const actors = [];
   function put(x, y, fn) {
     q.push([x + y, () => fn(...O(x, y))]);
   }
@@ -264,123 +383,31 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       }
     }
   }
-  function actor(ctx, uniform, time) {
-    const c = ctx,
-      ink = "#30243c",
-      cream = "#fff3cd";
-    let t = time;
-    function rect(x, y, w, h, color) {
-      c.fillStyle = color;
-      c.fillRect(Math.round(x), Math.round(y), w, h);
-    }
-    function box(x, y, w, h, color) {
-      rect(x, y, w, h, ink);
-      rect(x + 2, y + 2, w - 4, h - 4, color);
-    }
-    const colors = [
-      "#ec826a",
-      "#7ba8f0",
-      "#f7c258",
-      "#83cbaa",
-      "#c68bec",
-      "#ec92ab",
-      "#69c7d6",
-      "#db9365",
-    ];
-    function plant(x, y) {
-      box(x - 7, y - 10, 14, 12, "#d37d59");
-      for (let j = -1; j <= 1; j++) {
-        rect(x + j * 6 - 4, y - 23 + Math.abs(j) * 6, 9, 10, "#336354");
-        rect(x + j * 6 - 3, y - 24 + Math.abs(j) * 6, 6, 7, "#82b665");
-      }
-    }
-    function sprite(a) {
-      const x = Math.round(a.x),
-        y = Math.round(a.y),
-        walk = a.path.length > 0,
-        step = Math.floor(t * 7) % 2;
-      const bob = walk ? step * 2 : Math.round(Math.sin(t * 3 + a.i)),
-        hair = [
-          ink,
-          "#73432f",
-          "#c85c61",
-          "#453253",
-          "#84482f",
-          "#342435",
-          "#ad673d",
-          "#543747",
-        ][a.i % 8];
-      rect(x - 12, y, 25, 4, "#48263955");
-      for (let j of [-1, 1])
-        rect(
-          x + j * 5 - 3,
-          y - 6 + (walk && step === (j + 1) / 2 ? 3 : 0),
-          6,
-          8,
-          ink,
-        );
-      const v = y - 2 - bob;
-      const accent = colors[a.i % 8],
-        skin = a.i % 3 === 1 ? "#ce875c" : "#ffcc9c";
-      box(x - 10, v - 15, 21, 15, uniform);
-      for (let j of [-1, 1])
-        rect(x + j * 11 - 2, v - 10 + (step ? 2 : 0), 5, 7, skin);
-
-      rect(x - 8, v - 6, 17, 4, shade(uniform, -23));
-      rect(x - 6, v - 12, 12, 2, shade(uniform, 32));
-      rect(x - 3, v - 13, 6, 3, cream);
-      rect(x - 1, v - 11, 2, 7, ink);
-      rect(x + 4, v - 9, 4, 4, cream);
-      rect(x + 4, v - 9, 4, 1, accent);
-      if (a.i === 3 || a.i === 7) {
-        rect(x - 13, v - 26, 5, 16, hair);
-        rect(x + 8, v - 26, 5, 16, hair);
-      }
-      box(x - 11, v - 33, 23, 21, a.i % 3 === 1 ? "#ce875c" : "#ffcc9c");
-      rect(x - 12, v - 32, 25, 8, hair);
-      rect(x - 8, v - 36, 17, 6, hair);
-      rect(x - 11, v - 27, 5, 9, hair);
-      if (a.i % 2 === 0) rect(x - 13, v - 39, 10, 9, hair);
-      if (a.i === 2 || a.i === 6) rect(x - 13, v - 33, 27, 7, colors[a.i % 8]);
-
-      const shine = shade(hair, 36);
-      rect(x - 6, v - 35, 10, 2, shine);
-      if (a.i === 1 || a.i === 5) {
-        rect(x - 3, v - 38, 7, 4, hair);
-        rect(x + 6, v - 34, 5, 5, hair);
-      }
-      if (a.i === 3) rect(x + 7, v - 27, 4, 10, hair);
-      if (a.i === 0 || a.i === 4) {
-        rect(x - 3, v - 26, 6, 4, hair);
-        rect(x + 5, v - 27, 3, 3, hair);
-      }
-      if (a.i === 6) {
-        rect(x - 14, v - 28, 12, 2, ink);
-        rect(x - 12, v - 31, 22, 2, cream);
-      }
-      if (a.i === 5) {
-        rect(x - 13, v - 26, 4, 9, accent);
-        rect(x + 10, v - 26, 4, 9, accent);
-      }
-      rect(x - 8, v - 17, 3, 2, "#c76e64");
-      rect(x + 6, v - 17, 3, 2, "#c76e64");
-      if (a.i % 3 === 1) rect(x - 2, v - 21, 5, 2, ink);
-      for (let j of [-1, 1]) {
-        if (a.i % 3 === 1) box(x + j * 5 - 4, v - 24, 9, 9, cream);
-        rect(x + j * 5 - 1, v - 22, 3, 4, ink);
-      }
-      rect(x - 1, v - 16, 4, 1, ink);
-      rect(x + 3, v - 17, 1, 1, ink);
-    }
-    return sprite;
-  }
   function station(x, y, s, t, c, seat, i, index) {
     let dx = s === 1 ? 0.83 : 0,
       dy = s === -1 ? 0.83 : 0;
 
     const person = occupants[i]?.[index];
     const [px, py] = pos(seat);
-    if (person) {
+    if (person && i !== 14 && options.animate) {
+      const [u, v] = O(px, py);
+      const hit = { x: u, y: v - 17, person };
+      hits.push(hit);
+      const path = layouts[i].paths[index].slice().reverse();
+      const door = path.indexOf(layouts[i].door.n);
+      actors.push({
+        hit,
+        x: px,
+        y: py,
+        homeSide: s,
+        side: s,
+        color: c,
+        route: path.slice(0, door + 2),
+      });
+      put(px, py, () => chair(px, py, shade(c, -20)));
+    } else if (person) {
+      const [u, v] = O(px, py);
+      hits.push({ x: u, y: v - 17, person });
       put(px, py, (u, v) => {
         g.save();
         if (i === 14) {
@@ -393,7 +420,6 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
         g.scale(s * 0.77, 0.77);
         actor(g, c, 0)({ i: person.look, x: 0, y: 0, path: [] });
         g.restore();
-        hits.push({ x: u, y: v - 17, person });
       });
     } else put(px, py, () => chair(px, py, c));
     put(x, y, (u, v) => {
@@ -1097,8 +1123,52 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       color: c,
     });
   }
-  flush();
+
+  // Cache the floor and windows. Depth-sort furniture, walls and walkers
+  // together each time an employee changes position.
+  const motion = idleWalks(actors);
+  const objects = q.slice();
+  const base = actors.length ? document.createElement("canvas") : null;
+  if (base) {
+    base.width = C.width;
+    base.height = C.height;
+    base.getContext("2d").drawImage(C, 0, 0);
+  }
+  function render() {
+    if (base) {
+      g.clearRect(0, 0, C.width, C.height);
+      g.drawImage(base, 0, 0);
+      q = objects.slice();
+      for (const w of motion.walkers) {
+        put(w.x, w.y, (u, v) => {
+          g.save();
+          g.translate(u, v - (w.moving ? 2 : 5));
+          g.scale(0.77 * w.side, 0.77);
+          actor(
+            g,
+            w.color,
+            w.progress * 0.65,
+          )({
+            i: w.hit.person.look,
+            x: 0,
+            y: 0,
+            path: w.moving ? w.route : [],
+          });
+          g.restore();
+          w.hit.x = u;
+          w.hit.y = v - 17;
+        });
+      }
+    }
+    flush();
+  }
+  render();
   return {
+    tick(dt, paused) {
+      if (!motion.advance(dt, paused)) return false;
+      render();
+      return true;
+    },
     hits,
     invalid,
     roomAt(x, y) {
