@@ -79,7 +79,7 @@ test("both doors reach the hallway and desk capacity scales with staffing", () =
   assert.equal(busy.hits.filter((h) => h.person).length, 20);
 });
 
-test("executive desks maximize separation without cutting off the aisle", () => {
+test("executive desks sit inside the maximum separation without cutting off the aisle", () => {
   const canvas = {
     getContext: () => new Proxy({}, { get: (o, k) => o[k] ?? (() => {}) }),
   };
@@ -95,14 +95,61 @@ test("executive desks maximize separation without cutting off the aisle", () => 
       for (let x = 12 - width; x < 12; x++) plan.tiles[y * 12 + x] = 14;
     const { seats, paths } = paintOffice(canvas, 0, [], [], plan).layouts[14];
     const [a, b] = seats;
-    assert.equal(
-      ((a % 24) - (b % 24)) ** 2 +
-        (Math.floor(a / 24) - Math.floor(b / 24)) ** 2,
-      // In the 4×4 subgrid the two L-shaped footprints at opposite corners split the aisle.
+    const maximum =
       width === 2 && height === 2
-        ? 10
-        : (2 * width - 1) ** 2 + (2 * height - 1) ** 2,
+        ? Math.sqrt(10) / 2
+        : Math.hypot(2 * width - 1, 2 * height - 1) / 2;
+    const distance =
+      Math.hypot((a % 24) - (b % 24), Math.floor(a / 24) - Math.floor(b / 24)) /
+      2;
+    assert.ok(
+      Math.abs(distance - Math.min(maximum, Math.max(2, maximum - 3))) < 0.25,
     );
     assert.ok(paths.every((path) => path.length > 1));
+  }
+});
+
+test("only the occupied chair fades at a desk or meeting", () => {
+  let fades = 0;
+  const canvas = {
+    width: 1000,
+    height: 590,
+    getContext: () =>
+      new Proxy(
+        {},
+        {
+          get: (o, k) => o[k] ?? (() => {}),
+          set: (o, k, v) => {
+            if (k === "globalAlpha" && v === 0.16) fades++;
+            o[k] = v;
+            return true;
+          },
+        },
+      ),
+  };
+  const team = { theme: 1, slot: 0, name: "Engineering" },
+    person = { look: 0, id: 1 },
+    plan = initialFloors([team])[0];
+  const draw = (options) =>
+    paintOffice(canvas, 0, [{ team, people: [person] }], [], plan, {
+      animate: true,
+      ...options,
+    });
+  const previous = globalThis.document;
+  try {
+    globalThis.document = { createElement: () => ({ ...canvas }) };
+    const scene = draw({});
+    assert.equal(fades, 1);
+    fades = 0;
+    scene.tick(0.6, () => false);
+    assert.equal(fades, 0);
+    for (let i = 0; i < 300 && fades === 0; i++) scene.tick(0.1, () => false);
+    assert.equal(fades, 1);
+    fades = 0;
+    draw({ room: team, attendees: [1] });
+    assert.equal(fades, 1);
+  } finally {
+    if (previous === undefined) delete globalThis.document;
+    else globalThis.document = previous;
   }
 });

@@ -546,9 +546,28 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       g.restore();
     });
   }
-  function chair(x, y, c) {
+  const seated = new Set();
+  const seatKey = (x, y) => Math.round(x * 100) * 10000 + Math.round(y * 100);
+  function chair(x, y, c, back = "-y", occupied = false) {
+    const fade = occupied || seated.has(seatKey(x, y));
+    if (fade) {
+      g.save();
+      g.globalAlpha = 0.16;
+    }
     slab(x - 0.38, y - 0.38, 0.76, 0.76, 0, 6, c);
-    slab(x - 0.38, y - 0.38, 0.76, 0.2, 6, 11, shade(c, 16));
+    // Backrest sits on the edge opposite the desk or meeting table.
+    if (back === "+x") slab(x + 0.18, y - 0.38, 0.2, 0.76, 6, 11, shade(c, 16));
+    else
+      slab(
+        x - 0.38,
+        y + (back === "+y" ? 0.18 : -0.38),
+        0.76,
+        0.2,
+        6,
+        11,
+        shade(c, 16),
+      );
+    if (fade) g.restore();
   }
   function couch(x, y, c) {
     put(x, y, (u, v) => {
@@ -649,6 +668,16 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     if (seat !== null) {
       const person = index < 4 ? occupants[i]?.[index] : undefined;
       const [px, py] = pos(seat);
+      const back = s === 1 ? "+x" : "+y";
+      put(px, py, () =>
+        chair(
+          px,
+          py,
+          i === 14 ? "#795471" : person ? shade(c, -20) : c,
+          back,
+          !!person && (i === 14 || !options.animate),
+        ),
+      );
       if (person && i !== 14 && options.animate) {
         const [u, v] = O(px, py);
         const hit = { x: u, y: v - 17, person };
@@ -668,24 +697,17 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             ? []
             : path.slice(0, door + 2),
         });
-        put(px, py, () => chair(px, py, shade(c, -20)));
       } else if (person) {
         const [u, v] = O(px, py);
         hits.push({ x: u, y: v - 17, person });
         put(px, py, (u, v) => {
           g.save();
-          if (i === 14) {
-            B(u - 12, v - 20, 25, 18, "#604661");
-            B(u - 12, v - 8, 25, 7, "#98728b");
-            R(u - 1, v - 1, 3, 4, ink);
-            R(u - 7, v + 2, 15, 2, ink);
-          }
           g.translate(u, v - (i === 14 ? 5 : 2));
           g.scale(s * 0.77, 0.77);
           actor(g, c, 0)({ i: person.look, x: 0, y: 0, path: [] });
           g.restore();
         });
-      } else put(px, py, () => chair(px, py, c));
+      }
     }
     put(x, y, (u, v) => {
       let w = s === 1 ? 1 : 1.55,
@@ -1077,9 +1099,9 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           }
         }
         const exits = edges.map((e) => [e, clearance(e)]);
-        search: for (let d = distances.length - 1; d > 0; d--) {
+        function findPair(d) {
           const bucket = distances[d];
-          if (!bucket) continue;
+          if (!bucket) return;
           for (let j = 0; j < bucket.length; j += 2) {
             const desks = [candidates[bucket[j]], candidates[bucket[j + 1]]];
             const taken = new Set(desks.flatMap((c) => [c.n, c.b, c.seat]));
@@ -1097,9 +1119,32 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             desks.sort(
               (a, b) => fx(b.seat) - fy(b.seat) - (fx(a.seat) - fy(a.seat)),
             );
-            candidates = desks;
-            pairs.push({ doors: [exit[0]], gap: 0 });
-            break search;
+            const [left, right] = desks.map((c) => fx(c.seat) - fy(c.seat));
+            if (left - right < 2) continue;
+            return { desks, door: exit[0] };
+          }
+        }
+        // Two solver cells equal one planner tile. Keep at least two tiles
+        // between seats when possible, and avoid overlapping projected sprites.
+        const lengths = Object.keys(distances)
+          .map(Number)
+          .filter((d) => d > 0)
+          .reverse();
+        const maximum = lengths.find((d) => findPair(d));
+        if (maximum) {
+          const target = Math.min(
+            Math.sqrt(maximum),
+            Math.max(4, Math.sqrt(maximum) - 6),
+          );
+          const error = (d) => Math.abs(Math.sqrt(d) - target);
+          for (const d of lengths
+            .filter((d) => d <= maximum)
+            .sort((a, b) => error(a) - error(b))) {
+            const pair = findPair(d);
+            if (!pair) continue;
+            candidates = pair.desks;
+            pairs.push({ doors: [pair.door], gap: 0 });
+            break;
           }
         }
       } else {
@@ -1197,7 +1242,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
                     chair(x + 0.5, y - 0.5, colors[i]),
                   );
                   put(x + 2.5, y + 1.5, () =>
-                    chair(x + 2.5, y + 1.5, colors[i]),
+                    chair(x + 2.5, y + 1.5, colors[i], "+y"),
                   );
                 },
               )
@@ -1504,7 +1549,9 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
         table(x + 0.35, y + 1.5, 3.7, 1.7);
         for (let j of [1, 2.3, 3.5])
           for (let b of [0.9, 3.9])
-            put(x + j, y + b, () => chair(x + j, y + b, c));
+            put(x + j, y + b, () =>
+              chair(x + j, y + b, c, b > 2 ? "+y" : "-y"),
+            );
         return;
       }
       if (t === 13 || t === 1) {
@@ -1599,7 +1646,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           attendance = attendees.indexOf(person.id);
         const sx = a,
           sy = b + 1;
-        put(sx, sy, () => chair(sx, sy, shade(c, -10)));
+        put(sx, sy, () => chair(sx, sy, shade(c, -10), "+y"));
         if (attendance >= 0) continue;
         const start = Math.floor(sx) + 24 * Math.floor(sy);
         const route = [start, start + 24];
@@ -1643,7 +1690,8 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     glass(0, 19, 8, 5);
     table(1.8, 20.65, 4.6, 1.55);
     for (let a of [2.2, 3.45, 4.7, 5.95])
-      for (let b of [20.06, 22.88]) put(a, b, () => chair(a, b, "#54817e"));
+      for (let b of [20.06, 22.88])
+        put(a, b, () => chair(a, b, "#54817e", b > 21 ? "+y" : "-y"));
     tree(0.6, 23.3);
     tree(7.4, 19.75);
     floorRoom(9, 19, 6, 5, "#f5d9a6");
@@ -1825,7 +1873,9 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       g.clearRect(0, 0, C.width, C.height);
       g.drawImage(base, 0, 0);
       q = objects.slice();
+      seated.clear();
       for (const w of motion.walkers) {
+        if (!w.moving) seated.add(seatKey(w.x, w.y));
         put(w.x, w.y, (u, v) => {
           g.save();
           g.translate(u, v - (w.moving ? 2 : 5));

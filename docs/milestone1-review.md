@@ -6,7 +6,7 @@
 
 - AC006 passed. The fifth employee appears in the full roster and department count while four named representatives remain visible in the overview. Appearance, seating, department membership and the language selection survived restart.
 - AC078 navigation passed in English and Korean. The owner decides whether to accept the visual direction. Review layout legibility, office movement, sidebar placement and chat discoverability. The comparison covers both reference generations at 1440 × 900 with default zoom. The matched study uses 47 employees and two executive characters. The original grid comparison uses eight departments and 19 employees. No sample activity was imported into the live company.
-- Seven Rust tests and twelve Node tests passed. The Windows suite blocks and checks for external web requests during tested flows. No model calls were needed. It exercises invalid and stale floor plan rejection, rollback, restart, the 55-employee fixture, 32-person capacity, meetings, notes, attachment bytes, conversation isolation and simulated microphone playback. Physical microphone permission and recording remain a device check. The app has no live AI execution or message delivery in this milestone.
+- Seven Rust tests and thirteen Node tests passed. The Windows suite blocks and checks for external web requests during tested flows. No model calls were needed. It exercises invalid and stale floor plan rejection, rollback, restart, the 55-employee fixture, 32-person capacity, meetings, notes, attachment bytes, conversation isolation and simulated microphone playback. Physical microphone permission and recording remain a device check. The app has no live AI execution or message delivery in this milestone.
 - Checked both languages at 900 × 640, 1280 × 720 and 1920 × 1080 in addition to the review viewport. A rack partially obscured a seated engineer. The renderer now checks projected clearance for tall props and adjusts signs around seated employees. Custom layouts still need visual judgment.
 - A separate private SQLite snapshot opened twice with the roster and employee inspector. Its database hash stayed identical. No screenshots or traces were taken of that copy. The temporary database was removed.
 
@@ -22,9 +22,9 @@ Windows debug build B347CECFF8FC, sampled immediately before the compatibility a
 
 ## Evidence and reproduction
 
-- Executable SHA-256 AB66BFA3559925CDA23DC94E1CA371B0509384BBA4CAEE33667EED742FFBB11C.
+- Executable SHA-256 3DCA497B24862F0A421072C2E2DAC89B6014DA71C75EA034DCF23519D6CD7A6D.
 - Original HTML SHA-256 9b47b8269a2d5426c7f2e8ae17a32e9eae2edc77b345893116df5a4b28026712. The isometric reference fingerprint is recorded below.
-- Both test-results/company-GpUc8s/before.json and after.json have SHA-256 416EB42291EE6AF7A621C4ECF2FB847A2469CE7DEA8B41018178355D1C7208F8. Native interaction traces are stored under test-results as trace-*.zip. Open them locally with the Playwright trace viewer.
+- Both test-results/company-5qoAZI/before.json and after.json have SHA-256 416EB42291EE6AF7A621C4ECF2FB847A2469CE7DEA8B41018178355D1C7208F8. Native interaction traces are stored under test-results as trace-*.zip. Open them locally with the Playwright trace viewer.
 - Build on Windows with the locked dependencies, WebView2, MSVC and Playwright Chromium. Close the development executable before rebuilding. The optional profiler uses Windows GPU performance counters. Preserve the current report before regenerating.
 
 ~~~powershell
@@ -82,11 +82,11 @@ The isolated native test checks recipient isolation, drafts, Korean text, attach
 
 ## Milestone1 follow-up for owner review
 
-- A new company starts with Engineering, Marketing & Growth, Research, Design and Finance. The default first floor uses the saved arrangement with Finance above Design, Research next to Engineering and Marketing on the right. The executive desk pair maximizes floor distance while keeping both seats reachable. Empty floor clears rooms and decor in the draft while preserving the roster, required stations and first-floor executive suite.
+- A new company starts with Engineering, Marketing & Growth, Research, Design and Finance. The default first floor uses the saved arrangement with Finance above Design, Research next to Engineering and Marketing on the right. Executive seats target three planner tiles below the maximum reachable separation, keeping two tiles between them where possible. Empty floor clears rooms and decor in the draft while preserving the roster, required stations and first-floor executive suite.
 - Search by room name and sort by name, tile count or staffing. Token usage remains unrecorded in the offline build. Departments, meeting rooms and creative rooms need two accessible entrances on different sides. Their centers must be at least √2.5 tiles apart to keep them away from the same corner. The solver prefers cutaway sides and checks both routes. Desk counts depend on room size and staffing, while up to four employees appear per department on the overview.
 - Department presets have one name field in the current language. Built-in translations follow the language switch. Custom names are kept as entered.
 - Use the checkmark to finish placing an item within the draft. Apply saves the whole plan. Try dragging a furnishing and moving each station. Check that the original tile clears, rotation stays intact and blocked moves leave the draft unchanged. Start a new department and erase its first tile. Existing rooms still retain at least four tiles.
-- Compare all 60 appearances across three pages in the executive and employee pickers. Check the executive desks, rug, couch, sideboard and bookcase at normal window size.
+- Compare all 60 appearances across three pages in the executive and employee pickers. Verify chairs face their desks and fade only while occupied. Check the executive desks, rug, couch, sideboard and bookcase at normal window size.
 - SQLite schema 8 preserves former employee identities outside the active roster. The migration keeps existing IDs and takes a backup before updating an existing office. Earlier build measurements apply to their recorded builds.
 
 - Select an employee and open Profile to edit their name, role or appearance, or fire them after confirmation. The role list combines presets with titles used by the same department. Firing ends a solo meeting or removes that participant from a group. Former employees retain their memo attribution and read-only conversations. This milestone has no connected employee runtime or grants. Transfers, standby and broader offboarding remain in milestone6.
