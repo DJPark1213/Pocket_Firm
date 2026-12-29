@@ -214,3 +214,20 @@ fn checked_paste_only_commits_after_matching_metadata() {
     assert_eq!(platform::read(OpenRouter, &id).unwrap(), FAKE);
     change(&mut db, OpenRouter, None).unwrap();
 }
+
+#[test]
+fn lifecycle_uses_provider_and_exact_model_ids() {
+    assert!(model_status::deprecated(OpenAI, "gpt-4o"));
+    assert!(model_status::deprecated(OpenRouter, "openai/gpt-4.1:batch"));
+    assert!(model_status::deprecated(
+        Anthropic,
+        "claude-opus-4-5-20251101"
+    ));
+    assert!(model_status::deprecated(Google, "gemini-2.5-flash"));
+    assert!(!model_status::deprecated(Google, "gemini-2.5-flash-lite"));
+    assert!(!model_status::deprecated(OpenRouter, "other/gpt-4o"));
+    let items=metadata(OpenRouter,FAKE,|_,path,_|Ok(if path=="/api/v1/key" {json!({"data":{}})}else{json!({"data":[{"id":"one","expiration_date":"2027-04-01"},{"id":"two","deprecated":true},{"id":"three","expiration_date":null}]})}.to_string().into_bytes())).unwrap();
+    assert_eq!(items[0]["deprecated"], true);
+    assert!(items.contains(&json!({"id":"two","deprecated":true})));
+    assert!(items.contains(&json!("three")));
+}

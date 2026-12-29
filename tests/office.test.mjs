@@ -1382,6 +1382,12 @@ test("provider settings save and remove an isolated Windows key across restart",
     async (p) => {
       await click(p, "Office settings");
       await click(p, "Systems");
+      const picker=p.locator(".modelPicker");
+      await picker.locator("summary").click();
+      await click(picker,"None");
+      await click(p,"Set default");
+      await p.getByRole("button",{name:"Set default",exact:true}).evaluate(el=>el.blur());
+      assert.equal(await picker.locator("summary").innerText(),"None");
       for (const company of [
         "OpenAI",
         "Anthropic",

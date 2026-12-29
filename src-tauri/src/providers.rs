@@ -1,3 +1,5 @@
+#[path = "model_status.rs"]
+mod model_status;
 use rusqlite::{params, Connection, OptionalExtension};
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -138,7 +140,14 @@ fn list(db: &Connection) -> Result<Value> {
         let entries: Vec<Value> = serde_json::from_str(&models).map_err(|_| "storage")?;
         let mut catalog = Vec::new();
         let mut prices = serde_json::Map::new();
+        let mut retired = Vec::new();
         for entry in &entries {
+            if let Some(id) = entry.as_str().or_else(|| entry["id"].as_str()) {
+                if model_status::deprecated(p, id) || model_status::flagged(entry) {
+                    retired.push(id);
+                    continue;
+                }
+            }
             if let Some(model) = entry.as_str() {
                 catalog.push(model);
             } else if let Some(model) = entry["id"].as_str() {
@@ -146,7 +155,7 @@ fn list(db: &Connection) -> Result<Value> {
                 prices.insert(model.to_owned(), entry["rates"].clone());
             }
         }
-        rows.push(json!({"provider":name,"health":health,"checked":checked,"models":catalog,"prices":prices,"employees":employees,"assignments":assignments}));
+        rows.push(json!({"provider":name,"health":health,"checked":checked,"models":catalog,"prices":prices,"retired":retired,"employees":employees,"assignments":assignments}));
     }
     let default=db.query_row("SELECT c.provider,f.model FROM runtime_settings s JOIN model_profiles f ON f.id=s.default_profile JOIN provider_connections c ON c.id=f.connection_id",[],|r|Ok(json!({"provider":r.get::<_,String>(0)?,"model":r.get::<_,String>(1)?}))).optional().map_err(storage)?;
     Ok(json!({"connections":rows,"defaultModel":default}))
@@ -238,6 +247,7 @@ fn metadata(
         Provider::Google | Provider::Typesafe => ("models", "name"),
         _ => ("data", "id"),
     };
+    let mut retired = std::collections::HashSet::new();
     let mut prices = std::collections::HashMap::new();
     let mut models: Vec<_> = data[collection]
         .as_array()
@@ -245,6 +255,9 @@ fn metadata(
         .iter()
         .filter_map(|m| {
             let id = m[field].as_str()?;
+            if model_status::flagged(m) {
+                retired.insert(id.strip_prefix("models/").unwrap_or(id));
+            }
             if p == Provider::OpenRouter {
                 let rate = |field: &str| {
                     let v = &m["pricing"][field];
@@ -277,9 +290,15 @@ fn metadata(
     }
     Ok(models
         .into_iter()
-        .map(|id| match prices.get(id.as_str()) {
-            Some(rates) => json!({"id":id,"rates":rates}),
-            None => Value::String(id),
+        .map(|id| {
+            if retired.contains(id.as_str()) {
+                json!({"id":id,"deprecated":true})
+            } else {
+                match prices.get(id.as_str()) {
+                    Some(rates) => json!({"id":id,"rates":rates}),
+                    None => Value::String(id),
+                }
+            }
         })
         .collect())
 }
@@ -308,13 +327,16 @@ fn check(
 }
 
 fn set_default(db: &mut Connection, p: Provider, model: &str) -> Result<()> {
-    if matches!(p, Provider::Typesafe) || model.to_ascii_lowercase().starts_with("typesafe/jev") {
+    if model_status::deprecated(p, model)
+        || matches!(p, Provider::Typesafe)
+        || model.to_ascii_lowercase().starts_with("typesafe/jev")
+    {
         return Err("model");
     }
     let tx = db
         .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
         .map_err(storage)?;
-    let id:i64=tx.query_row("SELECT id FROM provider_connections WHERE alias=?1 AND provider=?1 AND enabled=1 AND health='verified' AND EXISTS(SELECT 1 FROM json_each(catalog) WHERE CASE WHEN type='object' THEN json_extract(value,'$.id') ELSE value END=?2)",params![p.name(),model],|r|r.get(0)).optional().map_err(storage)?.ok_or("model")?;
+    let id:i64=tx.query_row("SELECT id FROM provider_connections WHERE alias=?1 AND provider=?1 AND enabled=1 AND health='verified' AND EXISTS(SELECT 1 FROM json_each(catalog) WHERE CASE WHEN type='object' THEN CASE WHEN coalesce(json_extract(value,'$.deprecated'),0)=0 THEN json_extract(value,'$.id') END ELSE value END=?2)",params![p.name(),model],|r|r.get(0)).optional().map_err(storage)?.ok_or("model")?;
     platform::read(p, &reference(&tx, p)?.ok_or("missing")?)?;
     tx.execute(
         "INSERT OR IGNORE INTO model_profiles(connection_id,model) VALUES(?,?)",

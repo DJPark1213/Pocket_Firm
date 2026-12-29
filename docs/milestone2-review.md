@@ -60,3 +60,11 @@ The internal Rust contract defines fixed profiles, request scope, supported sett
 Add key and Replace key accept manual entry. Check & save requests metadata from the selected host before storing a replacement. Save key is offline. No environment file import. The app clears the submitted field but does not alter the system clipboard.
 
 Seven filtered Rust tests (inference::tests and providers::tests) and two isolated desktop tests (provider key lifecycle and sidebar width) passed. Tested with synthetic keys and controlled metadata. No live credentials, external provider calls or charges. Live access remains unverified.
+
+### Provider picker follow-up · 2026-12-29
+
+The picker accepts None even without a verified catalog. It filters provider retirement flags and known model IDs from both cached and refreshed catalogs, and checks eligibility again on save. Review exact IDs against [OpenAI](https://developers.openai.com/api/docs/deprecations), [Anthropic](https://platform.claude.com/docs/en/about-claude/model-deprecations) and [Google](https://ai.google.dev/gemini-api/docs/deprecations) when refreshing the list.
+
+The reference rates in src/modelRates.ts come from the six linked provider pages in that file. The public [OpenRouter catalog](https://openrouter.ai/api/v1/models) supplies fallback gateway rates and announced expirations. Prefer verified catalog rates. Keep unpriced or variable units unknown. Refresh both snapshots before relying on them for future comparisons. These estimates never enable spending.
+
+Seven provider backend tests and two isolated desktop tests passed. A separate synthetic UI check verified rate columns, key rejection and tooltips. No user credentials were used for external requests.

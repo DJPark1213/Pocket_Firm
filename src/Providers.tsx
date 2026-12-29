@@ -1,3 +1,4 @@
+import { lookup } from "./modelRates";
 import { invoke } from "@tauri-apps/api/core";
 import { useState, useEffect, useRef } from "react";
 import "./providers.css";
@@ -19,6 +20,7 @@ type Rates = {
   request: number | null;
 };
 type Connection = {
+  retired?: string[];
   prices?: Record<string, Rates>;
   provider: Provider;
   health: string;
@@ -150,9 +152,9 @@ export default function Providers({ ko }: { ko: boolean }) {
     }
   }
   const price = ({ provider, model }: Choice) => {
-    const r = data?.connections.find((c) => c.provider === provider)?.prices?.[
-      model
-    ];
+    const fetched = data?.connections.find((c) => c.provider === provider)
+      ?.prices?.[model];
+    const r = fetched ?? lookup(provider, model);
     if (!r) return l("Price unavailable", "가격 정보 없음");
     const usd = (n: number | null, multiplier = 1) =>
       n == null
@@ -169,9 +171,23 @@ export default function Providers({ ko }: { ko: boolean }) {
       r.request != null && r.request > 0
         ? usd(r.request) + l("/request", "/요청")
         : "";
+    const long = "long" in r && Array.isArray(r.long) ? r.long : undefined;
+    const extra = long
+      ? l("Long context", "긴 컨텍스트") +
+        " · " +
+        usd(long[0]) +
+        " / " +
+        usd(long[1])
+      : "";
+    const source = fetched
+      ? l("Last provider check", "최근 제공자 확인")
+      : l("Standard text rates · 2026-12-29", "표준 텍스트 요금 · 2026-12-29");
     return (
-      [tokens, perRequest].filter(Boolean).join(" + ") ||
-      l("Price unavailable", "가격 정보 없음")
+      <span title={[source, extra].filter(Boolean).join(" · ")}>
+        {[tokens, perRequest].filter(Boolean).join(" + ") ||
+          l("Price unavailable", "가격 정보 없음")}
+        {long ? "*" : ""}
+      </span>
     );
   };
   const current = data?.defaultModel;
@@ -491,10 +507,12 @@ export default function Providers({ ko }: { ko: boolean }) {
       </div>{" "}
       {selected === "typesafe" ? (
         <small>
+          Jev ·{" "}
           {l(
-            "Decision processing is off. Connecting a key does not activate Jev.",
-            "판단 처리는 꺼져 있습니다. 키를 연결해도 Jev는 활성화되지 않습니다.",
-          )}
+            "Standard input / output per 1M tokens",
+            "표준 입력 / 출력 요금 (토큰 100만 개당)",
+          )}{" "}
+          · {price({ provider: "typesafe", model: "jev-latest" })}
         </small>
       ) : (
         <>
@@ -502,72 +520,97 @@ export default function Providers({ ko }: { ko: boolean }) {
           {current && (
             <p>
               {names[current.provider]} · {current.model}{" "}
-              {!active && l("(Unavailable)", "(사용 불가)")}
+              {!active &&
+                (data?.connections
+                  .find((c) => c.provider === current.provider)
+                  ?.retired?.includes(current.model)
+                  ? l(
+                      "(Deprecated · choose a replacement)",
+                      "(지원 종료 예정 또는 종료됨 · 다른 모델을 선택하세요)",
+                    )
+                  : l("(Unavailable)", "(사용 불가)"))}
             </p>
           )}
-          {models.length > 0 ? (
-            <>
-              <details
-                className="modelPicker"
-                onKeyDown={(e) => {
-                  if (e.key === "Escape") {
-                    e.currentTarget.open = false;
-                    e.currentTarget.querySelector("summary")?.focus();
-                  }
+
+          <details
+            className="modelPicker"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") {
+                e.currentTarget.open = false;
+                e.currentTarget.querySelector("summary")?.focus();
+              }
+            }}
+          >
+            <summary aria-label={l("Model", "모델")}>
+              {choice === "none" || (!choice && !current) ? (
+                <span>{l("None", "없음")}</span>
+              ) : choice && models[Number(choice)] ? (
+                <>
+                  <span>
+                    {names[models[Number(choice)].provider]} ·{" "}
+                    {models[Number(choice)].model}
+                  </span>
+                  <strong>{price(models[Number(choice)])}</strong>
+                </>
+              ) : (
+                <span>{l("Choose a model", "모델 선택")}</span>
+              )}
+            </summary>
+            <div className="modelMenu">
+              <small>
+                {l(
+                  "Input / output · USD per 1M tokens",
+                  "입력 / 출력 · 토큰 100만 개당 USD",
+                )}
+              </small>
+              <button
+                type="button"
+                disabled={busy}
+                aria-pressed={choice === "none" || (!choice && !current)}
+                onClick={(e) => {
+                  choose("none");
+                  const picker = e.currentTarget.closest("details")!;
+                  picker.open = false;
+                  picker.querySelector("summary")?.focus();
                 }}
               >
-                <summary aria-label={l("Model", "모델")}>
-                  {choice && models[Number(choice)] ? (
-                    <>
-                      <span>
-                        {names[models[Number(choice)].provider]} ·{" "}
-                        {models[Number(choice)].model}
-                      </span>
-                      <strong>{price(models[Number(choice)])}</strong>
-                    </>
-                  ) : (
-                    <span>{l("Choose a model", "모델 선택")}</span>
-                  )}
-                </summary>
-                <div className="modelMenu">
-                  <small>
-                    {l(
-                      "Input / output · USD per 1M tokens",
-                      "입력 / 출력 · 토큰 100만 개당 USD",
-                    )}
-                  </small>
-                  {models.map((m, i) => (
-                    <button
-                      key={m.provider + ":" + m.model}
-                      type="button"
-                      disabled={busy}
-                      aria-pressed={choice === String(i)}
-                      onClick={(e) => {
-                        const picker = e.currentTarget.closest("details")!;
-                        choose(String(i));
-                        picker.open = false;
-                        picker.querySelector("summary")?.focus();
-                      }}
-                    >
-                      <span>
-                        {m.model}
-                        <small>{names[m.provider]}</small>
-                      </span>
-                      <strong>{price(m)}</strong>
-                    </button>
-                  ))}
-                </div>
-              </details>
-              <button
-                disabled={busy || !choice}
-                onClick={() =>
-                  run({ kind: "defaultModel", ...models[Number(choice)] })
-                }
-              >
-                {l("Set default", "기본값 지정")}
+                {l("None", "없음")}
               </button>
-            </>
-          ) : (
+              {models.map((m, i) => (
+                <button
+                  key={m.provider + ":" + m.model}
+                  type="button"
+                  disabled={busy}
+                  aria-pressed={choice === String(i)}
+                  onClick={(e) => {
+                    const picker = e.currentTarget.closest("details")!;
+                    choose(String(i));
+                    picker.open = false;
+                    picker.querySelector("summary")?.focus();
+                  }}
+                >
+                  <span>
+                    {m.model}
+                    <small>{names[m.provider]}</small>
+                  </span>
+                  <strong>{price(m)}</strong>
+                </button>
+              ))}
+            </div>
+          </details>
+          <button
+            disabled={busy || !choice}
+            onClick={() =>
+              run(
+                choice === "none"
+                  ? { kind: "clearDefault" }
+                  : { kind: "defaultModel", ...models[Number(choice)] },
+              )
+            }
+          >
+            {l("Set default", "기본값 지정")}
+          </button>
+          {models.length === 0 && (
             <p>
               {family &&
               available.some(
@@ -584,20 +627,6 @@ export default function Providers({ ko }: { ko: boolean }) {
                   )}
             </p>
           )}
-          {current && (
-            <button
-              disabled={busy}
-              onClick={() => run({ kind: "clearDefault" })}
-            >
-              {l("Clear default", "기본값 해제")}
-            </button>
-          )}
-          <small>
-            {l(
-              "Model access and task capabilities require separate verification. Execution is off.",
-              "모델 접근과 작업 기능은 별도 검증이 필요합니다. 실행은 비활성 상태입니다.",
-            )}
-          </small>
         </>
       )}
     </div>
