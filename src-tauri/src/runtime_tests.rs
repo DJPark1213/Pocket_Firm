@@ -67,7 +67,7 @@ fn migrate_v8_and_restart() {
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        9
+        10
     );
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 2);
     drop(db);

@@ -1335,3 +1335,53 @@ test("runtime drafts stay offline across restart and archive", async () => {
     await shot(p, "runtime-history-ko");
   }, root);
 });
+
+test("provider settings save and remove an isolated Windows key across restart", async () => {
+  const root = await mkdtemp(join(output, "providers-"));
+  const fake = "test-only-no-live-credential-2048";
+  const click = (p, name) =>
+    p.getByRole("button", { name, exact: true }).click();
+  await start(
+    async (p) => {
+      await click(p, "Office settings");
+      await click(p, "Systems");
+      await click(p, "OpenAI Add key");
+      const key = p.locator(".providers input");
+      assert.equal(await key.getAttribute("type"), "password");
+      await key.fill("bad key");
+      await click(p, "Save key");
+      await p.locator(".providers [role=status]").waitFor();
+      assert.equal(await key.inputValue(), "");
+      await key.fill(fake);
+      await click(p, "Save key");
+      await p.getByText(/Key saved/).waitFor();
+      assert.equal(await p.locator(".providers input").count(), 0);
+      assert.ok(!(await p.locator("body").innerText()).includes(fake));
+      await shot(p, "provider-settings");
+      await click(p, "한국어");
+      await p.getByText("English", { exact: true }).waitFor();
+    },
+    root,
+    false,
+    false,
+  );
+  assert.ok(
+    !(await readFile(join(root, "office.db"))).includes(Buffer.from(fake)),
+  );
+  await start(
+    async (p) => {
+      await click(p, "사무실 설정");
+      await click(p, "시스템");
+      await p.getByText(/키 저장됨/).waitFor();
+      await click(p, "연결 해제");
+      await click(p, "키 삭제");
+      await p
+        .getByRole("button", { name: "OpenAI 키 추가", exact: true })
+        .waitFor();
+      assert.equal(await p.locator(".providers article").count(), 3);
+    },
+    root,
+    false,
+    false,
+  );
+});

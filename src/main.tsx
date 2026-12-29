@@ -1,3 +1,4 @@
+import Providers from "./Providers";
 import { useViewport } from "./Viewport";
 import { Roles, roleLabel } from "./Roles";
 import { Tabs, Owner, Workspace, History } from "./Workspace";
@@ -712,14 +713,18 @@ function App() {
                 ).map((text, i) => (
                   <details key={text} open={!i}>
                     <summary>{text}</summary>
-                    <p>
-                      {tab === 2 && i === 0
-                        ? l("SQLite on this device", "이 기기의 SQLite")
-                        : l(
-                            "Configuration unavailable in this build.",
-                            "현재 버전에서 설정할 수 없습니다.",
-                          )}
-                    </p>
+                    {tab === 1 && i === 0 ? (
+                      <Providers ko={ko} />
+                    ) : (
+                      <p>
+                        {tab === 2 && i === 0
+                          ? l("SQLite on this device", "이 기기의 SQLite")
+                          : l(
+                              "Configuration unavailable in this build.",
+                              "현재 버전에서 설정할 수 없습니다.",
+                            )}
+                      </p>
+                    )}
                   </details>
                 ))}
               </>
@@ -737,8 +742,8 @@ function App() {
                 {action(l("Save settings", "설정 저장"))}
                 <article>
                   {l(
-                    "This computer stores your office in SQLite. AI and external connections are unavailable in this build.",
-                    "이 컴퓨터의 SQLite에 사무실을 저장합니다. 현재 버전은 AI와 외부 연결을 지원하지 않습니다.",
+                    "This computer stores your office in SQLite. Manage API keys under Systems. AI execution is off.",
+                    "이 컴퓨터의 SQLite에 사무실을 저장합니다. 시스템에서 API 키를 관리하세요. AI 실행은 비활성 상태입니다.",
                   )}
                 </article>
               </form>

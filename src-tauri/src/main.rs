@@ -1,5 +1,6 @@
 #![windows_subsystem = "windows"]
 mod chat;
+mod providers;
 mod runtime;
 mod store;
 #[tauri::command]
@@ -67,7 +68,8 @@ fn main() {
             office,
             conversation,
             material,
-            runtime
+            runtime,
+            providers::providers
         ])
         .run(tauri::generate_context!())
         .expect("Unable to start Pocket Firm");

@@ -1,0 +1,122 @@
+use super::*;
+use Provider::*;
+
+const FAKE: &str = "pf-only-synthetic-test-credential";
+#[test]
+fn fixed_hosts_metadata_only() {
+    assert_eq!(OpenAI.host(), "api.openai.com");
+    assert_eq!(OpenRouter.host(), "openrouter.ai");
+    assert_eq!(Anthropic.host(), "api.anthropic.com");
+    assert!(serde_json::from_str::<Request>(
+        r#"{"kind":"check","provider":"openai","url":"other"}"#
+    )
+    .is_err());
+    for key in ["", "abc", "longenough\r\nheader", "space in credential"] {
+        assert_eq!(validate(key), Err("format"))
+    }
+    let paths = std::cell::RefCell::new(Vec::new());
+    for p in [OpenRouter, OpenAI, Anthropic] {
+        let results=metadata(p,FAKE,|_,path,key|{
+ paths.borrow_mut().push(path.to_owned());
+ if path=="/api/v1/key"{return Ok(br#"{"data":{"label":"ignored"}}"#.to_vec())}
+ Ok(json!({"data":[{"id":"chat-test"},{"id":"chat-test"},{"id":key},{"id":"with spaces"}]}).to_string().into_bytes())
+ }).unwrap();
+        assert_eq!(results, ["chat-test"]);
+    }
+    assert_eq!(
+        *paths.borrow(),
+        [
+            "/api/v1/key",
+            "/api/v1/models",
+            "/v1/models",
+            "/v1/models?limit=1000"
+        ]
+    );
+    assert_eq!(
+        metadata(OpenRouter, FAKE, |_, _, _| Err("invalid")),
+        Err("invalid")
+    );
+    assert_eq!(
+        metadata(Anthropic, FAKE, |_, _, _| Ok(b"{}".to_vec())),
+        Err("response")
+    );
+}
+
+#[test]
+fn v9_catalog_upgrade() {
+    let dir = std::env::temp_dir().join(format!("pf-v9-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let file = dir.join("office.db");
+    let db = Connection::open(&file).unwrap();
+    db.execute_batch(include_str!("schema.sql")).unwrap();
+    db.execute_batch(include_str!("runtime.sql")).unwrap();
+    db.execute_batch("INSERT INTO provider_connections(alias,provider) VALUES('openai','openai');INSERT INTO model_profiles(connection_id,model) VALUES(1,'example');").unwrap();
+    drop(db);
+    let db = crate::store::open(&file).unwrap();
+    assert_eq!(
+        db.query_row("SELECT model FROM model_profiles", [], |r| r
+            .get::<_, String>(0))
+            .unwrap(),
+        "example"
+    );
+    assert_eq!(
+        db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .unwrap(),
+        10
+    );
+    drop(db);
+    for entry in std::fs::read_dir(&dir).unwrap() {
+        std::fs::remove_file(entry.unwrap().path()).unwrap();
+    }
+    std::fs::remove_dir(dir).unwrap();
+}
+
+#[test]
+#[cfg(windows)]
+fn windows_vault_and_late_check() {
+    let store = Arc::new(Mutex::new(
+        crate::store::open(std::path::Path::new(":memory:")).unwrap(),
+    ));
+    let old = {
+        let mut db = store.lock().unwrap();
+        change(&mut db, OpenAI, Some(FAKE)).unwrap();
+        let id = reference(&db, OpenAI).unwrap().unwrap();
+        assert_eq!(platform::read(OpenAI, &id).unwrap(), FAKE);
+        assert_eq!(platform::read(Anthropic, &id), Err("missing"));
+        assert!(!list(&db).unwrap().to_string().contains(FAKE));
+        assert_eq!(set_default(&mut db, OpenAI, "chat-test"), Err("model"));
+        id
+    };
+    let verified = check(&store, OpenAI, |_, _, _| {
+        Ok(br#"{"data":[{"id":"chat-test"}]}"#.to_vec())
+    })
+    .unwrap();
+    assert_eq!(verified["connections"][1]["health"], "verified");
+    set_default(&mut store.lock().unwrap(), OpenAI, "chat-test").unwrap();
+    let late = check(&store, OpenAI, |_, _, _| {
+        change(
+            &mut store.lock().unwrap(),
+            OpenAI,
+            Some("replacement-test-only"),
+        )
+        .unwrap();
+        Ok(br#"{"data":[{"id":"wrong"}]}"#.to_vec())
+    });
+    assert_eq!(late, Err("stale"));
+    assert_eq!(platform::read(OpenAI, &old), Err("missing"));
+    let denied = check(&store, OpenAI, |_, _, _| Err("invalid")).unwrap();
+    assert_eq!(denied["connections"][1]["health"], "invalid");
+    let mut db = store.lock().unwrap();
+    let id = reference(&db, OpenAI).unwrap().unwrap();
+    change(&mut db, OpenAI, None).unwrap();
+    assert_eq!(platform::read(OpenAI, &id), Err("missing"));
+    let final_state = list(&db).unwrap();
+    assert_eq!(final_state["connections"][1]["health"], "disconnected");
+    assert_eq!(final_state["defaultModel"]["model"], "chat-test");
+    assert_eq!(
+        db.query_row("SELECT count(*) FROM api_attempts", [], |r| r
+            .get::<_, i64>(0))
+            .unwrap(),
+        0
+    );
+}

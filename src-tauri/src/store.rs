@@ -83,14 +83,14 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
     let mut db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 9 {
+    if version > 10 {
         return Err(rusqlite::Error::InvalidQuery);
     }
-    if version < 9 {
+    if version < 10 {
         if existing {
             let mut backup =
                 path.with_extension(format!("before-layout-{}.db", std::process::id()));
-            if version == 8 || backup.exists() {
+            if version >= 8 || backup.exists() {
                 let nonce = std::time::SystemTime::now()
                     .duration_since(std::time::UNIX_EPOCH)
                     .unwrap_or_default()
@@ -144,7 +144,10 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
         if version < 8 {
             tx.execute_batch("ALTER TABLE employee ADD COLUMN retired INTEGER NOT NULL DEFAULT 0 CHECK(retired IN (0,1)); PRAGMA user_version=8;")?;
         }
-        tx.execute_batch(include_str!("runtime.sql"))?;
+        if version < 9 {
+            tx.execute_batch(include_str!("runtime.sql"))?;
+        }
+        tx.execute_batch(include_str!("providers.sql"))?;
         if furnished && version == 0 {
             for (slot, (name, theme)) in [
                 ("Engineering", 1),

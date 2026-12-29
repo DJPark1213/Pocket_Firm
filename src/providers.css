@@ -1,0 +1,33 @@
+.providers article {
+  background: #fffcfa;
+  border: 1px solid #e3d8dc;
+  padding: 12px;
+  margin: 10px 0;
+}
+.providers article div {
+  display: flex;
+  gap: 5px;
+  flex-wrap: wrap;
+  margin-top: 9px;
+}
+.providers small {
+  margin: 4px 0;
+  line-height: 1.4;
+}
+.providers button {
+  font-size: 12px;
+  padding: 6px 8px;
+}
+.providers p[role="status"] {
+  color: #96263f;
+}
+.providers label {
+  display: block;
+  margin-top: 10px;
+}
+.providers select {
+  max-width: 100%;
+}
+.providers input[type="password"]::-ms-reveal {
+  display: none;
+}

@@ -1,0 +1,240 @@
+use rusqlite::{params, Connection, OptionalExtension};
+use serde::Deserialize;
+use serde_json::{json, Value};
+use std::sync::{Arc, Mutex};
+
+#[cfg(windows)]
+#[path = "provider_windows.rs"]
+mod platform;
+#[cfg(not(windows))]
+mod platform {
+    use super::*;
+    pub fn read(_: Provider, _: &str) -> Result<String> {
+        Err("vault")
+    }
+    pub fn write(_: Provider, _: &str, _: &str) -> Result<()> {
+        Err("vault")
+    }
+    pub fn remove(_: Provider, _: &str) -> Result<()> {
+        Err("vault")
+    }
+    pub fn get(_: Provider, _: &str, _: &str) -> Result<Vec<u8>> {
+        Err("network")
+    }
+}
+
+type Result<T> = std::result::Result<T, &'static str>;
+type Storage = Arc<Mutex<Connection>>;
+fn storage(_: rusqlite::Error) -> &'static str {
+    "storage"
+}
+
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Provider {
+    OpenRouter,
+    OpenAI,
+    Anthropic,
+}
+impl Provider {
+    fn name(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "openrouter",
+            Self::OpenAI => "openai",
+            Self::Anthropic => "anthropic",
+        }
+    }
+    fn host(self) -> &'static str {
+        match self {
+            Self::OpenRouter => "openrouter.ai",
+            Self::OpenAI => "api.openai.com",
+            Self::Anthropic => "api.anthropic.com",
+        }
+    }
+}
+#[derive(Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", deny_unknown_fields)]
+pub enum Request {
+    List,
+    Save { provider: Provider, key: String },
+    Disconnect { provider: Provider },
+    Check { provider: Provider },
+    DefaultModel { provider: Provider, model: String },
+    ClearDefault,
+}
+
+fn validate(key: &str) -> Result<()> {
+    if !(12..=2048).contains(&key.len()) || !key.bytes().all(|b| b.is_ascii_graphic()) {
+        return Err("format");
+    }
+    Ok(())
+}
+
+fn reference(db: &Connection, p: Provider) -> Result<Option<String>> {
+    db.query_row("SELECT vault_ref FROM provider_connections WHERE alias=?1 AND provider=?1 AND vault_ref IS NOT NULL",[p.name()],|r|r.get(0)).optional().map_err(storage)
+}
+
+fn list(db: &Connection) -> Result<Value> {
+    let mut rows = vec![];
+    for p in [Provider::OpenRouter, Provider::OpenAI, Provider::Anthropic] {
+        let name = p.name();
+        let Some(id) = reference(db, p)? else {
+            rows.push(json!({"provider":name,"health":"disconnected","models":[]}));
+            continue;
+        };
+        let (mut health,checked,models,employees,assignments):(String,Option<i64>,String,i64,i64)=db.query_row(
+ "SELECT health,checked_at,catalog,
+ (SELECT count(*) FROM employee_models m JOIN model_profiles f ON f.id=m.profile_id JOIN employee e ON e.id=m.employee_id WHERE f.connection_id=c.id AND e.retired=0),
+ (SELECT count(DISTINCT s.assignment_id) FROM execution_sessions s JOIN model_profiles f ON f.id=s.profile_id WHERE f.connection_id=c.id AND s.status IN ('running','paused','interrupted'))
+ FROM provider_connections c WHERE c.alias=?",[name],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?,r.get(4)?))).map_err(storage)?;
+        if let Err(e) = platform::read(p, &id) {
+            health = e.to_owned();
+        }
+        let catalog: Vec<String> = serde_json::from_str(&models).map_err(|_| "storage")?;
+        rows.push(json!({"provider":name,"health":health,"checked":checked,"models":catalog,"employees":employees,"assignments":assignments}));
+    }
+    let default=db.query_row("SELECT c.provider,f.model FROM runtime_settings s JOIN model_profiles f ON f.id=s.default_profile JOIN provider_connections c ON c.id=f.connection_id",[],|r|Ok(json!({"provider":r.get::<_,String>(0)?,"model":r.get::<_,String>(1)?}))).optional().map_err(storage)?;
+    Ok(json!({"connections":rows,"defaultModel":default}))
+}
+
+fn change(db: &mut Connection, p: Provider, key: Option<&str>) -> Result<()> {
+    let tx = db
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(storage)?;
+    let old = reference(&tx, p)?;
+    if let Some(key) = key {
+        validate(key)?;
+        let id: String = tx
+            .query_row("SELECT lower(hex(randomblob(16)))", [], |r| r.get(0))
+            .map_err(storage)?;
+        let count=tx.execute("INSERT INTO provider_connections(alias,provider,vault_ref) VALUES(?1,?1,?2)
+ ON CONFLICT(alias) DO UPDATE SET vault_ref=excluded.vault_ref,enabled=0,health='unchecked',checked_at=NULL,catalog='[]'
+ WHERE provider=excluded.provider",params![p.name(),id]).map_err(storage)?;
+        if count != 1 {
+            return Err("storage");
+        }
+        platform::write(p, &id, key)?;
+        if tx.commit().is_err() {
+            platform::remove(p, &id)?;
+            return Err("storage");
+        }
+    } else {
+        tx.execute("UPDATE provider_connections SET enabled=0,vault_ref=NULL,health='disconnected',checked_at=NULL,catalog='[]' WHERE alias=?1 AND provider=?1",[p.name()]).map_err(storage)?;
+        tx.commit().map_err(storage)?;
+    }
+    if let Some(old) = old {
+        platform::remove(p, &old).map_err(|_| "cleanup")?
+    }
+    Ok(())
+}
+
+fn metadata(
+    p: Provider,
+    key: &str,
+    get: impl Fn(Provider, &str, &str) -> Result<Vec<u8>>,
+) -> Result<Vec<String>> {
+    validate(key)?;
+    let path = match p {
+        Provider::OpenRouter => {
+            let auth: Value =
+                serde_json::from_slice(&get(p, "/api/v1/key", key)?).map_err(|_| "response")?;
+            if !auth["data"].is_object() {
+                return Err("response");
+            }
+            "/api/v1/models"
+        }
+        Provider::Anthropic => "/v1/models?limit=1000",
+        Provider::OpenAI => "/v1/models",
+    };
+    let data: Value = serde_json::from_slice(&get(p, path, key)?).map_err(|_| "response")?;
+    let mut models: Vec<_> = data["data"]
+        .as_array()
+        .ok_or("response")?
+        .iter()
+        .filter_map(|m| m["id"].as_str())
+        .filter(|id| {
+            !id.is_empty()
+                && id.len() <= 200
+                && id.bytes().all(|b| b.is_ascii_graphic())
+                && !id.contains(key)
+        })
+        .take(5000)
+        .map(str::to_owned)
+        .collect();
+    models.sort();
+    models.dedup();
+    if models.is_empty() {
+        return Err("response");
+    }
+    Ok(models)
+}
+
+fn check(
+    storage_db: &Storage,
+    p: Provider,
+    get: impl Fn(Provider, &str, &str) -> Result<Vec<u8>>,
+) -> Result<Value> {
+    let id = {
+        let db = storage_db.lock().map_err(|_| "storage")?;
+        reference(&db, p)?.ok_or("missing")?
+    };
+    let key = platform::read(p, &id)?;
+    // No SQL lock during network access. A replaced or removed credential invalidates late responses.
+    let (health, models) = match metadata(p, &key, get) {
+        Ok(m) => ("verified", m),
+        Err(e) => (e, vec![]),
+    };
+    let db = storage_db.lock().map_err(|_| "storage")?;
+    let changed=db.execute("UPDATE provider_connections SET health=?,enabled=?,catalog=?,checked_at=unixepoch() WHERE provider=? AND vault_ref=?",params![health,health=="verified",json!(models).to_string(),p.name(),id]).map_err(storage)?;
+    if changed != 1 {
+        return Err("stale");
+    }
+    list(&db)
+}
+
+fn set_default(db: &mut Connection, p: Provider, model: &str) -> Result<()> {
+    let tx = db
+        .transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)
+        .map_err(storage)?;
+    let id:i64=tx.query_row("SELECT id FROM provider_connections WHERE alias=?1 AND provider=?1 AND enabled=1 AND health='verified' AND EXISTS(SELECT 1 FROM json_each(catalog) WHERE value=?2)",params![p.name(),model],|r|r.get(0)).optional().map_err(storage)?.ok_or("model")?;
+    platform::read(p, &reference(&tx, p)?.ok_or("missing")?)?;
+    tx.execute(
+        "INSERT OR IGNORE INTO model_profiles(connection_id,model) VALUES(?,?)",
+        params![id, model],
+    )
+    .map_err(storage)?;
+    tx.execute("UPDATE runtime_settings SET default_profile=(SELECT id FROM model_profiles WHERE connection_id=? AND model=? AND effort='') WHERE id=1",params![id,model]).map_err(storage)?;
+    tx.commit().map_err(storage)
+}
+
+#[tauri::command]
+pub async fn providers(request: Request, state: tauri::State<'_, crate::State>) -> Result<Value> {
+    let store = Arc::clone(&state.0);
+    tauri::async_runtime::spawn_blocking(move || {
+        if let Request::Check { provider } = request {
+            return check(&store, provider, platform::get);
+        }
+        let mut db = store.lock().map_err(|_| "storage")?;
+        match request {
+            Request::List => (),
+            Request::Save { provider, key } => change(&mut db, provider, Some(&key))?,
+            Request::Disconnect { provider } => change(&mut db, provider, None)?,
+            Request::DefaultModel { provider, model } => set_default(&mut db, provider, &model)?,
+            Request::ClearDefault => {
+                db.execute(
+                    "UPDATE runtime_settings SET default_profile=NULL WHERE id=1",
+                    [],
+                )
+                .map_err(storage)?;
+            }
+            Request::Check { .. } => unreachable!(),
+        }
+        list(&db)
+    })
+    .await
+    .map_err(|_| "worker")?
+}
+
+#[cfg(test)]
+#[path = "provider_tests.rs"]
+mod tests;

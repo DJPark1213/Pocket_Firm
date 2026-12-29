@@ -10,4 +10,6 @@ Pocket Firm is a Windows desktop app for managing a local company in a pixel-art
 
 **2.1 — Local runtime foundation.** Open Menu → Operations → Assignments to save a draft for an existing employee, inspect its history or archive it. Drafts stay offline. [Review notes](docs/milestone2-review.md)
 
+**2.2 — Provider settings.** Settings → Systems → AI providers supports OpenRouter, OpenAI and Anthropic. Save stores a key locally in Windows Credential Manager. Check connection explicitly requests provider metadata. Model generation remains disabled.
+
 milestone2 will introduce a restartable reporting assignment with scoped file access, provider controls and spending limits. Progress stands at 1 of 5 MVP milestones and 1 of 11 overall.
