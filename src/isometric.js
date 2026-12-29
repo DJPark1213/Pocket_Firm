@@ -535,8 +535,22 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
   }
   let q = [];
   const actors = [];
-  function put(x, y, fn) {
-    q.push([x + y, () => fn(...O(x, y))]);
+  function put(x, y, fn, w = 0.8, d = 0.8, height = 44) {
+    const a = x - w / 2,
+      b = y - d / 2;
+    q.push({
+      draw: () => fn(...O(x, y)),
+      a,
+      b,
+      right: a + w,
+      end: b + d,
+      left: a - b - d,
+      last: a + w - b,
+      top: a + b - height / 10,
+      bottom: a + b + w + d,
+      depth: x + y,
+      behind: [],
+    });
   }
   function tree(x, y, s = 1) {
     put(x, y, (u, v) => {
@@ -593,15 +607,11 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     if (fade) g.restore();
   }
   function couch(x, y, c, back = "-y") {
-    put(x, y, (u, v) => {
-      for (let i = 0; i < 3; i++)
-        chair(
-          x + (back.endsWith("y") ? i * 0.72 : 0),
-          y + (back.endsWith("x") ? i * 0.72 : 0),
-          c,
-          back,
-        );
-    });
+    for (let i = 0; i < 3; i++) {
+      const a = x + (back.endsWith("y") ? i * 0.72 : 0),
+        b = y + (back.endsWith("x") ? i * 0.72 : 0);
+      put(a, b, () => chair(a, b, c, back), 0.76, 0.76, 18);
+    }
   }
 
   function plane(x, y, z, side, w, h, c) {
@@ -661,7 +671,17 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       for (let a = 0; a < l - 0.001; a += 0.5) {
         let b = X + (s === 1 ? a : 0),
           d = Y + (s === -1 ? a : 0);
-        put(b, d, () => pane(b, d, Math.min(0.5, l - a), s, h));
+        const size = Math.min(0.5, l - a),
+          w = s === 1 ? size : 0,
+          depth = s === 1 ? 0 : size;
+        put(
+          b + w / 2,
+          d + depth / 2,
+          () => pane(b, d, size, s, h),
+          w,
+          depth,
+          h ? 32 : 14,
+        );
       }
     }
     piece(0, len);
@@ -738,76 +758,83 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
         });
       }
     }
-    put(x, y, (u, v) => {
-      let w = s === 1 ? 1 : 1.55,
-        d = s === 1 ? 1.55 : 1;
-      slab(x - w / 2, y - d / 2, w, d, 0, 1, "#ac795d");
-      for (let i of [-1, 1])
+    put(
+      x,
+      y,
+      (u, v) => {
+        let w = s === 1 ? 1 : 1.55,
+          d = s === 1 ? 1.55 : 1;
+        slab(x - w / 2, y - d / 2, w, d, 0, 1, "#ac795d");
+        for (let i of [-1, 1])
+          slab(
+            x + i * (w / 2 - 0.14),
+            y + i * (d / 2 - 0.14),
+            0.16,
+            0.16,
+            0,
+            10,
+            "#7a5045",
+          );
+        if (i === 14) {
+          slab(x - w / 2, y - d / 2, w, d, 8, 2, "#efb754");
+          slab(x - w / 2, y - d / 2, w, d, 10, 2, "#8c493b");
+          slab(x - 0.4, y - 0.4, 0.8, 0.8, 12, 0.5, "#25605c");
+          const lx = x + (s === 1 ? 0 : 0.54),
+            ly = y + (s === 1 ? 0.54 : 0);
+          slab(lx - 0.1, ly - 0.1, 0.2, 0.2, 12, 1, "#ffd479");
+          slab(lx - 0.04, ly - 0.04, 0.08, 0.08, 13, 5, "#e6ac56");
+          slab(lx - 0.13, ly - 0.13, 0.26, 0.26, 18, 3, "#349984");
+        } else slab(x - w / 2, y - d / 2, w, d, 9, 3, "#ffd095");
+        if (["meeting", "library", "notes", "sofa"].includes(t)) {
+          slab(x - 0.3, y - 0.27, 0.62, 0.54, 12, 1, paper);
+          slab(x - 0.15, y - 0.2, 0.35, 0.1, 13, 1, "#a28fa0");
+          return;
+        }
+        if (t === "tools" || t === "boxes") {
+          slab(
+            x - 0.3,
+            y - 0.3,
+            0.6,
+            0.6,
+            12,
+            6,
+            t === "tools" ? "#97b7c4" : "#dc9754",
+          );
+          R(u - 4, v - 17, 5, 2, "#ffdf8d");
+          return;
+        }
+        let X = x - (s === 1 ? 0.24 : 0.48),
+          Y = y - (s === 1 ? 0.48 : 0.24),
+          dir = -s;
+        slab(x - 0.19, y - 0.19, 0.38, 0.38, 12, 2, ink);
+        panel(X, Y, 16, dir, 19, 13, t === "art" ? paper : "#30334d");
+        let [a, b] = O(X, Y, 16);
+        for (let i = 0; i < 13; i++) {
+          let h = Math.floor((i + 3) / 2);
+          R(
+            a + dir * (3 + i),
+            b + h - 10,
+            1,
+            t === "art" ? 7 : 2,
+            ["#67d9e0", "#ff9374", "#b197ff"][Math.floor(i / 5)],
+          );
+          if (i < 9 && t !== "art")
+            R(a + dir * (3 + i), b + h - 6, 1, 2, "#ffb087");
+        }
         slab(
-          x + i * (w / 2 - 0.14),
-          y + i * (d / 2 - 0.14),
-          0.16,
-          0.16,
-          0,
-          10,
-          "#7a5045",
-        );
-      if (i === 14) {
-        slab(x - w / 2, y - d / 2, w, d, 8, 2, "#efb754");
-        slab(x - w / 2, y - d / 2, w, d, 10, 2, "#8c493b");
-        slab(x - 0.4, y - 0.4, 0.8, 0.8, 12, 0.5, "#25605c");
-        const lx = x + (s === 1 ? 0 : 0.54),
-          ly = y + (s === 1 ? 0.54 : 0);
-        slab(lx - 0.1, ly - 0.1, 0.2, 0.2, 12, 1, "#ffd479");
-        slab(lx - 0.04, ly - 0.04, 0.08, 0.08, 13, 5, "#e6ac56");
-        slab(lx - 0.13, ly - 0.13, 0.26, 0.26, 18, 3, "#349984");
-      } else slab(x - w / 2, y - d / 2, w, d, 9, 3, "#ffd095");
-      if (["meeting", "library", "notes", "sofa"].includes(t)) {
-        slab(x - 0.3, y - 0.27, 0.62, 0.54, 12, 1, paper);
-        slab(x - 0.15, y - 0.2, 0.35, 0.1, 13, 1, "#a28fa0");
-        return;
-      }
-      if (t === "tools" || t === "boxes") {
-        slab(
-          x - 0.3,
-          y - 0.3,
-          0.6,
-          0.6,
+          x - 0.12 + dx * 0.35,
+          y - 0.12 + dy * 0.35,
+          0.3,
+          0.3,
           12,
-          6,
-          t === "tools" ? "#97b7c4" : "#dc9754",
-        );
-        R(u - 4, v - 17, 5, 2, "#ffdf8d");
-        return;
-      }
-      let X = x - (s === 1 ? 0.24 : 0.48),
-        Y = y - (s === 1 ? 0.48 : 0.24),
-        dir = -s;
-      slab(x - 0.19, y - 0.19, 0.38, 0.38, 12, 2, ink);
-      panel(X, Y, 16, dir, 19, 13, t === "art" ? paper : "#30334d");
-      let [a, b] = O(X, Y, 16);
-      for (let i = 0; i < 13; i++) {
-        let h = Math.floor((i + 3) / 2);
-        R(
-          a + dir * (3 + i),
-          b + h - 10,
           1,
-          t === "art" ? 7 : 2,
-          ["#67d9e0", "#ff9374", "#b197ff"][Math.floor(i / 5)],
+          "#64475a",
         );
-        if (i < 9 && t !== "art")
-          R(a + dir * (3 + i), b + h - 6, 1, 2, "#ffb087");
-      }
-      slab(
-        x - 0.12 + dx * 0.35,
-        y - 0.12 + dy * 0.35,
-        0.3,
-        0.3,
-        12,
-        1,
-        "#64475a",
-      );
-    });
+      },
+      s === 1 ? 1 : 1.55,
+      s === 1 ? 1.55 : 1,
+      34,
+    );
   }
   function prop(x, y, t) {
     put(x, y, (u, v) => {
@@ -928,34 +955,41 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     });
   }
   function board(x, y, i, columns = 9) {
-    put(x + 1.65, y, () => {
-      const span = columns * 0.33 + 0.33;
-      slab(x, y - 0.1, span, 0.24, 0, 3, "#564c65");
-      panel(x, y, 3, 1, Math.round(span * 20), 35, ink);
-      for (let j = 0; j < columns; j++) {
-        let h = i === 2 ? 6 + Math.floor(j * 2.4 + 4 * Math.sin(j)) : 5;
-        plane(
-          x + 0.22 + j * 0.33,
-          y,
-          6,
-          1,
-          5,
-          h,
-          i === 2 ? "#78e5b1" : colors[i],
-        );
-        if (i !== 2)
-          for (let k = 0; k < 3; k++)
-            plane(
-              x + 0.22 + j * 0.33,
-              y,
-              14 + k * 7,
-              1,
-              5,
-              4,
-              [paper, "#fa9473", "#76d2ed"][(j + k) % 3],
-            );
-      }
-    });
+    put(
+      x + (columns * 0.33 + 0.33) / 2,
+      y,
+      () => {
+        const span = columns * 0.33 + 0.33;
+        slab(x, y - 0.1, span, 0.24, 0, 3, "#564c65");
+        panel(x, y, 3, 1, Math.round(span * 20), 35, ink);
+        for (let j = 0; j < columns; j++) {
+          let h = i === 2 ? 6 + Math.floor(j * 2.4 + 4 * Math.sin(j)) : 5;
+          plane(
+            x + 0.22 + j * 0.33,
+            y,
+            6,
+            1,
+            5,
+            h,
+            i === 2 ? "#78e5b1" : colors[i],
+          );
+          if (i !== 2)
+            for (let k = 0; k < 3; k++)
+              plane(
+                x + 0.22 + j * 0.33,
+                y,
+                14 + k * 7,
+                1,
+                5,
+                4,
+                [paper, "#fa9473", "#76d2ed"][(j + k) % 3],
+              );
+        }
+      },
+      columns * 0.33 + 0.33,
+      0.24,
+      42,
+    );
   }
   function vault(x, y) {
     put(x + 0.8, y + 0.7, () => {
@@ -966,15 +1000,45 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     });
   }
   function table(x, y, w, d) {
-    put(x + w / 2, y + d / 2, () => {
-      slab(x + 0.2, y + 0.2, w - 0.4, d - 0.4, 0, 10, "#98644e");
-      slab(x, y, w, d, 10, 3, "#fac28b");
-      for (let i = 0; i < w - 1; i++)
-        slab(x + 0.3 + i, y + 0.45, 0.6, 0.55, 13, 1, paper);
-    });
+    put(
+      x + w / 2,
+      y + d / 2,
+      () => {
+        slab(x + 0.2, y + 0.2, w - 0.4, d - 0.4, 0, 10, "#98644e");
+        slab(x, y, w, d, 10, 3, "#fac28b");
+        for (let i = 0; i < w - 1; i++)
+          slab(x + 0.3 + i, y + 0.45, 0.6, 0.55, 13, 1, paper);
+      },
+      w,
+      d,
+      15,
+    );
   }
   function flush() {
-    q.sort((a, b) => a[0] - b[0]).forEach((a) => a[1]());
+    // Sweep projected horizontal spans. For overlapping projections a separating
+    // floor axis establishes draw order, even for long tables beside short panes.
+    for (const a of q) {
+      a.visited = false;
+      a.behind.length = 0;
+    }
+    q.sort((a, b) => a.left - b.left);
+    for (let i = 0; i < q.length; i++) {
+      const a = q[i];
+      for (let j = i + 1; j < q.length; j++) {
+        const b = q[j];
+        if (b.left >= a.last - 1e-6) break;
+        if (b.bottom < a.top || a.bottom < b.top) continue;
+        if (a.right <= b.a + 1e-6 || a.end <= b.b + 1e-6) b.behind.push(a);
+        else if (b.right <= a.a + 1e-6 || b.end <= a.b + 1e-6) a.behind.push(b);
+      }
+    }
+    function paint(item) {
+      if (item.visited) return;
+      item.visited = true;
+      item.behind.forEach(paint);
+      item.draw();
+    }
+    q.sort((a, b) => a.depth - b.depth).forEach(paint);
     q = [];
   }
   function desk(t) {
@@ -1322,43 +1386,58 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
                   continue;
                 if (
                   fit(foot, -1, () => {
-                    put(x + w / 2, y + h / 2, () => {
-                      slab(
-                        x + 0.17,
-                        y + 0.17,
-                        w - 0.34,
-                        h - 0.34,
-                        0,
-                        10,
-                        "#865245",
-                      );
-                      slab(x, y, w, h, 10, 3, i === 12 ? "#edac72" : "#f4d69a");
-                      for (let j = 0; j < length; j++) {
-                        const a = x + (vertical ? 0.2 : j + 0.2),
-                          b = y + (vertical ? j + 0.2 : 0.2);
+                    put(
+                      x + w / 2,
+                      y + h / 2,
+                      () => {
                         slab(
-                          a,
-                          b,
-                          0.58,
-                          0.58,
-                          13,
-                          1,
-                          i === 12
-                            ? paper
-                            : ["#fa8578", "#71bcd3", "#b782dd"][j],
+                          x + 0.17,
+                          y + 0.17,
+                          w - 0.34,
+                          h - 0.34,
+                          0,
+                          10,
+                          "#865245",
                         );
-                        if (depth === 2)
+                        slab(
+                          x,
+                          y,
+                          w,
+                          h,
+                          10,
+                          3,
+                          i === 12 ? "#edac72" : "#f4d69a",
+                        );
+                        for (let j = 0; j < length; j++) {
+                          const a = x + (vertical ? 0.2 : j + 0.2),
+                            b = y + (vertical ? j + 0.2 : 0.2);
                           slab(
-                            a + (vertical ? 1 : 0),
-                            b + (vertical ? 0 : 1),
-                            0.54,
-                            0.5,
+                            a,
+                            b,
+                            0.58,
+                            0.58,
                             13,
                             1,
-                            j % 2 ? paper : "#436380",
+                            i === 12
+                              ? paper
+                              : ["#fa8578", "#71bcd3", "#b782dd"][j],
                           );
-                      }
-                    });
+                          if (depth === 2)
+                            slab(
+                              a + (vertical ? 1 : 0),
+                              b + (vertical ? 0 : 1),
+                              0.54,
+                              0.5,
+                              13,
+                              1,
+                              j % 2 ? paper : "#436380",
+                            );
+                        }
+                      },
+                      w,
+                      h,
+                      16,
+                    );
                     for (const { at, back } of chairs) {
                       const [a, b] = pos(at);
                       put(a, b, () => chair(a, b, colors[i], back));
@@ -1623,8 +1702,25 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       prop(X(j) * 2 + 1, Y(j) * 2 + 1, k === 16 ? "server" : "boxes");
     else rawDecor(j, k);
     for (let i = first; i < q.length; i++) {
-      let fn = q[i][1];
-      q[i][1] = () => {
+      // Manual furnishings stay within their rotated tile footprint.
+      const item = q[i],
+        x = X(j) * 2 + 1,
+        y = Y(j) * 2 + 1;
+      const wide = k === -10 || k === -3 || k === -7 || k === -6;
+      const rx = wide ? (t % 2 ? 0.55 : 0.92) : 0.75,
+        ry = wide ? (t % 2 ? 0.92 : 0.55) : 0.75;
+      Object.assign(item, {
+        a: x - rx,
+        b: y - ry,
+        right: x + rx,
+        end: y + ry,
+        left: x - y - rx - ry,
+        last: x - y + rx + ry,
+        top: x + y - rx - ry - 5,
+        bottom: x + y + rx + ry,
+      });
+      let fn = q[i].draw;
+      q[i].draw = () => {
         orientation = t ? [X(j) * 2 + 1, Y(j) * 2 + 1, t] : null;
         try {
           if (t && [-2, -5, -15, -17].includes(k)) {

@@ -123,7 +123,10 @@ const shot = (p, id) =>
   p.screenshot({ path: join(output, id + ".png"), animations: "allow" });
 const close = (p) => p.locator("aside .line button").click();
 const add = async (p, name, role, look) => {
-  await p.locator(".toolbar button").last().click();
+  await p
+    .locator(".toolbar")
+    .getByRole("button", { name: /^(Team|직원 목록)$/ })
+    .click();
   await p.locator("aside .primary").click();
   await p.locator("[name=name]").fill(name);
   await p.locator("[name=role]").selectOption("__custom__");
@@ -457,8 +460,10 @@ test(
       await click("Plan office");
       const original = await snapshot(p);
       await shot(p, "planner");
+      await click("Zoom in");
       await tile(52);
       await tile(55);
+      await click("Reset view");
       await p
         .locator(".planBody strong")
         .filter({ hasText: "Creative room" })
@@ -1060,6 +1065,52 @@ test("default office uses the five HTML departments and localized labels", async
       );
       assert.equal(data.people.length, 0);
       await shot(p, "default-office");
+      const click = (name) =>
+        p.getByRole("button", { name, exact: true }).click();
+      const map = p.locator("canvas.map"),
+        before = await map.boundingBox();
+      await click("Hide labels");
+      assert.equal(
+        await p
+          .locator(".sign")
+          .first()
+          .evaluate((el) => getComputedStyle(el).opacity),
+        "0",
+      );
+      await p.mouse.move(
+        before.x + before.width * 0.42,
+        before.y + before.height * 0.28,
+      );
+      await p.locator(".hoverLabel").waitFor({ timeout: 2500 });
+      await click("Zoom in");
+      let b = await map.boundingBox();
+      assert.ok(Math.abs(b.width - before.width * 1.25) < 1);
+      const cx = b.x + b.width / 2,
+        cy = b.y + b.height / 2;
+      await p.mouse.move(cx, cy);
+      await p.mouse.down({ button: "middle" });
+      await p.mouse.move(cx + 35, cy + 10);
+      await p.mouse.up({ button: "middle" });
+      await p.waitForFunction(
+        (x) =>
+          document.querySelector("canvas.map").getBoundingClientRect().left >
+          x + 30,
+        b.x,
+        { timeout: 2500 },
+      );
+      await p.mouse.wheel(0, 100);
+      await p.waitForFunction(
+        (w) =>
+          Math.abs(
+            document.querySelector("canvas.map").getBoundingClientRect().width -
+              w,
+          ) < 1,
+        before.width,
+        { timeout: 2500 },
+      );
+      await click("Reset view");
+      await click("Show labels");
+
       await p.getByText("한국어", { exact: true }).click();
       await p.getByLabel("엔지니어링 · 0").waitFor();
       await p.getByLabel("재무 · 0").waitFor();

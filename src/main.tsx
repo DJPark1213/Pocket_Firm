@@ -1,3 +1,4 @@
+import { useViewport } from "./Viewport";
 import { Roles, roleLabel } from "./Roles";
 import { Tabs, Owner, Workspace, History } from "./Workspace";
 import { useChat, Composer, Thread } from "./Chat";
@@ -135,6 +136,7 @@ function App() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const ko = data?.language === "ko";
+  const camera = useViewport(ko);
   const l = (en: string, kr: string) => (ko ? kr : en);
   const themeNames = ko ? themesKo : themes;
   async function save(action: Record<string, unknown>) {
@@ -530,6 +532,7 @@ function App() {
                 {l("Team", "직원 목록")}
               </button>
             )}
+            {camera.controls}
             {!room && (
               <button
                 className="planLaunch"
@@ -543,8 +546,10 @@ function App() {
               </button>
             )}
           </div>
-          <div className="stage">
+          <div className="stage" {...camera.viewport}>
             <Board
+              style={camera.style}
+              quiet={camera.hidden}
               office={data}
               room={room}
               page={current}

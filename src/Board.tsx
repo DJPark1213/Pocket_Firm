@@ -38,6 +38,8 @@ export type Office = {
   language: "en" | "ko";
 };
 type Props = {
+  style: React.CSSProperties;
+  quiet: boolean;
   office: Office;
   room?: Team;
   page: number;
@@ -66,6 +68,8 @@ type Hit = {
   person?: Person | Office["executives"][number];
 };
 export default function Board({
+  style,
+  quiet,
   room,
   office,
   page,
@@ -76,6 +80,7 @@ export default function Board({
   selected,
 }: Props) {
   const ref = useRef<HTMLCanvasElement>(null);
+  const [hover, setHover] = useState<{ x: number; y: number; label: string }>();
   const targets = useRef(new Map<number, HTMLButtonElement>());
   const [scene, setScene] = useState<{
     hits: Hit[];
@@ -150,11 +155,39 @@ export default function Board({
     if (h?.key !== undefined) open(labels[h.key][0]);
   }
   return (
-    <div className={room ? "board iso room" : "board iso"}>
+    <div
+      style={style}
+      className={"board iso" + (room ? " room" : "") + (quiet ? " quiet" : "")}
+    >
+      {" "}
+      {quiet && hover && (
+        <span
+          className="hoverLabel"
+          style={{ left: hover.x / 10 + "%", top: hover.y / 5.9 + "%" }}
+        >
+          {hover.label}
+        </span>
+      )}
       <canvas
         width="1000"
         height="590"
         className="map"
+        onMouseLeave={() => setHover(undefined)}
+        onMouseMove={(e) => {
+          if (!quiet) return;
+          const r = e.currentTarget.getBoundingClientRect(),
+            x = ((e.clientX - r.left) * 1000) / r.width,
+            y = ((e.clientY - r.top) * 590) / r.height;
+          const h = scene?.roomAt(x, y);
+          const label =
+            h?.team?.name ??
+            (h?.key !== undefined ? labels[h.key]?.[1] : undefined);
+          setHover(
+            label
+              ? { x: Math.min(910, Math.max(90, x)), y: Math.max(35, y), label }
+              : undefined,
+          );
+        }}
         ref={ref}
         onClick={(e) => {
           const r = e.currentTarget.getBoundingClientRect();

@@ -1,0 +1,85 @@
+.stage,
+.planViewport {
+  overflow: hidden;
+  isolation: isolate;
+}
+.panning,
+.panning * {
+  cursor: grabbing !important;
+  user-select: none;
+}
+.viewTools {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  background: #372943;
+  border: 1px solid #614d70;
+  border-radius: 9px;
+  padding: 2px;
+}
+#root .viewTools button {
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  width: 29px;
+  height: 28px;
+  font-size: 18px;
+  color: #fff6ec;
+}
+#root .viewTools .fitView {
+  font: 600 12px system-ui;
+  width: 45px;
+  font-variant-numeric: tabular-nums;
+}
+#root .viewTools button:hover {
+  background: #624c71;
+}
+#root .viewTools button:disabled {
+  opacity: 0.4;
+}
+#root .toolbar strong {
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.iso.quiet .sign:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
+}
+.iso.quiet .sprite:not(:hover, :focus-visible) span {
+  display: none;
+}
+.iso .sprite:focus-visible span {
+  display: block;
+}
+.iso .hoverLabel {
+  position: absolute;
+  pointer-events: none;
+  transform: translate(-50%, -120%);
+  background: #fffaf2;
+  color: #30243c;
+  border: 1px solid #44334b;
+  padding: 3px 7px;
+  border-radius: 6px;
+  font-size: 1.3cqw;
+  white-space: nowrap;
+  z-index: 5;
+}
+.planViewport {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  flex: 1;
+  min-height: 0;
+  container-type: size;
+}
+.planViewport .planMap {
+  width: min(100cqw, 169cqh);
+}
+.workspace > .viewTools {
+  align-self: flex-end;
+}

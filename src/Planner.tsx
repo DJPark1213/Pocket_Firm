@@ -1,3 +1,4 @@
+import { useViewport } from "./Viewport";
 import { useRef, useState, useLayoutEffect, type PointerEvent } from "react";
 import type { Office, Team } from "./Board";
 import { initialFloors, paintOffice, seatTurn } from "./isometric";
@@ -110,6 +111,7 @@ export function Planner({
 }: Props) {
   const ko = office.language === "ko",
     l = (a: string, b: string) => (ko ? b : a);
+  const camera = useViewport(ko, false);
   const initial = (): Draft => ({
     floors: floorsOf(office),
     page: start,
@@ -647,93 +649,97 @@ export function Planner({
   return (
     <main className="planner">
       <div className="workspace">
-        <div className="planMap">
-          <canvas
-            ref={canvas}
-            width="1000"
-            height="590"
-            title={
-              drawing
-                ? trim
-                : tool
-                  ? l("Click open space to place", "빈 공간을 클릭해 배치")
-                  : l(
-                      "Click a room to reshape it. Double-click to confirm. Click furniture, then click its destination.",
-                      "방을 선택해 모양을 바꾸거나 가구와 시설을 클릭한 다음 옮길 위치를 클릭하세요.",
-                    )
-            }
-            onContextMenu={(e) => e.preventDefault()}
-            onPointerDown={down}
-            onPointerMove={(e) => {
-              const j = locate(e);
-              over(j);
-              drawTo(j);
-            }}
-            onPointerLeave={() => over(-1)}
-            onLostPointerCapture={() => {
-              stroke.current = null;
-              drag.current = -1;
-            }}
-            onPointerUp={release}
-          />
-          {picked >= 0 && (
-            <div
-              className="pickMenu"
-              style={{
-                left:
-                  "min(calc(" +
-                  center(picked)[0] / 10 +
-                  "% + 18px), 100% - 96px)",
-                top: "max(0px, calc(" + center(picked)[1] / 5.9 + "% - 78px))",
+        {camera.controls}
+        <div className="planViewport" {...camera.viewport}>
+          <div className="planMap" style={camera.style}>
+            <canvas
+              ref={canvas}
+              width="1000"
+              height="590"
+              title={
+                drawing
+                  ? trim
+                  : tool
+                    ? l("Click open space to place", "빈 공간을 클릭해 배치")
+                    : l(
+                        "Click a room to reshape it. Double-click to confirm. Click furniture, then click its destination.",
+                        "방을 선택해 모양을 바꾸거나 가구와 시설을 클릭한 다음 옮길 위치를 클릭하세요.",
+                      )
+              }
+              onContextMenu={(e) => e.preventDefault()}
+              onPointerDown={down}
+              onPointerMove={(e) => {
+                const j = locate(e);
+                over(j);
+                drawTo(j);
               }}
-            >
-              <button
-                aria-label={l("Rotate", "회전")}
-                title={l("Rotate", "회전")}
-                onClick={() => {
-                  const t = (turn + 1) % 4;
-                  const next = seatTurn(m, picked, t);
-                  if (next === turn) {
-                    warn(
-                      l(
-                        "Other directions face a wall.",
-                        "다른 방향은 벽을 향합니다.",
-                      ),
-                    );
-                    return;
-                  }
-                  if (change(picked, tool, t)) rotate(next);
+              onPointerLeave={() => over(-1)}
+              onLostPointerCapture={() => {
+                stroke.current = null;
+                drag.current = -1;
+              }}
+              onPointerUp={release}
+            />
+            {picked >= 0 && (
+              <div
+                className="pickMenu"
+                style={{
+                  left:
+                    "min(calc(" +
+                    center(picked)[0] / 10 +
+                    "% + 18px), 100% - 96px)",
+                  top:
+                    "max(0px, calc(" + center(picked)[1] / 5.9 + "% - 78px))",
                 }}
               >
-                <svg viewBox="0 0 24 24">
-                  <path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6" />
-                </svg>
-              </button>
-              {!station(tool) && (
                 <button
-                  aria-label={l("Remove", "제거")}
-                  title={l("Remove", "제거")}
+                  aria-label={l("Rotate", "회전")}
+                  title={l("Rotate", "회전")}
                   onClick={() => {
-                    change(picked, -1);
-                    choose();
+                    const t = (turn + 1) % 4;
+                    const next = seatTurn(m, picked, t);
+                    if (next === turn) {
+                      warn(
+                        l(
+                          "Other directions face a wall.",
+                          "다른 방향은 벽을 향합니다.",
+                        ),
+                      );
+                      return;
+                    }
+                    if (change(picked, tool, t)) rotate(next);
                   }}
                 >
                   <svg viewBox="0 0 24 24">
-                    <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+                    <path d="M20 10a8 8 0 1 0-1 7M20 4v6h-6" />
                   </svg>
                 </button>
-              )}
-              <button
-                aria-label={l("Confirm placement", "배치 확정")}
-                title={l("Confirm placement", "배치 확정")}
-                onClick={() => choose()}
-              >
-                <svg viewBox="0 0 24 24">
-                  <path d="M4 12l5 5L20 6" />
-                </svg>
-              </button>
-            </div>
-          )}
+                {!station(tool) && (
+                  <button
+                    aria-label={l("Remove", "제거")}
+                    title={l("Remove", "제거")}
+                    onClick={() => {
+                      change(picked, -1);
+                      choose();
+                    }}
+                  >
+                    <svg viewBox="0 0 24 24">
+                      <path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7" />
+                    </svg>
+                  </button>
+                )}
+                <button
+                  aria-label={l("Confirm placement", "배치 확정")}
+                  title={l("Confirm placement", "배치 확정")}
+                  onClick={() => choose()}
+                >
+                  <svg viewBox="0 0 24 24">
+                    <path d="M4 12l5 5L20 6" />
+                  </svg>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
         <div className="catalog">
           {catalog.map((text, i) => (

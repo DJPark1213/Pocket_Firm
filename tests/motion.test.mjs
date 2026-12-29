@@ -203,3 +203,31 @@ test("shared rooms have one accessible table each and distinct boards", () => {
     }
   }
 });
+
+test("glass behind the executive sofa leaves its whole backrest visible", () => {
+  // Track the green top edge through later canvas draws, including translucent panes.
+  const edge = new Map();
+  const context = new Proxy(
+    {
+      fillRect(x, y, w, h) {
+        if (this.fillStyle === "#38736f" && h > 0) edge.set(x, y);
+        else if (edge.size)
+          for (let u = x; u < x + w; u++)
+            if (y <= edge.get(u) && edge.get(u) < y + h) edge.delete(u);
+      },
+    },
+    { get: (o, k) => o[k] ?? (() => {}) },
+  );
+  paintOffice(
+    { width: 1000, height: 590, getContext: () => context },
+    0,
+    [],
+    [],
+    initialFloors([])[0],
+  );
+  assert.ok(edge.size >= 44);
+  assert.equal(
+    Math.max(...edge.keys()) - Math.min(...edge.keys()) + 1,
+    edge.size,
+  );
+});
