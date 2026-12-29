@@ -30,7 +30,7 @@ test("paused routes stay reserved and every employee gets a turn", () => {
   assert.ok(walkers.every((w) => w.trips > 0));
 });
 
-import { paintOffice, initialFloors } from "../src/isometric.js";
+import { paintOffice, initialFloors, seatTurn } from "../src/isometric.js";
 test("both doors reach the hallway and desk capacity scales with staffing", () => {
   const teams = [1, 3, 2, 4, 5].map((theme, slot) => ({
     theme,
@@ -93,7 +93,21 @@ test("executive desks sit inside the maximum separation without cutting off the 
     plan.tiles.fill(-1);
     for (let y = 12 - height; y < 12; y++)
       for (let x = 12 - width; x < 12; x++) plan.tiles[y * 12 + x] = 14;
-    const { seats, paths } = paintOffice(canvas, 0, [], [], plan).layouts[14];
+    const { seats, paths, furnishings, blocked } = paintOffice(
+      canvas,
+      0,
+      [],
+      [],
+      plan,
+    ).layouts[14];
+    const inRoom = (n) =>
+      n >= 0 &&
+      plan.tiles[Math.floor(n / 48) * 12 + Math.floor((n % 24) / 2)] === 14;
+    if (width >= 5) assert.ok(furnishings.some((f) => f.kind === "sofa"));
+    for (const { front, rear } of furnishings) {
+      assert.ok(front.every((n) => inRoom(n) && !blocked.has(n)));
+      assert.ok(!rear.some(inRoom));
+    }
     const [a, b] = seats;
     const maximum =
       width === 2 && height === 2
@@ -151,5 +165,41 @@ test("only the occupied chair fades at a desk or meeting", () => {
   } finally {
     if (previous === undefined) delete globalThis.document;
     else globalThis.document = previous;
+  }
+});
+
+test("benches and sofas skip only immediately adjacent walls", () => {
+  const m = Array(144).fill(-1);
+  for (const kind of [-3, -10]) {
+    m[13] = kind;
+    m[37] = 20;
+    assert.equal(seatTurn(m, 13, 0), 0);
+    m[25] = -6;
+    assert.equal(seatTurn(m, 13, 0), 0);
+    m[25] = 14;
+    assert.equal(seatTurn(m, 13, 0), 1);
+    assert.equal(seatTurn(m, 0, 1, kind), 3);
+    assert.equal(seatTurn(m, 12, 1, kind), 2);
+    m[25] = -1;
+  }
+});
+test("shared rooms have one accessible table each and distinct boards", () => {
+  const canvas = { getContext: () => new Proxy({}, { get: () => () => {} }) };
+  const { layouts } = paintOffice(canvas, 0, [], [], initialFloors([])[0]);
+  for (const id of [12, 13]) {
+    const { furnishings, blocked, doors } = layouts[id];
+    assert.equal(doors.length, 2);
+    const tables = furnishings.filter((f) => f.top);
+    assert.equal(tables.length, 1);
+    assert.ok(tables[0].top.length >= (id === 12 ? 10 : 2));
+    assert.ok(furnishings.some((f) => f.kind === "board"));
+    for (const { at, back } of tables[0].chairs) {
+      assert.ok(
+        tables[0].top.includes(
+          at + { "-x": 1, "+x": -1, "-y": 24, "+y": -24 }[back],
+        ),
+      );
+      assert.ok([1, -1, 24, -24].some((d) => !blocked.has(at + d)));
+    }
   }
 });

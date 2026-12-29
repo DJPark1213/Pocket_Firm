@@ -1,6 +1,6 @@
 import { useRef, useState, useLayoutEffect, type PointerEvent } from "react";
 import type { Office, Team } from "./Board";
-import { initialFloors, paintOffice } from "./isometric";
+import { initialFloors, paintOffice, seatTurn } from "./isometric";
 import "./planner.css";
 
 export type Floor = {
@@ -193,7 +193,7 @@ export function Planner({
     if (room(k)) checkpoint.current = { draft, history };
     select(k);
     pick(j);
-    rotate(j < 0 ? 0 : f.turns[j]);
+    rotate(j < 0 ? 0 : Math.max(0, seatTurn(m, j, f.turns[j])));
     eraser(false);
     warn("");
     ask(false);
@@ -231,11 +231,16 @@ export function Planner({
       turns[source] = 0;
     }
     tiles[j] = k;
-    turns[j] = t;
+    turns[j] = seatTurn(tiles, j, t);
+    if (turns[j] < 0) {
+      warn(access);
+      return false;
+    }
     if (k !== -1 && !valid({ ...f, tiles, turns })) {
       warn(access);
       return false;
     }
+    if (k === -3 || k === -10) rotate(turns[j]);
     save(update({ ...f, tiles, turns }));
     return true;
   }
@@ -321,6 +326,19 @@ export function Planner({
         }
       }
     }
+    const aligned = floors.map((floor) => ({
+      ...floor,
+      turns: floor.turns.map((t, j) => seatTurn(floor.tiles, j, t)),
+    }));
+    if (aligned.some((floor) => floor.turns.includes(-1))) {
+      warn(
+        l(
+          "Leave one side of each sofa or bench free of walls.",
+          "소파나 벤치의 한쪽은 벽이 없도록 배치하세요.",
+        ),
+      );
+      return false;
+    }
     if (!floors.every(valid)) {
       warn(
         l(
@@ -332,6 +350,7 @@ export function Planner({
     }
     const d = {
       ...draft,
+      floors: aligned,
       added: (fresh ? [...added, pending] : added).filter((t) =>
         floors.some((v) => v.tiles.includes(t.slot + 20)),
       ),
@@ -566,7 +585,10 @@ export function Planner({
         ghost = document.createElement("canvas");
       ghost.width = 60;
       ghost.height = 60;
-      paintOffice(ghost, 0, [], [], null, { icon: tool, turn });
+      paintOffice(ghost, 0, [], [], null, {
+        icon: tool,
+        turn: Math.max(0, seatTurn(m, hover, turn, tool)),
+      });
       ctx.globalAlpha = 0.75;
       ctx.drawImage(ghost, x - 30, y - 48);
       ctx.globalAlpha = 1;
@@ -670,8 +692,17 @@ export function Planner({
                 title={l("Rotate", "회전")}
                 onClick={() => {
                   const t = (turn + 1) % 4;
-                  change(picked, tool, t);
-                  rotate(t);
+                  const next = seatTurn(m, picked, t);
+                  if (next === turn) {
+                    warn(
+                      l(
+                        "Other directions face a wall.",
+                        "다른 방향은 벽을 향합니다.",
+                      ),
+                    );
+                    return;
+                  }
+                  if (change(picked, tool, t)) rotate(next);
                 }}
               >
                 <svg viewBox="0 0 24 24">

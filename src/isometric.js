@@ -455,6 +455,20 @@ function paletteFor(slot) {
 export function uniformFor(slot) {
   return paletteColors[slot == null ? 14 : paletteFor(slot)];
 }
+// Seating starts facing +y. Skip only walls touching its front edge.
+export function seatTurn(tiles, j, turn, kind = tiles[j]) {
+  if (kind !== -3 && kind !== -10) return turn;
+  for (let offset = 0; offset < 4; offset++) {
+    const t = (turn + offset) % 4,
+      x = (j % 12) + [0, -1, 0, 1][t],
+      y = Math.floor(j / 12) + [1, 0, -1, 0][t];
+    if (x < 0 || x >= 12 || y < 0 || y >= 12) continue;
+    const other = tiles[x + 12 * y];
+    if (other < 0 || other === 16 || other === 17) return t;
+  }
+  return -1;
+}
+
 export function paintOffice(C, floor, groups, executives, plan, options = {}) {
   const g = C.getContext("2d"),
     ink = "#372b42",
@@ -556,7 +570,16 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     }
     slab(x - 0.38, y - 0.38, 0.76, 0.76, 0, 6, c);
     // Backrest sits on the edge opposite the desk or meeting table.
-    if (back === "+x") slab(x + 0.18, y - 0.38, 0.2, 0.76, 6, 11, shade(c, 16));
+    if (back.endsWith("x"))
+      slab(
+        x + (back === "+x" ? 0.18 : -0.38),
+        y - 0.38,
+        0.2,
+        0.76,
+        6,
+        11,
+        shade(c, 16),
+      );
     else
       slab(
         x - 0.38,
@@ -569,9 +592,15 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       );
     if (fade) g.restore();
   }
-  function couch(x, y, c) {
+  function couch(x, y, c, back = "-y") {
     put(x, y, (u, v) => {
-      for (let i = 0; i < 3; i++) chair(x + i * 0.72, y, c);
+      for (let i = 0; i < 3; i++)
+        chair(
+          x + (back.endsWith("y") ? i * 0.72 : 0),
+          y + (back.endsWith("x") ? i * 0.72 : 0),
+          c,
+          back,
+        );
     });
   }
 
@@ -898,11 +927,12 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       R(u - 4, v - 33, 9, 9, "#fffef6");
     });
   }
-  function board(x, y, i) {
+  function board(x, y, i, columns = 9) {
     put(x + 1.65, y, () => {
-      slab(x, y - 0.1, 3.3, 0.24, 0, 3, "#564c65");
-      panel(x, y, 3, 1, 66, 35, ink);
-      for (let j = 0; j < 9; j++) {
+      const span = columns * 0.33 + 0.33;
+      slab(x, y - 0.1, span, 0.24, 0, 3, "#564c65");
+      panel(x, y, 3, 1, Math.round(span * 20), 35, ink);
+      for (let j = 0; j < columns; j++) {
         let h = i === 2 ? 6 + Math.floor(j * 2.4 + 4 * Math.sin(j)) : 5;
         plane(
           x + 0.22 + j * 0.33,
@@ -1167,7 +1197,8 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
         let blocked = new Set(),
           objects = [],
           seats = [],
-          protectedCells = new Set(doors.flatMap(clearance));
+          protectedCells = new Set(doors.flatMap(clearance)),
+          furnishings = [];
         function fit(foot, seat, draw) {
           if (
             foot.some(
@@ -1179,6 +1210,9 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             p = flood(door.n, (k) => inside(k) && !b.has(k));
           if (
             p.size + b.size !== units.length ||
+            furnishings.some((f) =>
+              f.chairs?.some((c) => !adj(c.at).some((k) => p.has(k))),
+            ) ||
             [...seats, ...(seat >= 0 ? [seat] : [])].some(
               (s) => !adj(s).some((n) => p.has(n)),
             )
@@ -1222,39 +1256,196 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
               adj(b).filter((k) => !inside(k)).length -
               adj(a).filter((k) => !inside(k)).length,
           );
-        if (types[i] === 12) {
-          for (let n of units) {
-            let x = fx(n),
-              y = fy(n);
-            if (
-              fit(
-                [
-                  n,
-                  cell(x + 1, y),
-                  cell(x + 2, y),
-                  cell(x, y - 1),
-                  cell(x + 2, y + 1),
-                ],
-                -1,
-                () => {
-                  table(x, y, 3, 1);
-                  put(x + 0.5, y - 0.5, () =>
-                    chair(x + 0.5, y - 0.5, colors[i]),
-                  );
-                  put(x + 2.5, y + 1.5, () =>
-                    chair(x + 2.5, y + 1.5, colors[i], "+y"),
-                  );
-                },
+
+        if (shared(i)) {
+          const center = units.reduce(
+            ([a, b], n) => [a + fx(n) / units.length, b + fy(n) / units.length],
+            [0, 0],
+          );
+          // Prefer the largest central island that leaves a connected aisle.
+          island: for (const [length, depth] of i === 12
+            ? [
+                [6, 2],
+                [5, 2],
+                [4, 2],
+                [4, 1],
+                [3, 1],
+                [2, 1],
+              ]
+            : [
+                [3, 1],
+                [2, 1],
+              ]) {
+            for (const vertical of [true, false]) {
+              const w = vertical ? depth : length,
+                h = vertical ? length : depth;
+              const distance = (n) =>
+                Math.hypot(
+                  fx(n) + (w - 1) / 2 - center[0],
+                  fy(n) + (h - 1) / 2 - center[1],
+                );
+              for (const n of [...units].sort(
+                (a, b) => distance(a) - distance(b),
+              )) {
+                const x = fx(n),
+                  y = fy(n);
+                const top = Array.from({ length: w * h }, (_, j) =>
+                  cell(x + (j % w), y + Math.floor(j / w)),
+                );
+                if (!top.every(inside)) continue;
+                const chairs = [];
+                const count = i === 12 ? Math.ceil(length / 2) : 1;
+                for (const side of [-1, 1])
+                  for (let j = 0; j < count; j++) {
+                    const offset = Math.round(
+                      (j * (length - 1)) / Math.max(1, count - 1),
+                    );
+                    const across = side < 0 ? -1 : depth;
+                    chairs.push({
+                      at: cell(
+                        x + (vertical ? across : offset),
+                        y + (vertical ? offset : across),
+                      ),
+                      back: (side < 0 ? "-" : "+") + (vertical ? "x" : "y"),
+                    });
+                  }
+                const foot = [...top, ...chairs.map((c) => c.at)];
+                if (
+                  chairs.some(
+                    (c) =>
+                      !adj(c.at).some(
+                        (k) =>
+                          inside(k) && !blocked.has(k) && !foot.includes(k),
+                      ),
+                  )
+                )
+                  continue;
+                if (
+                  fit(foot, -1, () => {
+                    put(x + w / 2, y + h / 2, () => {
+                      slab(
+                        x + 0.17,
+                        y + 0.17,
+                        w - 0.34,
+                        h - 0.34,
+                        0,
+                        10,
+                        "#865245",
+                      );
+                      slab(x, y, w, h, 10, 3, i === 12 ? "#edac72" : "#f4d69a");
+                      for (let j = 0; j < length; j++) {
+                        const a = x + (vertical ? 0.2 : j + 0.2),
+                          b = y + (vertical ? j + 0.2 : 0.2);
+                        slab(
+                          a,
+                          b,
+                          0.58,
+                          0.58,
+                          13,
+                          1,
+                          i === 12
+                            ? paper
+                            : ["#fa8578", "#71bcd3", "#b782dd"][j],
+                        );
+                        if (depth === 2)
+                          slab(
+                            a + (vertical ? 1 : 0),
+                            b + (vertical ? 0 : 1),
+                            0.54,
+                            0.5,
+                            13,
+                            1,
+                            j % 2 ? paper : "#436380",
+                          );
+                      }
+                    });
+                    for (const { at, back } of chairs) {
+                      const [a, b] = pos(at);
+                      put(a, b, () => chair(a, b, colors[i], back));
+                    }
+                  })
+                ) {
+                  furnishings.push({
+                    kind: i === 12 ? "conference" : "workbench",
+                    top,
+                    chairs,
+                  });
+                  break island;
+                }
+              }
+            }
+          }
+          for (const kind of ["board", "lamp", "supplies"]) {
+            const width =
+              kind === "board" ? (i === 13 ? 3 : 4) : kind === "lamp" ? 1 : 2;
+            for (const n of order) {
+              const x = fx(n),
+                y = fy(n);
+              const foot = Array.from({ length: width }, (_, k) =>
+                cell(x + k, y),
+              );
+              if (
+                kind === "board" &&
+                foot.some((k) => inside(cell(fx(k), y - 1)))
               )
-            )
-              break;
+                continue;
+              if (kind !== "board" && adj(n).every(inside)) continue;
+              if (
+                fit(foot, -1, () => {
+                  if (kind === "board")
+                    board(
+                      x + 0.35,
+                      y + 0.4,
+                      i === 12 ? 2 : 4,
+                      i === 13 ? 6 : 9,
+                    );
+                  else if (kind === "lamp") lamp(x + 0.5, y + 0.5);
+                  else
+                    put(x + 1, y + 0.5, () => {
+                      slab(x + 0.05, y + 0.1, 1.9, 0.8, 0, 10, "#97614d");
+                      slab(x, y, 2, 1, 10, 2, "#fac28b");
+                      for (let j = 0; j < 4; j++)
+                        slab(
+                          x + 0.15 + j * 0.45,
+                          y + 0.3,
+                          0.3,
+                          0.4,
+                          12,
+                          j % 2 ? 5 : 3,
+                          (i === 12
+                            ? ["#6297bb", paper]
+                            : ["#e8726a", "#568eba", "#ffc355", "#75ba89"])[
+                            j % (i === 12 ? 2 : 4)
+                          ],
+                        );
+                    });
+                })
+              ) {
+                furnishings.push({ kind, foot });
+                break;
+              }
+            }
           }
         }
         let t = types[i];
-        for (let n of order) {
+        for (let n of shared(i) ? [] : order) {
           let x = fx(n),
             y = fy(n);
           if (inside(adj(n)[0]) && inside(adj(n)[2])) continue;
+          if (
+            (t === 3 || t === 5) &&
+            [cell(x, y + 1), cell(x + 1, y + 1)].some(
+              (k) => !inside(k) || blocked.has(k),
+            )
+          )
+            continue;
+          if (
+            ![1, 3, 4, 5, 11, 13, 14].includes(t) &&
+            [cell(x + 2, y), cell(x + 2, y + 1)].some(
+              (k) => !inside(k) || blocked.has(k),
+            )
+          )
+            continue;
           // Floor clearance alone can still put a tall prop in front of a seated face.
           const [u, v] = O(x + 1, y + 1);
           if (
@@ -1309,37 +1500,68 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
         if (i === 14) {
           // Reserve the whole footprint and protect both seats and the entry.
           for (const kind of ["shelf", "sofa", "sideboard"]) {
-            const width = kind === "sofa" ? 3 : 2,
-              depth = kind === "shelf" ? 2 : 1;
-            for (const n of order) {
-              const x = fx(n),
-                y = fy(n);
-              if (inside(cell(x, y - 1)) && inside(cell(x - 1, y))) continue;
-              const footprint = Array.from({ length: width * depth }, (_, k) =>
-                cell(x + (k % width), y + Math.floor(k / width)),
-              );
-              const [u, v] = O(x + width / 2, y + depth / 2);
-              if (
-                seats.some((seat) => {
-                  const [a, b] = O(...pos(seat));
-                  return v > b - 6 && v - b < 58 && Math.abs(a - u) < 52;
-                })
-              )
-                continue;
-              if (
-                fit(footprint, -1, () => {
-                  if (kind === "shelf") prop(x + 1, y + 1, "library");
-                  else if (kind === "sofa") couch(x + 0.7, y + 0.5, "#28635f");
-                  else
-                    put(x + 1, y + 0.5, () => {
-                      slab(x + 0.06, y + 0.06, 1.88, 0.88, 1, 10, "#713f38");
-                      slab(x + 0.04, y + 0.04, 1.92, 0.92, 11, 2, "#ecb767");
-                      slab(x + 0.34, y + 0.3, 0.28, 0.28, 13, 6, "#fbebcd");
-                      slab(x + 1.1, y + 0.2, 0.56, 0.48, 13, 3, "#265653");
-                    });
-                })
-              )
-                break;
+            placement: for (const back of kind === "sofa"
+              ? ["-y", "-x", "+y", "+x"]
+              : kind === "shelf"
+                ? ["-x"]
+                : ["-y", "+y"]) {
+              const vertical = back.endsWith("x"),
+                width = kind === "sofa" ? (vertical ? 1 : 3) : 2,
+                depth = kind === "shelf" ? 2 : vertical ? 3 : 1;
+              for (const n of order) {
+                const x = fx(n),
+                  y = fy(n);
+
+                const edge = (rear) =>
+                  Array.from({ length: vertical ? depth : width }, (_, j) => {
+                    const low = rear === back.startsWith("-");
+                    return vertical
+                      ? cell(x + (low ? -1 : width), y + j)
+                      : cell(x + j, y + (low ? -1 : depth));
+                  });
+                const front = edge(false);
+                if (
+                  edge(true).some(inside) ||
+                  front.some((n) => !inside(n) || blocked.has(n))
+                )
+                  continue;
+
+                const footprint = Array.from(
+                  { length: width * depth },
+                  (_, k) => cell(x + (k % width), y + Math.floor(k / width)),
+                );
+                const [u, v] = O(x + width / 2, y + depth / 2);
+                if (
+                  seats.some((seat) => {
+                    const [a, b] = O(...pos(seat));
+                    return v > b - 6 && v - b < 58 && Math.abs(a - u) < 52;
+                  })
+                )
+                  continue;
+                if (
+                  fit(footprint, -1, () => {
+                    if (kind === "shelf") prop(x + 1, y + 1, "library");
+                    else if (kind === "sofa")
+                      couch(
+                        x + (vertical ? 0.5 : 0.78),
+                        y + (vertical ? 0.78 : 0.5),
+                        "#28635f",
+                        back,
+                      );
+                    else
+                      put(x + 1, y + 0.5, () => {
+                        slab(x + 0.06, y + 0.06, 1.88, 0.88, 1, 10, "#713f38");
+                        slab(x + 0.04, y + 0.04, 1.92, 0.92, 11, 2, "#ecb767");
+                        slab(x + 0.34, y + 0.3, 0.28, 0.28, 13, 6, "#fbebcd");
+                        slab(x + 1.1, y + 0.2, 0.56, 0.48, 13, 3, "#265653");
+                      });
+                  })
+                ) {
+                  front.forEach((n) => protectedCells.add(n));
+                  furnishings.push({ kind, front, rear: edge(true), back });
+                  break placement;
+                }
+              }
             }
           }
         }
@@ -1374,7 +1596,16 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           objects.length +
           doors.filter((entry) => entry.d % 2).length * 1000;
         if (!best || best.score < score)
-          best = { door, doors, paths, objects, blocked, seats, score };
+          best = {
+            door,
+            doors,
+            paths,
+            objects,
+            blocked,
+            seats,
+            furnishings,
+            score,
+          };
         if (seats.length === goal && (i >= 20 || objects.length > 0)) break;
       }
       if (!best) {
@@ -1796,7 +2027,8 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     g.fillStyle = paper;
     g.fillText(floor + 1 + "F", u - 5, v + 3);
 
-    for (let j = 0; j < 144; j++) if (m[j] < -1) decor(j, m[j], plan.turns[j]);
+    for (let j = 0; j < 144; j++)
+      if (m[j] < -1) decor(j, m[j], Math.max(0, seatTurn(m, j, plan.turns[j])));
     for (let j = 0; j < 144; j++)
       if (m[j] >= 0 && !fixture(m[j]))
         floorTile(X(j) * 2, Y(j) * 2, 2, 2, tints[m[j]]);
