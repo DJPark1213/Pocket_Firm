@@ -170,8 +170,7 @@ function App() {
   const open = (name: string, p?: Person) => {
     setTab(name === "profile" ? 1 : 0);
     setPanel(name === "profile" ? "employee" : name);
-    if (p) chat.choose("person:" + p.id);
-    else if (name === "assistant") chat.choose("assistant");
+    if (name === "assistant") chat.choose("assistant");
     else if (name === "Boardroom") chat.choose("meeting");
     else if (name === "Creative Room") chat.choose("creative");
     select(p);
@@ -898,11 +897,10 @@ function App() {
                   change={(i) => {
                     setTab(i);
                     if (i === 2) {
-                      chat.choose("person:" + selected.id);
                       requestAnimationFrame(() =>
                         document
                           .querySelector<HTMLTextAreaElement>(
-                            ".composer textarea",
+                            ".employeeComposer textarea",
                           )
                           ?.focus(),
                       );
@@ -947,7 +945,13 @@ function App() {
                   </div>
                 </article>
                 {tab === 2 ? (
-                  <Thread key={chat.to} chat={chat} />
+                  <>
+                    <Thread
+                      key={selected.id}
+                      chat={chat.employee(selected.id)}
+                    />
+                    <Composer chat={chat.employee(selected.id)} />
+                  </>
                 ) : tab === 0 ? (
                   <article>
                     <b>

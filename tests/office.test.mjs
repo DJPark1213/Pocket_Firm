@@ -825,43 +825,72 @@ test(
         await click(p, "Chat");
         await p.getByRole("log").waitFor();
         await p.getByRole("button", { name: "Work", exact: true }).waitFor();
-        const editor = p.locator(".composer textarea");
+        const editor = p.locator(".employeeComposer textarea"),
+          shared = p.locator("section .composer textarea");
+        await shared.waitFor();
         await editor.fill("Keep my draft");
         await p.getByLabel("Recipient").selectOption("team:1");
-        assert.equal(await editor.inputValue(), "");
-        await editor.fill("Group only");
-        await editor.press("Enter");
+        assert.equal(await shared.inputValue(), "");
+        await shared.fill("Group only");
+        await shared.press("Enter");
         await p
           .getByRole("log")
           .getByText("Group only", { exact: true })
           .waitFor();
         await p.getByLabel("Recipient").selectOption("person:1");
         assert.equal(await editor.inputValue(), "Keep my draft");
-        await p.locator(".composer [type=file]").setInputFiles({
+        await shared.fill("Separate draft");
+        await p.locator(".employeeComposer").getByText("＋ Material").click();
+        const dialog = p.getByRole("dialog");
+        await dialog.locator("[type=file]").setInputFiles({
           name: "notes.txt",
           mimeType: "text/plain",
           buffer: Buffer.from("material text"),
         });
+        await dialog.getByText("notes.txt").waitFor();
+        await dialog
+          .getByRole("button", { name: "Attach", exact: true })
+          .click();
         await editor.press("Enter");
         await p
           .getByRole("log")
           .getByText("Keep my draft", { exact: true })
           .waitFor();
         await editor.fill("후속 메시지");
-        await click(p, "Enter ↵");
+        await click(p, "Send");
         await p
           .getByRole("log")
           .getByText("후속 메시지", { exact: true })
           .waitFor();
         assert.equal(await p.locator(".bubble").count(), 2);
         await shot(p, "conversation");
-        await click(p, "Voice");
+        assert.ok(
+          await p.locator(".employeeComposer input[type=file]").isHidden(),
+        );
+        assert.ok(
+          await p
+            .locator(".employeeComposer .composeRow")
+            .evaluate(
+              (row) =>
+                row.scrollWidth <= row.clientWidth + 1 &&
+                new Set(
+                  [...row.querySelectorAll("button")].map(
+                    (btn) => btn.offsetTop,
+                  ),
+                ).size === 1,
+            ),
+        );
+        assert.equal(await shared.inputValue(), "Separate draft");
+        await p
+          .locator(".employeeComposer")
+          .getByRole("button", { name: "Voice" })
+          .click();
         await wait(750);
         await click(p, "Stop").catch(async () => {
-          throw new Error(await p.locator(".composer").innerText());
+          throw new Error(await p.locator(".employeeComposer").innerText());
         });
         await p.locator(".chips button").waitFor();
-        await click(p, "Enter ↵");
+        await click(p, "Send");
         await p.locator(".bubble").nth(2).waitFor();
         await click(p, "Owner desk");
         await shot(p, "owner");

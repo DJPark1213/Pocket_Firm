@@ -28,8 +28,9 @@ export function useChat(office?: Office) {
     [recent, setRecent] = useState<Recent[]>([]),
     [version, refresh] = useState(0);
   const [drafts, set] = useState<Record<string, Draft>>({});
-  const [error, warn] = useState(""),
-    [saving, save] = useState(false);
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [historyError, historyWarn] = useState("");
+  const [saving, save] = useState(false);
   const names: Record<string, string> = {
     company: l("Company", "회사"),
     assistant: l("Personal assistant", "개인 비서"),
@@ -51,7 +52,7 @@ export function useChat(office?: Office) {
   const former = new Set((office?.former ?? []).map((p) => "person:" + p.id));
   for (const p of office?.former ?? [])
     names["person:" + p.id] = p.name + l(" · Former employee", " · 퇴사자");
-  const draft = drafts[to] ?? { body: "", files: [] };
+
   useEffect(() => {
     let live = true;
     request<Recent[]>({ kind: "recent" })
@@ -59,90 +60,103 @@ export function useChat(office?: Office) {
         if (live) setRecent(rows);
       })
       .catch(() => {
-        if (live) warn(l("History unavailable", "기록을 불러올 수 없습니다."));
+        if (live)
+          historyWarn(l("History unavailable", "기록을 불러올 수 없습니다."));
       });
     return () => {
       live = false;
     };
   }, [version]);
-  function change(part: Partial<Draft>) {
-    set((all) => ({ ...all, [to]: { ...(all[to] ?? draft), ...part } }));
-  }
-  function attach(files: File[], voice = false) {
-    const list = [...draft.files, ...files.map((file) => ({ file, voice }))];
-    if (
-      list.length > 8 ||
-      list.reduce((n, f) => n + f.file.size, 0) > 10485760
-    ) {
-      warn(
-        l(
-          "Up to 8 files and 10 MiB per message.",
-          "메시지당 파일 8개, 총 10 MiB까지 가능합니다.",
-        ),
-      );
-      return;
+  function channel(to: string, personal = false) {
+    const key = personal ? "sidebar:" + to : to;
+    const draft = drafts[key] ?? { body: "", files: [] };
+    const error = errors[key] || (!personal ? historyError : "");
+    const warn = (message: string) =>
+      setErrors((prev) => ({ ...prev, [key]: message }));
+    function change(part: Partial<Draft>) {
+      set((all) => ({ ...all, [key]: { ...(all[key] ?? draft), ...part } }));
     }
-    warn("");
-    change({ files: list });
-  }
-  async function send() {
-    if (saving || (!draft.body.trim() && !draft.files.length)) return false;
-    save(true);
-    warn("");
-    try {
-      const files = await Promise.all(
-        draft.files.map(async (f) => ({
-          name: f.file.name,
-          voice: f.voice,
-          data: await encode(f.file),
-        })),
-      );
-      await request({ kind: "send", recipient: to, body: draft.body, files });
-      change({ body: "", files: [] });
-      refresh((n) => n + 1);
-      return true;
-    } catch {
-      warn(
-        l(
-          "Could not save locally. Your draft is still here.",
-          "저장 실패. 입력 내용을 유지했습니다.",
-        ),
-      );
-      return false;
-    } finally {
-      save(false);
+    function attach(files: File[], voice = false) {
+      const list = [...draft.files, ...files.map((file) => ({ file, voice }))];
+      if (
+        list.length > 8 ||
+        list.reduce((n, f) => n + f.file.size, 0) > 10485760
+      ) {
+        warn(
+          l(
+            "Up to 8 files and 10 MiB per message.",
+            "메시지당 파일 8개, 총 10 MiB까지 가능합니다.",
+          ),
+        );
+        return;
+      }
+      warn("");
+      change({ files: list });
     }
+    async function send() {
+      if (saving || (!draft.body.trim() && !draft.files.length)) return false;
+      save(true);
+      warn("");
+      try {
+        const files = await Promise.all(
+          draft.files.map(async (f) => ({
+            name: f.file.name,
+            voice: f.voice,
+            data: await encode(f.file),
+          })),
+        );
+        await request({ kind: "send", recipient: to, body: draft.body, files });
+        change({ body: "", files: [] });
+        refresh((n) => n + 1);
+        return true;
+      } catch {
+        warn(
+          l(
+            "Could not save locally. Your draft is still here.",
+            "저장 실패. 입력 내용을 유지했습니다.",
+          ),
+        );
+        return false;
+      } finally {
+        save(false);
+      }
+    }
+    return {
+      to,
+      personal,
+      names,
+      former,
+      version,
+      recent,
+      draft,
+      change,
+      attach,
+      send,
+      saving,
+      warn,
+      error,
+      l,
+      ko,
+      capturing,
+      capture,
+      choose: (key: string) => {
+        warn("");
+        target(key);
+      },
+    };
   }
   return {
-    to,
-    names,
-    former,
-    version,
-    recent,
-    draft,
-    change,
-    attach,
-    send,
-    saving,
-    warn,
-    error,
-    l,
-    ko,
-    capturing,
-    capture,
-    choose: (key: string) => {
-      warn("");
-      target(key);
-    },
+    ...channel(to),
+    employee: (id: number) => channel("person:" + id, true),
   };
 }
-export type Chat = ReturnType<typeof useChat>;
+export type Chat = ReturnType<ReturnType<typeof useChat>["employee"]>;
 export function Composer({
   chat,
   thread,
 }: {
   chat: Chat;
-  thread: (key: string) => void;
+  thread?: (key: string) => void;
 }) {
   const { to, names, draft, change, attach, send, saving, warn, error, l } =
     chat;
@@ -150,6 +164,11 @@ export function Composer({
   const current = useRef(to);
   current.current = to;
   const picker = useRef<HTMLInputElement>(null);
+  const modal = useRef<HTMLDialogElement>(null);
+  const [files, stage] = useState<File[]>([]);
+  const all = [...draft.files.map((f) => f.file), ...files];
+  const bytes = all.reduce((n, f) => n + f.size, 0);
+  const tooMany = all.length > 8 || bytes > 10 * 1024 * 1024;
   const [recording, status] = useState(false),
     [waiting, pending] = useState(false);
   useEffect(() => {
@@ -192,9 +211,8 @@ export function Composer({
         clearTimeout(timer);
         rec.stream.getTracks().forEach((t) => t.stop());
         recorder.current = null;
-        if (!alive.current) return;
-        status(false);
         chat.capture(false);
+        if (alive.current) status(false);
         if (chunks.length)
           attach(
             [
@@ -227,7 +245,7 @@ export function Composer({
   if (chat.former.has(to))
     return (
       <div className="composer">
-        <button onClick={() => thread("company")}>
+        <button onClick={() => thread?.("company")}>
           {l(
             "Read-only history · Return to company chat",
             "읽기 전용 기록 · 회사 대화로 돌아가기",
@@ -238,12 +256,12 @@ export function Composer({
   const locked = saving || waiting || recording;
   async function submit() {
     if (!locked && (await send()) && alive.current && current.current === to) {
-      thread(to);
+      thread?.(to);
       requestAnimationFrame(() => editor.current?.focus());
     }
   }
   return (
-    <div className="composer">
+    <div className={chat.personal ? "composer employeeComposer" : "composer"}>
       {(draft.files.length > 0 || error || recording) && (
         <div className="chips">
           {error && <span role="status">{error}</span>}
@@ -261,44 +279,100 @@ export function Composer({
           ))}
         </div>
       )}
-      <div className="composeRow">
-        <select
-          aria-label={l("Recipient", "받는 사람")}
-          value={to}
-          disabled={locked}
-          onChange={(e) => thread(e.target.value)}
-        >
-          {Object.entries(names)
-            .filter(([key]) => !chat.former.has(key))
-            .map(([key, text]) => (
-              <option key={key} value={key}>
-                {text}
-              </option>
-            ))}
-        </select>
+      <dialog
+        ref={modal}
+        className="materials"
+        aria-label={l("Add material", "자료 추가")}
+        onClose={() => stage([])}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
+        <h2>{l("Add material", "자료 추가")}</h2>
+        <p>{names[to]}</p>
         <input
           hidden
           multiple
           type="file"
           ref={picker}
           onChange={(e) => {
-            attach(Array.from(e.target.files ?? []));
+            const added = Array.from(e.target.files ?? []);
+            stage((prev) => [...prev, ...added]);
             e.target.value = "";
           }}
         />
+        <button className="browse" onClick={() => picker.current?.click()}>
+          {l("Choose files", "파일 선택")}
+        </button>
+        {files.map((file, i) => (
+          <div className="materialItem" key={i}>
+            <span>{file.name}</span>
+            <small>{Math.ceil(file.size / 1024)} KB</small>
+            <button
+              aria-label={l("Remove ", "삭제 ") + file.name}
+              onClick={() => stage(files.filter((_, j) => j !== i))}
+            >
+              ×
+            </button>
+          </div>
+        ))}
+        <p role="status" className={tooMany ? "overLimit" : ""}>
+          {all.length}/8 {l("files", "개")} · {(bytes / 1048576).toFixed(2)} /
+          10 MiB {tooMany && l("Limit exceeded", "한도 초과")}
+        </p>
+        <footer>
+          <button onClick={() => modal.current?.close()}>
+            {l("Cancel", "취소")}
+          </button>
+          <button
+            className="primary"
+            disabled={locked || !files.length || tooMany}
+            onClick={() => {
+              attach(files);
+              modal.current?.close();
+              editor.current?.focus();
+            }}
+          >
+            {l("Attach", "첨부")}
+          </button>
+        </footer>
+      </dialog>
+      <div className="composeRow">
+        {!chat.personal && (
+          <select
+            aria-label={l("Recipient", "받는 사람")}
+            value={to}
+            disabled={locked}
+            onChange={(e) => thread?.(e.target.value)}
+          >
+            {Object.entries(names)
+              .filter(([key]) => !chat.former.has(key))
+              .map(([key, text]) => (
+                <option key={key} value={key}>
+                  {text}
+                </option>
+              ))}
+          </select>
+        )}
         <button
           disabled={locked}
           title={l(
             "Attach local files · 10 MiB total",
             "파일 첨부 · 총 10 MiB",
           )}
-          onClick={() => picker.current?.click()}
+          onClick={() => {
+            stage([]);
+            modal.current?.showModal();
+          }}
         >
           ＋ {l("Material", "자료")}
         </button>
         <textarea
           ref={editor}
-          rows={1}
+          rows={chat.personal ? 2 : 1}
+          aria-label={
+            chat.personal
+              ? l("Message employee", "직원에게 메시지")
+              : l("Shared message", "공용 메시지")
+          }
           maxLength={8000}
           disabled={saving}
           placeholder={l("Write a message…", "메시지 작성…")}
@@ -316,7 +390,7 @@ export function Composer({
           }}
         />
         <button
-          disabled={saving || waiting}
+          disabled={saving || waiting || (chat.capturing && !recording)}
           className={recording ? "recording" : ""}
           onClick={voice}
         >
@@ -334,7 +408,7 @@ export function Composer({
           {recording ? l("Stop", "중지") : l("Voice", "음성")}
         </button>
         <button className="send" disabled={locked} onClick={submit}>
-          {l("Enter", "입력")} ↵
+          {chat.personal ? l("Send", "보내기") : l("Enter", "입력") + " ↵"}
         </button>
       </div>
     </div>

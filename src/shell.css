@@ -359,3 +359,113 @@ aside summary {
 .stage .board {
   cursor: grab;
 }
+
+#root aside .employeeComposer {
+  flex: none;
+  margin: 10px 0 0;
+  background: white;
+  border: 1px solid #d4c4d5;
+  padding: 8px;
+  box-shadow: 0 2px 5px #37223a09;
+}
+.employeeComposer:focus-within {
+  outline: 2px solid #9878ac;
+}
+.employeeComposer .composeRow {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  gap: 5px;
+}
+#root .employeeComposer textarea {
+  grid-row: 1;
+  grid-column: 1/-1;
+  width: 100%;
+  background: white;
+  color: #30243c;
+  border: 0;
+  outline: 0;
+  height: 52px;
+  padding: 5px;
+  line-height: 20px;
+}
+.employeeComposer textarea::placeholder {
+  color: #826d88;
+}
+#root .employeeComposer button {
+  height: 31px;
+  padding: 4px 7px;
+  font-size: 12px;
+  justify-content: center;
+}
+#root .employeeComposer .send {
+  background: #59396c;
+  color: white;
+  border-color: #59396c;
+  justify-self: end;
+}
+.employeeComposer .chips {
+  color: white;
+  left: 0;
+}
+.employeeComposer .recording {
+  color: white;
+}
+
+.materials input[hidden] {
+  display: none;
+}
+
+.materials {
+  width: min(420px, 92vw);
+  max-height: 80vh;
+  margin: auto;
+  border: 1px solid #ddd1da;
+  border-radius: 16px;
+  padding: 22px;
+  background: #fffaf5;
+  color: #30243c;
+  box-shadow: 0 15px 65px #160c2840;
+}
+.materials::backdrop {
+  background: #170e276e;
+}
+.materials h2 {
+  margin: 0;
+  font-size: 20px;
+}
+.materials p {
+  color: #695872;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.materials .overLimit {
+  color: #a52f41;
+}
+#root .materials button {
+  background: white;
+  color: #483351;
+  border: 1px solid #dbcddb;
+  padding: 8px 12px;
+  height: auto;
+}
+#root .materials .browse {
+  width: 100%;
+  padding: 18px;
+  border: 1px dashed #9e88aa;
+}
+.materialItem,
+.materials footer {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-top: 12px;
+  justify-content: flex-end;
+}
+.materialItem span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+#root .materials .primary {
+  background: #59396c;
+  color: white;
+}
