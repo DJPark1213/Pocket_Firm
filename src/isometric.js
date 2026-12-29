@@ -490,7 +490,11 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
   );
   const shared = (i) => [12, 13, 16, 17].includes(i);
   const keys = groups.map(({ team }) => 20 + team.slot);
-  const occupants = { 14: executives };
+  const occupants = {
+    14: ["ceo", "assistant"].map((role) =>
+      executives.find((e) => e.role === role),
+    ),
+  };
   groups.forEach(({ team, people }, slot) => {
     const i = keys[slot];
     types[i] = [
@@ -710,7 +714,8 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       }
     }
   }
-  function station(x, y, s, t, c, seat, i, index) {
+  function station(x, y, s, t, c, seat, i, index, span = 1.55) {
+    if (i === 14) c = index === 0 ? "#344e8c" : "#258378";
     let dx = s === 1 ? 0.83 : 0,
       dy = s === -1 ? 0.83 : 0;
 
@@ -722,7 +727,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
         chair(
           px,
           py,
-          i === 14 ? "#795471" : person ? shade(c, -20) : c,
+          i === 14 ? c : person ? shade(c, -20) : c,
           back,
           !!person && (i === 14 || !options.animate),
         ),
@@ -762,8 +767,8 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       x,
       y,
       (u, v) => {
-        let w = s === 1 ? 1 : 1.55,
-          d = s === 1 ? 1.55 : 1;
+        let w = s === 1 ? 1 : span,
+          d = s === 1 ? span : 1;
         slab(x - w / 2, y - d / 2, w, d, 0, 1, "#ac795d");
         for (let i of [-1, 1])
           slab(
@@ -777,10 +782,19 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           );
         if (i === 14) {
           slab(x - w / 2, y - d / 2, w, d, 8, 2, "#efb754");
-          slab(x - w / 2, y - d / 2, w, d, 10, 2, "#8c493b");
+          slab(
+            x - w / 2,
+            y - d / 2,
+            w,
+            d,
+            10,
+            2,
+            index === 0 ? "#8c493b" : "#c78259",
+          );
           slab(x - 0.4, y - 0.4, 0.8, 0.8, 12, 0.5, "#25605c");
-          const lx = x + (s === 1 ? 0 : 0.54),
-            ly = y + (s === 1 ? 0.54 : 0);
+          const offset = span / 2 - 0.24;
+          const lx = x + (s === 1 ? 0 : offset),
+            ly = y + (s === 1 ? offset : 0);
           slab(lx - 0.1, ly - 0.1, 0.2, 0.2, 12, 1, "#ffd479");
           slab(lx - 0.04, ly - 0.04, 0.08, 0.08, 13, 5, "#e6ac56");
           slab(lx - 0.13, ly - 0.13, 0.26, 0.26, 18, 3, "#349984");
@@ -831,8 +845,8 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           "#64475a",
         );
       },
-      s === 1 ? 1 : 1.55,
-      s === 1 ? 1.55 : 1,
+      s === 1 ? 1 : span,
+      s === 1 ? span : 1,
       34,
     );
   }
@@ -945,6 +959,53 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
   function rug(x, y, w, h, c) {
     slab(x, y, w, h, 1, 0, c);
     slab(x + 0.12, y + 0.12, w - 0.24, h - 0.24, 1, 0, shade(c, 28));
+  }
+  function executiveArt(a, b) {
+    put(
+      a + 1.5,
+      b + 0.5,
+      () => {
+        plane(a + 0.25, b + 0.12, 12, 1, 50, 30, "#54334a");
+        plane(a + 0.35, b + 0.12, 14, 1, 46, 26, "#ffca77");
+        plane(a + 0.45, b + 0.12, 16, 1, 42, 22, "#e7967d");
+        for (let j = 0; j < 42; j++) {
+          const x = a + 0.45 + j / 20,
+            y = b + 0.12;
+          if (Math.abs(j - 29) < 5)
+            plane(
+              x,
+              y,
+              28 + Math.floor(Math.abs(j - 29) / 2),
+              1,
+              1,
+              8 - 2 * Math.floor(Math.abs(j - 29) / 2),
+              "#fff3ad",
+            );
+          plane(
+            x,
+            y,
+            16,
+            1,
+            1,
+            Math.max(5, 16 - Math.abs(j - 13), 13 - Math.abs(j - 38)),
+            "#786486",
+          );
+          plane(
+            x,
+            y,
+            16,
+            1,
+            1,
+            Math.max(3, 10 - Math.abs(j - 24) / 2),
+            "#324869",
+          );
+        }
+        slab(a + 0.2, b + 0.22, 2.6, 0.62, 0, 10, "#874338");
+        slab(a + 0.15, b + 0.2, 2.7, 0.7, 10, 2, "#d59154");
+      },
+      2.7,
+      0.8,
+    );
   }
   function lamp(x, y) {
     put(x, y, (u, v) => {
@@ -1181,65 +1242,63 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       ];
       const pairs = [];
       if (i === 14) {
-        // Search seat pairs in descending squared floor distance. A shared
-        // connected aisle must reach both seats and a clear doorway.
-        const distances = [];
-        for (let a = 0; a < candidates.length; a++) {
-          const first = candidates[a].seat;
-          for (let b = a + 1; b < candidates.length; b++) {
-            const last = candidates[b].seat;
-            const d = (fx(first) - fx(last)) ** 2 + (fy(first) - fy(last)) ** 2;
-            (distances[d] ??= []).push(a, b);
-          }
-        }
         const exits = edges.map((e) => [e, clearance(e)]);
-        function findPair(d) {
-          const bucket = distances[d];
-          if (!bucket) return;
-          for (let j = 0; j < bucket.length; j += 2) {
-            const desks = [candidates[bucket[j]], candidates[bucket[j + 1]]];
-            const taken = new Set(desks.flatMap((c) => [c.n, c.b, c.seat]));
-            if (taken.size !== 6) continue;
-            const exit = exits.find(
-              ([, cells]) => !cells.some((n) => taken.has(n)),
+        // Anchor the assistant by the entrance and the CEO across the room.
+        const left = Math.min(...units.map(fx)),
+          right = Math.max(...units.map(fx)),
+          top = Math.min(...units.map(fy)),
+          bottom = Math.max(...units.map(fy));
+        const nearSeat = (s, x, y) =>
+          candidates
+            .slice()
+            .sort(
+              (a, b) =>
+                Number(b.s === s) - Number(a.s === s) ||
+                distanceTo(a, x, y) - distanceTo(b, x, y),
             );
-            if (!exit) continue;
-            const walk = flood(exit[0].n, (n) => inside(n) && !taken.has(n));
-            if (
-              walk.size + 6 !== units.length ||
-              desks.some((c) => !adj(c.seat).some((n) => walk.has(n)))
-            )
-              continue;
-            desks.sort(
-              (a, b) => fx(b.seat) - fy(b.seat) - (fx(a.seat) - fy(a.seat)),
-            );
-            const [left, right] = desks.map((c) => fx(c.seat) - fy(c.seat));
-            if (left - right < 2) continue;
-            return { desks, door: exit[0] };
-          }
+        function distanceTo(c, x, y) {
+          return Math.abs(fx(c.seat) - x) + Math.abs(fy(c.seat) - y);
         }
-        // Two solver cells equal one planner tile. Keep at least two tiles
-        // between seats when possible, and avoid overlapping projected sprites.
-        const lengths = Object.keys(distances)
-          .map(Number)
-          .filter((d) => d > 0)
-          .reverse();
-        const maximum = lengths.find((d) => findPair(d));
-        if (maximum) {
-          const target = Math.min(
-            Math.sqrt(maximum),
-            Math.max(4, Math.sqrt(maximum) - 6),
-          );
-          const error = (d) => Math.abs(Math.sqrt(d) - target);
-          for (const d of lengths
-            .filter((d) => d <= maximum)
-            .sort((a, b) => error(a) - error(b))) {
-            const pair = findPair(d);
-            if (!pair) continue;
-            candidates = pair.desks;
-            pairs.push({ doors: [pair.door], gap: 0 });
-            break;
-          }
+        const chiefs = nearSeat(1, right, Math.ceil((top + bottom) / 2)),
+          aides = nearSeat(-1, left, top + 1);
+        let suite;
+        // Relax the orientation only when the room cannot fit the preferred pair.
+        search: for (const compact of [false, true])
+          for (const chief of chiefs)
+            for (const aide of aides) {
+              if (!compact && (chief.s !== 1 || aide.s !== -1)) continue;
+              if (
+                fx(chief.seat) -
+                  fy(chief.seat) -
+                  fx(aide.seat) +
+                  fy(aide.seat) <
+                (compact ? 2 : 3)
+              )
+                continue;
+              const desks = [chief, aide],
+                taken = new Set(desks.flatMap((c) => [c.n, c.b, c.seat]));
+              if (taken.size !== 6) continue;
+              const exit = exits
+                .filter(([, cells]) => cells.every((n) => !taken.has(n)))
+                .sort(
+                  ([a], [b]) =>
+                    Number(b.d === 2) - Number(a.d === 2) ||
+                    distanceTo(aide, fx(a.n), fy(a.n)) -
+                      distanceTo(aide, fx(b.n), fy(b.n)),
+                )[0];
+              if (!exit) continue;
+              const walk = flood(exit[0].n, (n) => inside(n) && !taken.has(n));
+              if (
+                walk.size + 6 === units.length &&
+                desks.every((c) => adj(c.seat).some((n) => walk.has(n)))
+              ) {
+                suite = { desks, door: exit[0] };
+                break search;
+              }
+            }
+        if (suite) {
+          candidates = suite.desks;
+          pairs.push({ doors: [suite.door], gap: 0 });
         }
       } else {
         for (const [j, a] of edges.entries())
@@ -1283,7 +1342,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           )
             return false;
           blocked = b;
-          objects.push(draw);
+          if (draw) objects.push(draw);
           if (seat >= 0) seats.push(seat);
           return true;
         }
@@ -1296,21 +1355,27 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
                   Math.ceil(tiles.length / 2),
                   Math.max(Math.ceil(tiles.length / 5), occupants[i].length),
                 );
+        const stations = [];
         for (let { n, b, seat, s, x, y } of candidates) {
           if (seats.length >= goal) break;
           let index = seats.length;
-          fit([n, b, seat], seat, () => {
-            station(
-              x + (s === 1 ? 0.5 : 1),
-              y + (s === 1 ? 1 : 0.5),
-              s,
-              desk(types[i]),
-              colors[i],
-              seat,
-              i,
-              index,
-            );
-          });
+          const spec = { x, y, s, span: 1.55, shift: 0 };
+          if (
+            fit([n, b, seat], seat, () => {
+              station(
+                x + (s === 1 ? 0.5 : 1 + spec.shift),
+                y + (s === 1 ? 1 + spec.shift : 0.5),
+                s,
+                desk(types[i]),
+                colors[i],
+                seat,
+                i,
+                index,
+                spec.span,
+              );
+            })
+          )
+            stations.push(spec);
         }
         if (!shared(i) && !seats.length) continue;
         let order = units
@@ -1507,7 +1572,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           }
         }
         let t = types[i];
-        for (let n of shared(i) ? [] : order) {
+        for (let n of shared(i) || i === 14 ? [] : order) {
           let x = fx(n),
             y = fy(n);
           if (inside(adj(n)[0]) && inside(adj(n)[2])) continue;
@@ -1545,12 +1610,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             );
           if (
             fit(big, -1, () => {
-              if (t === 14) {
-                slab(x, y, 2, 2, 1, 0, "#613750");
-                slab(x + 0.1, y + 0.1, 1.8, 1.8, 1, 0, "#f2bd6e");
-                slab(x + 0.18, y + 0.18, 1.64, 1.64, 1, 0, "#863e55");
-                table(x + 0.23, y + 0.35, 1.54, 1.2);
-              } else if (t === 2) vault(x + 0.2, y + 0.3);
+              if (t === 2) vault(x + 0.2, y + 0.3);
               else if (t === 1 || t === 13) prop(x + 1.75, y + 1, "film");
               else if (t === 4 || t === 11) board(x + 0.25, y + 0.5, 2);
               else if (t === 3 || t === 5)
@@ -1576,13 +1636,191 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           )
             break;
         }
-        if (i === 14) {
+
+        if (i === 14 && stations.length === 2) {
+          const [chief, aide] = stations;
+          const rect = (x, y, w, h) =>
+            Array.from({ length: w * h }, (_, k) =>
+              cell(x + (k % w), y + Math.floor(k / w)),
+            );
+          const available = (n) =>
+            inside(n) && !blocked.has(n) && !protectedCells.has(n);
+          const carpet = (x, y, w, h, color) => {
+            rug(x, y, w, h, color);
+            slab(x + 0.21, y + 0.21, w - 0.42, h - 0.42, 1, 0, color);
+          };
+          const { x, y, s } = chief;
+          const cross = s === 1;
+          const extension = cross ? cell(x, y - 1) : cell(x - 1, y);
+          if (fit([extension], -1, null)) {
+            chief.span = 2.94;
+            chief.shift = -0.5;
+          }
+          const guest = cross ? cell(x - 2, y) : cell(x, y - 2);
+          const aisle = cross ? cell(x - 1, y) : cell(x, y - 1);
+          if (
+            available(aisle) &&
+            fit([guest], -1, () => {
+              const [a, b] = pos(guest);
+              put(a, b, () => chair(a, b, "#bd6944", cross ? "-x" : "-y"));
+            })
+          ) {
+            protectedCells.add(aisle);
+            const rx = x - (cross ? 2 : 1),
+              ry = y - (cross ? 1 : 2),
+              w = cross ? 4 : 3,
+              h = cross ? 3 : 4;
+            if (rect(rx, ry, w, h).every(inside))
+              objects.push(() => carpet(rx, ry, w, h, "#365570"));
+          }
+          // Keep the sofa and coffee table together on a cutaway edge.
+          const center =
+            Math.round(
+              units.reduce((sum, n) => sum + fx(n), 0) / units.length,
+            ) - 3;
+          const rank = (n) => fy(n) - Math.abs(fx(n) - center);
+          let lounge = false;
+          for (const n of units.slice().sort((a, b) => rank(b) - rank(a))) {
+            const a = fx(n),
+              b = fy(n);
+            const rear = rect(a, b + 1, 3, 1),
+              front = rect(a, b - 1, 3, 1);
+            if (
+              rear.some(inside) ||
+              !front.every(available) ||
+              !rect(a, b - 2, 3, 1).every(available)
+            )
+              continue;
+            if (
+              !fit([...rect(a, b, 3, 1), ...rect(a, b - 2, 2, 1)], -1, () => {
+                carpet(a, b - 2, 3, 3, "#913e4b");
+                couch(a + 0.78, b + 0.5, "#28635f", "+y");
+                put(
+                  a + 1,
+                  b - 1.4,
+                  () => {
+                    slab(a + 0.28, b - 1.7, 1.44, 0.6, 1, 5, "#814838");
+                    slab(a + 0.15, b - 1.8, 1.7, 0.8, 6, 2, "#db9462");
+                    slab(a + 0.66, b - 1.57, 0.4, 0.35, 8, 1, paper);
+                    slab(a + 1.26, b - 1.5, 0.17, 0.18, 8, 3, "#fff3cf");
+                  },
+                  1.7,
+                  0.8,
+                );
+              })
+            )
+              continue;
+            front.forEach((k) => protectedCells.add(k));
+            furnishings.push({ kind: "sofa", front, rear, back: "+y" });
+            lounge = true;
+            fit([cell(a + 2, b - 2)], -1, () =>
+              put(a + 2.5, b - 1.5, () =>
+                chair(a + 2.5, b - 1.5, "#d38c44", "-y"),
+              ),
+            );
+            fit([cell(a - 1, b)], -1, () => lamp(a - 0.5, b + 0.5));
+            break;
+          }
+          const px = aide.x + 2,
+            py = aide.y + 1;
+          if (aide.s === -1)
+            fit(rect(px, py, 1, 2), -1, () =>
+              put(
+                px + 0.5,
+                py + 1,
+                () => {
+                  slab(px + 0.26, py + 0.16, 0.48, 1.65, 0, 7, "#a45a39");
+                  for (let j = 0; j < 4; j++) {
+                    slab(
+                      px + 0.23,
+                      py + 0.16 + j * 0.4,
+                      0.54,
+                      0.4,
+                      7,
+                      5,
+                      j % 2 ? "#387454" : "#56984d",
+                    );
+                    slab(
+                      px + 0.34,
+                      py + 0.16 + j * 0.4,
+                      0.26,
+                      0.28,
+                      12,
+                      2,
+                      "#a3c656",
+                    );
+                  }
+                },
+                0.54,
+                1.65,
+              ),
+            );
+          let cabinet = false,
+            bookcase = false;
+          for (const n of units
+            .slice()
+            .sort(
+              (a, b) => Math.abs(fx(a) - x + 2) - Math.abs(fx(b) - x + 2),
+            )) {
+            const a = fx(n),
+              b = fy(n);
+            if (
+              rect(a, b - 1, 3, 1).some(inside) ||
+              !rect(a, b + 1, 3, 1).every(available)
+            )
+              continue;
+            if (fit(rect(a, b, 3, 1), -1, () => executiveArt(a, b))) {
+              cabinet = true;
+              // Tuck a bookcase against the same wall as the landscape.
+              const rear = rect(a - 2, b - 1, 2, 1),
+                front = rect(a - 2, b + 1, 2, 1);
+              if (
+                !rear.some(inside) &&
+                front.every(available) &&
+                fit(rect(a - 2, b, 2, 1), -1, () =>
+                  put(
+                    a - 1,
+                    b + 0.5,
+                    () => {
+                      slab(a - 1.9, b + 0.1, 1.8, 0.8, 0, 30, "#9a5935");
+                      for (let row = 0; row < 3; row++)
+                        for (let j = 0; j < 7; j++) {
+                          plane(
+                            a - 1.8 + j * 0.23,
+                            b + 0.91,
+                            2 + row * 9,
+                            1,
+                            4,
+                            6 + (j % 2),
+                            ["#f5b964", "#587595", "#fff1c7", "#a74747"][
+                              (row + j) % 4
+                            ],
+                          );
+                        }
+                      slab(a - 1.95, b + 0.07, 1.9, 0.87, 30, 2, "#cf9058");
+                    },
+                    1.9,
+                    0.9,
+                  ),
+                )
+              ) {
+                front.forEach((k) => protectedCells.add(k));
+                furnishings.push({ kind: "shelf", front, rear, back: "-y" });
+                bookcase = true;
+              }
+              break;
+            }
+          }
           // Reserve the whole footprint and protect both seats and the entry.
-          for (const kind of ["shelf", "sofa", "sideboard"]) {
+          for (const kind of [
+            ...(lounge ? [] : ["sofa"]),
+            ...(bookcase ? [] : ["shelf"]),
+            ...(cabinet ? [] : ["sideboard"]),
+          ]) {
             placement: for (const back of kind === "sofa"
               ? ["-y", "-x", "+y", "+x"]
               : kind === "shelf"
-                ? ["-x"]
+                ? ["-x", "-y"]
                 : ["-y", "+y"]) {
               const vertical = back.endsWith("x"),
                 width = kind === "sofa" ? (vertical ? 1 : 3) : 2,
@@ -1643,6 +1881,120 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
               }
             }
           }
+
+          // Furnish clear spans, keeping a walkable ring around each grouping.
+          function island(kind, w, h, draw) {
+            const occupied = units.filter(
+              (n) => !available(n) || adj(n).some((k) => !inside(k)),
+            );
+            const sites = [];
+            for (const n of units) {
+              const a = fx(n),
+                b = fy(n);
+              const footprint = rect(a, b, w, h);
+              if (!footprint.every(available)) continue;
+              const ring = rect(a - 1, b - 1, w + 2, h + 2).filter(
+                (k) => !footprint.includes(k),
+              );
+              if (!ring.every((k) => inside(k) && !blocked.has(k))) continue;
+              const clearance = Math.min(
+                ...occupied.map((k) =>
+                  Math.hypot(fx(k) - a - (w - 1) / 2, fy(k) - b - (h - 1) / 2),
+                ),
+              );
+              sites.push({ a, b, footprint, ring, clearance });
+            }
+            for (const { a, b, footprint, ring } of sites.sort(
+              (p, q) => q.clearance - p.clearance,
+            )) {
+              if (!fit(footprint, -1, () => draw(a, b))) continue;
+              ring.forEach((k) => protectedCells.add(k));
+              furnishings.push({
+                kind,
+                front: ring,
+                rear: [],
+                foot: footprint,
+              });
+              return true;
+            }
+            return false;
+          }
+          if (tiles.length >= 21) {
+            for (const width of tiles.length >= 36 ? [6, 4] : [4]) {
+              if (
+                island("conference", width, 4, (a, b) => {
+                  carpet(a, b, width, 4, "#306560");
+                  table(a + 0.28, b + 1.1, width - 0.56, 1.8);
+                  for (let j = 1; j < width; j += 2) {
+                    for (const side of [0, 3]) {
+                      const u = a + j,
+                        v = b + side + 0.5;
+                      put(u, v, () =>
+                        chair(u, v, "#995743", side ? "+y" : "-y"),
+                      );
+                    }
+                  }
+                })
+              )
+                break;
+            }
+          }
+          if (
+            tiles.length >= 30 ||
+            (tiles.length >= 20 &&
+              !furnishings.some((f) => f.kind === "conference"))
+          ) {
+            island("reading", 4, 3, (a, b) => {
+              carpet(a, b, 4, 3, "#a26a39");
+              for (const side of [0, 3]) {
+                const u = a + side + 0.5;
+                put(u, b + 1.5, () =>
+                  chair(u, b + 1.5, "#405878", side ? "+x" : "-x"),
+                );
+              }
+              put(a + 2, b + 1.5, () => {
+                slab(a + 1.5, b + 1.15, 1, 0.7, 1, 6, "#734236");
+                slab(a + 1.35, b + 1, 1.3, 1, 7, 2, "#dfa369");
+                slab(a + 1.6, b + 1.24, 0.46, 0.5, 9, 1, paper);
+              });
+              lamp(a + 0.5, b + 0.5);
+              tree(a + 3.5, b + 0.5, 0.85);
+            }) ||
+              island("bistro", 3, 2, (a, b) => {
+                carpet(a, b, 3, 2, "#a26a39");
+                for (const side of [0, 2])
+                  put(a + side + 0.5, b + 1, () =>
+                    chair(a + side + 0.5, b + 1, "#405878", side ? "+x" : "-x"),
+                  );
+                table(a + 1, b + 0.4, 1, 1.2);
+              });
+          }
+          for (let j = 0; j < Math.floor(tiles.length / 32); j++) {
+            if (
+              !island("greenery", 3, 1, (a, b) => {
+                put(
+                  a + 1.5,
+                  b + 0.5,
+                  () => {
+                    slab(a + 0.1, b + 0.12, 2.8, 0.76, 0, 7, "#9c583c");
+                    for (let k = 0; k < 5; k++)
+                      slab(
+                        a + 0.15 + k * 0.54,
+                        b + 0.16,
+                        0.54,
+                        0.68,
+                        7,
+                        k % 2 ? 6 : 9,
+                        k % 2 ? "#599651" : "#80ae57",
+                      );
+                  },
+                  2.8,
+                  0.76,
+                );
+              })
+            )
+              break;
+          }
         }
         let plants = 0;
         for (let n of order)
@@ -1683,6 +2035,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             blocked,
             seats,
             furnishings,
+            ...(i === 14 ? { stations } : {}),
             score,
           };
         if (seats.length === goal && (i >= 20 || objects.length > 0)) break;

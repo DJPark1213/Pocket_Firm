@@ -79,21 +79,24 @@ test("both doors reach the hallway and desk capacity scales with staffing", () =
   assert.equal(busy.hits.filter((h) => h.person).length, 20);
 });
 
-test("executive desks sit inside the maximum separation without cutting off the aisle", () => {
+test("executive suite keeps perpendicular desks and accessible seats across footprints", () => {
   const canvas = {
     getContext: () => new Proxy({}, { get: (o, k) => o[k] ?? (() => {}) }),
   };
-  for (const [width, height] of [
+  for (const [width, height, notch] of [
     [2, 2],
     [4, 3],
     [5, 3],
     [7, 6],
+    [3, 5],
+    [5, 4, true],
   ]) {
     const plan = initialFloors([])[0];
     plan.tiles.fill(-1);
     for (let y = 12 - height; y < 12; y++)
       for (let x = 12 - width; x < 12; x++) plan.tiles[y * 12 + x] = 14;
-    const { seats, paths, furnishings, blocked } = paintOffice(
+    if (notch) for (const n of [106, 107, 118, 119]) plan.tiles[n] = -1;
+    const { seats, paths, furnishings, blocked, stations, door } = paintOffice(
       canvas,
       0,
       [],
@@ -104,23 +107,56 @@ test("executive desks sit inside the maximum separation without cutting off the 
       n >= 0 &&
       plan.tiles[Math.floor(n / 48) * 12 + Math.floor((n % 24) / 2)] === 14;
     if (width >= 5) assert.ok(furnishings.some((f) => f.kind === "sofa"));
+    const conference = furnishings.find((f) => f.kind === "conference");
+    if (width === 7) {
+      assert.equal(conference.foot.length, 24);
+      assert.ok(conference.foot.every((n) => blocked.has(n)));
+    } else if (width <= 5) assert.equal(conference, undefined);
     for (const { front, rear } of furnishings) {
       assert.ok(front.every((n) => inRoom(n) && !blocked.has(n)));
       assert.ok(!rear.some(inRoom));
     }
     const [a, b] = seats;
-    const maximum =
-      width === 2 && height === 2
-        ? Math.sqrt(10) / 2
-        : Math.hypot(2 * width - 1, 2 * height - 1) / 2;
-    const distance =
-      Math.hypot((a % 24) - (b % 24), Math.floor(a / 24) - Math.floor(b / 24)) /
-      2;
-    assert.ok(
-      Math.abs(distance - Math.min(maximum, Math.max(2, maximum - 3))) < 0.25,
+    assert.equal(seats.length, 2);
+    assert.ok([...blocked].every(inRoom));
+    assert.ok(!blocked.has(door.n));
+    assert.deepEqual(
+      stations.map((d) => d.s),
+      [1, -1],
     );
-    assert.ok(paths.every((path) => path.length > 1));
+    assert.ok((a % 24) - Math.floor(a / 24) > (b % 24) - Math.floor(b / 24));
+    if (width === 5 && !notch) assert.ok(stations[0].span > stations[1].span);
+    for (const [index, path] of paths.entries()) {
+      assert.ok(path.includes(door.n));
+      assert.equal(path.at(-1), seats[index]);
+      assert.ok(path.slice(0, -1).every((n) => !blocked.has(n)));
+    }
   }
+});
+
+test("executive profiles stay at their own desks regardless of storage order", () => {
+  const canvas = {
+    width: 1000,
+    height: 590,
+    getContext: () => new Proxy({}, { get: (o, k) => o[k] ?? (() => {}) }),
+  };
+  const members = [
+    { role: "assistant", look: 5 },
+    { role: "ceo", look: 0 },
+  ];
+  const { hits, layouts } = paintOffice(
+    canvas,
+    0,
+    [],
+    members,
+    initialFloors([])[0],
+  );
+  const suite = layouts[14];
+  const ceo = hits.find((h) => h.person === members[1]),
+    assistant = hits.find((h) => h.person === members[0]);
+  assert.ok(ceo.x > assistant.x);
+  assert.ok(suite.stations[0].span > suite.stations[1].span);
+  assert.ok(suite.furnishings.some((f) => f.kind === "sofa"));
 });
 
 test("only the occupied chair fades at a desk or meeting", () => {
