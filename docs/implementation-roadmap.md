@@ -1,6 +1,6 @@
 # Pocket Firm implementation milestones and review
 
-**Chapter 14 · Version 1.0 · [milestone1 submitted for visual review](milestone1-review.md)**
+**Chapter 14 · Version 1.0 · [milestone1 accepted and closed on 2026-12-29](milestone1-review.md)**
 
 The [living specification](product-spec.md) defines intended behavior. This plan sequences it. Version 1.0 establishes the plan. Build acceptance is recorded separately.
 
@@ -8,7 +8,7 @@ The [living specification](product-spec.md) defines intended behavior. This plan
 
 | Milestone | Result the owner can inspect | Depends on | Owner review |
 |---|---|---|---|
-| milestone1 | Interactive pixel office on Windows with saved local state | None | Visual direction |
+| milestone1 | Interactive pixel office on Windows with saved local state | None | Accepted · 2026-12-29 |
 | milestone2 | Bilingual prototype with multiple live API connectors and a restartable assignment | milestone1 | First useful workflow |
 | milestone3 | Searchable decisions, evidence and deliverable revisions | milestone2 | Evidence packet |
 | milestone4 | Two employees working safely in parallel with independent verification | milestone3 | Isolation and quality |
@@ -20,7 +20,7 @@ The [living specification](product-spec.md) defines intended behavior. This plan
 | milestone10 | Sweyvi product, inventory, finance and correspondence workflow | milestone9 | Evidence packet |
 | milestone11 | Windows release candidate and whole-product regression | milestone10 | Release decision |
 
-milestone1–milestone5 form the first usable release. milestone6–milestone11 extend it. All begin **planned** with zero accepted outcomes. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
+milestone1–milestone5 form the first usable release. milestone6–milestone11 extend it. One milestone is accepted out of five for the MVP and eleven overall. milestone2 is next. Rulebook and Security controls will ship alongside their planned functionality. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
 
 ## First usable release
 
@@ -73,7 +73,7 @@ Each row lists three separately testable packages, read left to right. Attach a 
 
 | Stop | Packages | Decision |
 |---|---|---|
-| 1 · milestone1 | A. Windows shell and SQLite restart. B. Pixel office and navigation. C. Employee interaction and bilingual layout. | Approve visual direction and local behavior. |
+| 1 · milestone1 | A. Windows shell and SQLite restart. B. Pixel office and navigation. C. Employee interaction and bilingual layout. | Owner accepted visual direction and local behavior on 2026-12-29. |
 | 2 · milestone2 | A. Shared connector contract and controlled tests for both providers. B. Bounded live comparisons. C. Report, cost, restart and tutorial. | Authorize expanding controlled use beyond the trial. |
 | 3 · milestone3–milestone4 | A. Search and revise a source. B. Isolate concurrent execution. C. Independently challenge and verify delivery. | Approve parallel work. |
 | 4 · milestone5 | A. Clean installation. B. Away, stop and restart. C. Offline restore and export. | Decide whether to adopt the MVP for daily work. |

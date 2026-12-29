@@ -1,12 +1,16 @@
 # milestone1 · Windows acceptance review
 
-**Automated checks passed. Owner visual decision pending.** Open the [ten-view comparison](../test-results/milestone1-review.html) and select Company and Engineering first. Click an image to expand it. The report embeds isolated test screenshots and stays outside Git. The [Windows development build](../src-tauri/target/debug/pocket-firm.exe) opens the local company.
+**Accepted and closed by the owner on 2026-12-29.** The owner approved the visual direction and local behavior at commit `ecf5394`. The next checkpoint is milestone2. This approval does not authorize external actions or additional spending.
+
+The closing Windows build has SHA-256 `4DBD2AEFE6B695826E77743762E4CB3D1D08DA7B35D34B0D8CAB313A8806CC61`. Employee Chat and the shared composer keep independent drafts. Both support voice clips and a material review dialog. The focused chat test passed. An earlier run had a failure in the populated department view. The department, meeting and notes check passed on rerun. The cause of the earlier failure remains unconfirmed. These were targeted checks on the closing build.
+
+**Earlier comparison evidence** — Open the [ten-view comparison](../test-results/milestone1-review.html) and select Company and Engineering first. Click an image to expand it. The report embeds isolated test screenshots and stays outside Git. The [Windows development build](../src-tauri/target/debug/pocket-firm.exe) opens the local company.
 
 ## milestone1.7 · Final verification
 
 - AC006 passed. The fifth employee appears in the full roster and department count while four named representatives remain visible in the overview. Appearance, seating, department membership and the language selection survived restart.
-- AC078 navigation passed in English and Korean. The owner decides whether to accept the visual direction. Review layout legibility, office movement, sidebar placement and chat discoverability. The comparison covers both reference generations at 1440 × 900 with default zoom. The matched study uses 47 employees and two executive characters. The original grid comparison uses eight departments and 19 employees. No sample activity was imported into the live company.
-- Seven Rust tests and sixteen Node tests passed. The Windows suite blocks and checks for external web requests during tested flows. No model calls were needed. It exercises invalid and stale floor plan rejection, rollback, restart, the 55-employee fixture, 32-person capacity, meetings, notes, attachment bytes, conversation isolation and simulated microphone playback. Physical microphone permission and recording remain a device check. The app has no live AI execution or message delivery in this milestone.
+- AC078 navigation passed in English and Korean. The owner accepted the visual direction. Review layout legibility, office movement, sidebar placement and chat discoverability. The comparison covers both reference generations at 1440 × 900 with default zoom. The matched study uses 47 employees and two executive characters. The original grid comparison uses eight departments and 19 employees. No sample activity was imported into the live company.
+- Earlier verification recorded seven passing Rust tests and sixteen passing Node tests. The Windows suite blocks and checks for external web requests during tested flows. No model calls were needed. It exercises invalid and stale floor plan rejection, rollback, restart, the 55-employee fixture, 32-person capacity, meetings, notes, attachment bytes, conversation isolation and simulated microphone playback. Physical microphone permission and recording remain a device check. The app has no live AI execution or message delivery in this milestone.
 - Checked both languages at 900 × 640, 1280 × 720 and 1920 × 1080 in addition to the review viewport. A rack partially obscured a seated engineer. The renderer now checks projected clearance for tall props and adjusts signs around seated employees. Custom layouts still need visual judgment.
 - A separate private SQLite snapshot opened twice with the roster and employee inspector. Its database hash stayed identical. No screenshots or traces were taken of that copy. The temporary database was removed.
 
@@ -22,7 +26,7 @@ Windows debug build B347CECFF8FC, sampled immediately before the compatibility a
 
 ## Evidence and reproduction
 
-- Executable SHA-256 8D738A10C67A69843F84EB6252489E45900F8649E77417835A4373FB5D4E04B5.
+- Earlier verification executable SHA-256 8D738A10C67A69843F84EB6252489E45900F8649E77417835A4373FB5D4E04B5.
 - Original HTML SHA-256 9b47b8269a2d5426c7f2e8ae17a32e9eae2edc77b345893116df5a4b28026712. The isometric reference fingerprint is recorded below.
 - Both test-results/company-afHH4X/before.json and after.json have SHA-256 416EB42291EE6AF7A621C4ECF2FB847A2469CE7DEA8B41018178355D1C7208F8. Native interaction traces are stored under test-results as trace-*.zip. Open them locally with the Playwright trace viewer.
 - Build on Windows with the locked dependencies, WebView2, MSVC and Playwright Chromium. Close the development executable before rebuilding. The optional profiler uses Windows GPU performance counters. Preserve the current report before regenerating.
@@ -60,7 +64,7 @@ Native tests exercise drag painting, minimum size, reclaiming tiles, meeting roo
 
 In the company overview, hover over a walking employee to hold the target still. Select them and move the pointer away. Their position should stay fixed until the inspector closes, while other employees can walk. The executive pair remains seated. The planner stays static and the overview honors reduced motion.
 
-The animation uses desk routes through the room door to the adjacent corridor and back. Up to three employees walk simultaneously on the visible floor. A paused walker keeps their route reserved. This is local visual activity only. Department interiors still use the earlier short idle animation pending milestone1.5.
+The animation uses desk routes through the room door to the adjacent corridor and back. Up to three employees walk simultaneously on the visible floor. A paused walker keeps their route reserved. This is local visual activity only. Department interiors are covered in milestone1.5.
 
 The native test creates an isolated company of 16 departments and 55 employees over four floors. See test-results/walking.png and test-results/motion-scale.png. The motion unit test checks shared routes, waiting order, return to seat and the concurrency limit.
 
@@ -80,7 +84,7 @@ Choose a person, department, company, assistant or shared room. Enter saves loca
 
 The isolated native test checks recipient isolation, drafts, Korean text, attachment contents, voice capture and playback after restart using a simulated input device. Review test-results/owner.png and test-results/conversation.png. Physical microphone permission and hardware remain a manual device check. The model runtime, live delivery, spending telemetry and governance enforcement are outside milestone1.
 
-## Milestone1 follow-up for owner review
+## Accepted milestone1 behavior and review checklist
 
 - A new company starts with Engineering, Marketing & Growth, Research, Design and Finance. The default first floor uses the saved arrangement with Finance above Design, Research next to Engineering and Marketing on the right. Executive seats target three planner tiles below the maximum reachable separation, keeping two tiles between them where possible. Empty floor clears rooms and decor in the draft while preserving the roster, required stations and first-floor executive suite.
 - Search by room name and sort by name, tile count or staffing. Token usage remains unrecorded in the offline build. Departments, meeting rooms and creative rooms need two accessible entrances on different sides. Their centers must be at least √2.5 tiles apart to keep them away from the same corner. The solver prefers cutaway sides and checks both routes. Desk counts depend on room size and staffing, while up to four employees appear per department on the overview.
