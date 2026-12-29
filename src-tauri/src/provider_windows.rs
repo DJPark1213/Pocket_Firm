@@ -20,7 +20,9 @@ fn target(provider: Provider, id: &str) -> Result<Vec<u16>> {
     Ok(wide(&format!("PocketFirm/{}/{id}", provider.name())))
 }
 pub fn write(provider: Provider, id: &str, key: &str) -> Result<()> {
-    let mut name = target(provider, id)?;
+    write_secret(target(provider, id)?, key)
+}
+pub(crate) fn write_secret(mut name: Vec<u16>, key: &str) -> Result<()> {
     let mut user = wide("Pocket Firm");
     let cred = CREDENTIALW {
         Type: CRED_TYPE_GENERIC,
@@ -38,7 +40,11 @@ pub fn write(provider: Provider, id: &str, key: &str) -> Result<()> {
     Ok(())
 }
 pub fn read(provider: Provider, id: &str) -> Result<String> {
-    let name = target(provider, id)?;
+    let key = read_secret(target(provider, id)?)?;
+    super::validate(&key)?;
+    Ok(key)
+}
+pub(crate) fn read_secret(name: Vec<u16>) -> Result<String> {
     let mut p = null_mut();
     // CredRead allocates both the record and its blob. Copy before freeing the record.
     unsafe {
@@ -57,12 +63,14 @@ pub fn read(provider: Provider, id: &str) -> Result<String> {
         };
         CredFree(p.cast());
         let key = String::from_utf8(bytes).map_err(|_| "vault")?;
-        super::validate(&key)?;
+
         Ok(key)
     }
 }
 pub fn remove(provider: Provider, id: &str) -> Result<()> {
-    let name = target(provider, id)?;
+    remove_secret(target(provider, id)?)
+}
+pub(crate) fn remove_secret(name: Vec<u16>) -> Result<()> {
     unsafe {
         if CredDeleteW(name.as_ptr(), CRED_TYPE_GENERIC, 0) == 0
             && GetLastError() != ERROR_NOT_FOUND

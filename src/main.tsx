@@ -116,11 +116,12 @@ function Styles({
     </>
   );
 }
-function App() {
+import { Login, languages } from "./Login";
+function App({ lock, providers }: { lock: () => void; providers: boolean }) {
   const [data, setData] = useState<Office>();
-  const [panel, setPanel] = useState("owner");
+  const [panel, setPanel] = useState(providers ? "Administration" : "owner");
   const chat = useChat(data);
-  const [tab, setTab] = useState(0);
+  const [tab, setTab] = useState(providers ? 1 : 0);
   const [roomId, setRoom] = useState<number>();
   const [away, setAway] = useState(false);
   const [hidden, setHidden] = useState(document.hidden);
@@ -458,14 +459,20 @@ function App() {
           {l(people.length === 1 ? "Employee" : "Employees", "직원")}
         </button>
         <span className="local">● {l("Local", "로컬")}</span>
-        <button
+        <select
+          aria-label={l("Interface language", "화면 언어")}
+          value={language}
           disabled={busy}
-          onClick={() =>
-            save({ kind: "settings", name, language: ko ? "en" : "ko" })
+          onChange={(e) =>
+            save({ kind: "settings", name, language: e.target.value })
           }
         >
-          {ko ? "English" : "한국어"}
-        </button>
+          {Object.entries(languages).map(([key, label]) => (
+            <option key={key} value={key}>
+              {label}
+            </option>
+          ))}
+        </select>
         <small className="usage">
           {l("Tokens —　 Spent — · Earned —", "토큰 —　지출 — · 수익 —")}
         </small>
@@ -498,6 +505,31 @@ function App() {
           aria-label={settings}
         >
           ⚙
+        </button>
+        <button
+          type="button"
+          className="plain"
+          disabled={busy}
+          onClick={lock}
+          aria-label={l("Log out", "로그아웃")}
+          title={l(
+            "Log out and turn off automatic sign-in",
+            "로그아웃 및 자동 로그인 해제",
+          )}
+        >
+          <svg
+            aria-hidden="true"
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            stroke="currentColor"
+            fill="none"
+            strokeWidth="1.8"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M14 7V3H4v18h10v-4M10 12h12m-4-4 4 4-4 4" />
+          </svg>
         </button>
       </header>
       <main>
@@ -735,8 +767,11 @@ function App() {
                 <label>
                   {l("Language", "언어")}
                   <select name="language" defaultValue={language}>
-                    <option value="en">English</option>
-                    <option value="ko">한국어</option>
+                    {Object.entries(languages).map(([key, label]) => (
+                      <option key={key} value={key}>
+                        {label}
+                      </option>
+                    ))}
                   </select>
                 </label>
                 {action(l("Save settings", "설정 저장"))}
@@ -1036,4 +1071,8 @@ function App() {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+createRoot(document.getElementById("root")!).render(
+  <Login>
+    {(lock, providers) => <App lock={lock} providers={providers} />}
+  </Login>,
+);

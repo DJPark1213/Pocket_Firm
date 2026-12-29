@@ -1,0 +1,436 @@
+.welcome {
+  position: relative;
+  isolation: isolate;
+  overflow: auto;
+  flex: 1;
+  color: #fff5df;
+  background: #20192d;
+  font:
+    15px/1.45 "Segoe UI",
+    "Malgun Gothic",
+    sans-serif;
+  --accent: #ffcc82;
+  --field: #241b30;
+  --line: #735b81;
+  --muted: #d7cbe1;
+}
+.welcome .sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: -1;
+  opacity: 0.27;
+}
+.skyline .sky {
+  opacity: 1;
+}
+.loginHead,
+.loginHead strong,
+.entry,
+.badge,
+.wordmark div,
+.picker,
+.pickCompany {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.loginHead {
+  padding: 16px 4%;
+  color: #a6e8cf;
+  font-size: 13px;
+}
+.loginHead strong {
+  margin-right: auto;
+  color: #ffce83;
+  font-weight: 900;
+  font-size: 21px;
+}
+.loginHead img {
+  width: 35px;
+  image-rendering: pixelated;
+}
+.entry {
+  justify-content: center;
+  min-height: calc(100% - 76px);
+  padding: 18px 4% 60px;
+}
+.welcome h1,
+.welcome h2,
+.welcome p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.welcome h2 {
+  font-size: 26px;
+  margin: 6px 0 15px;
+  letter-spacing: -0.7px;
+}
+.welcome p {
+  font-size: 14px;
+  color: var(--muted);
+  margin: 6px 0;
+}
+.welcome small {
+  font:
+    bold 13px Consolas,
+    monospace;
+  text-transform: uppercase;
+  letter-spacing: 1.5px;
+  color: var(--accent);
+}
+.skyline .entry {
+  flex-direction: column;
+  gap: 0;
+}
+.wordmark h1 {
+  font-size: clamp(46px, 6vw, 82px);
+  font-weight: 1000;
+  color: #ffcf83;
+  text-shadow:
+    0 5px #7e4350,
+    0 8px #2b1d37;
+  letter-spacing: -2px;
+}
+.wordmark div {
+  justify-content: center;
+  padding: 10px 0 6px;
+}
+.wordmark canvas {
+  width: 44px;
+  animation: idle 2s steps(2) infinite;
+}
+.wordmark canvas:nth-child(even) {
+  animation-delay: -1s;
+}
+@keyframes idle {
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wordmark canvas {
+    animation: none;
+  }
+}
+.entry form {
+  width: min(440px, 100%);
+  padding: 25px 32px;
+  border-radius: 14px;
+  background: #33253ffa;
+  border: 1px solid #695377;
+  box-shadow:
+    0 8px #1b1426,
+    0 24px 55px #10091f40;
+}
+.entry fieldset {
+  display: block;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  margin: 0;
+}
+.skyline form {
+  border-radius: 4px;
+  border: 3px solid #ab81aa;
+  outline: 4px solid #26192f;
+  background: #2b203cf7;
+}
+.entry label {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin: 15px 0 6px;
+}
+.entry input:not([type="checkbox"]) {
+  display: block;
+  margin-top: 5px;
+  width: 100%;
+  padding: 11px 13px;
+  border-color: var(--line);
+  background: var(--field);
+  font-size: 16px;
+}
+.passwordRow {
+  position: relative;
+}
+.passwordRow input::-ms-reveal {
+  display: none;
+}
+.entry .passwordRow input:not([type="checkbox"]) {
+  padding-right: 76px;
+}
+.passwordRow button {
+  position: absolute;
+  right: 5px;
+  top: 5px;
+  border: none;
+  background: none;
+  color: var(--accent);
+  font-size: 13px;
+}
+.entry .tick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 400;
+}
+.tick input {
+  accent-color: var(--accent);
+  width: 16px;
+  height: 16px;
+  margin: 0;
+}
+.welcome .enter {
+  display: block;
+  width: 100%;
+  background: #ffca80;
+  color: #302039;
+  box-shadow: 0 4px #b9754b;
+  border: 0;
+  margin: 22px 0 12px;
+  padding: 12px;
+  font-size: 16px;
+  font-weight: 750;
+  border-radius: 5px;
+}
+.welcome .enter:hover {
+  filter: brightness(1.09);
+}
+.textLink {
+  background: none;
+  border: none;
+  color: var(--accent);
+  padding: 6px 0;
+  font-size: 14px;
+}
+.identity .entry {
+  gap: 0;
+  align-items: stretch;
+  min-height: auto;
+  margin: auto;
+  padding: 35px 4%;
+}
+.identity {
+  display: flex;
+  flex-direction: column;
+}
+.badge {
+  flex-direction: column;
+  justify-content: center;
+  padding: 30px 16px;
+  background: #513863;
+  border-radius: 16px 0 0 16px;
+  border: 1px solid #88619d;
+  width: 285px;
+  box-shadow: 0 8px #1b1426;
+}
+.badge b {
+  font-size: 24px;
+  max-width: 240px;
+  overflow-wrap: anywhere;
+  text-align: center;
+}
+.badge .photo {
+  background: #f8cb87;
+  border: 6px solid #ffebc7;
+  box-shadow: 0 0 0 4px #382440;
+  border-radius: 10px;
+  margin: 14px 0;
+  padding: 0 14px;
+}
+.photo canvas {
+  width: 120px;
+}
+.barcode {
+  width: 72%;
+  height: 26px;
+  background: repeating-linear-gradient(
+    90deg,
+    #ebd3ed 0 2px,
+    transparent 2px 5px,
+    #ebd3ed 5px 6px,
+    transparent 6px 9px,
+    #ebd3ed 9px 14px,
+    transparent 14px 17px
+  );
+  margin: 15px 0;
+}
+.identity form {
+  display: grid;
+  align-items: center;
+  background: #fcf6ed;
+  color: #34263f;
+  --muted: #726079;
+  --accent: #75418a;
+  --field: white;
+  --line: #d4c6d5;
+  border: 0;
+  border-left: 3px dashed #c2aec4;
+  border-radius: 0 16px 16px 0;
+}
+.identity .enter {
+  color: white;
+  background: #59366f;
+  box-shadow: 0 4px #36224a;
+}
+.picker {
+  justify-content: space-evenly;
+  margin: 16px 0;
+  background: #a389bd1f;
+  padding: 15px;
+  border-radius: 12px;
+}
+.picker canvas {
+  width: 74px;
+}
+.picker button {
+  color: white;
+}
+.caption {
+  text-align: center;
+}
+.entry code {
+  display: block;
+  user-select: all;
+  font:
+    bold 18px/1.7 Consolas,
+    monospace;
+  letter-spacing: 1px;
+  background: #9985ba26;
+  border-radius: 8px;
+  padding: 16px;
+  margin: 18px 0;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.selection .entry {
+  gap: 4vw;
+}
+.companyArt {
+  width: 52%;
+  text-align: center;
+  min-width: 0;
+}
+.companyArt h1 {
+  font-size: 42px;
+  margin: 6px 0 14px;
+}
+.companyMap {
+  width: 100%;
+}
+.pickCompany {
+  border: 2px solid var(--accent);
+  border-radius: 9px;
+  padding: 12px;
+  margin: 22px 0;
+  background: #c19ee71c;
+  overflow-wrap: anywhere;
+}
+.pickCompany div {
+  flex: 1;
+}
+.pickCompany p {
+  margin: 0;
+}
+.welcome [role="alert"] {
+  position: static;
+  background: transparent;
+  padding: 0;
+  color: #ffb2a9;
+  font-weight: bold;
+}
+.identity [role="alert"] {
+  color: #9a3036;
+}
+@media (max-width: 920px) {
+  .selection .entry {
+    flex-direction: column;
+  }
+  .companyArt {
+    width: min(420px, 94%);
+  }
+  .companyArt h1 {
+    font-size: 26px;
+  }
+  .badge {
+    width: 235px;
+  }
+  .entry form {
+    padding: 20px 24px;
+  }
+}
+
+.welcome .createOwner {
+  width: 100%;
+  padding: 11px;
+  border: 1px solid #a680bd;
+  background: #493456;
+  color: #fff5df;
+  border-radius: 5px;
+  margin-top: 3px;
+}
+
+#password-hint {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.6;
+}
+#password-hint span {
+  display: inline-block;
+  width: 21px;
+  font-weight: 800;
+}
+#confirm-hint {
+  font-size: 14px;
+  min-height: 20px;
+}
+.welcome .met {
+  color: #83ebbb;
+  font-weight: 600;
+}
+.welcome .unmet {
+  color: #ffb2a9;
+}
+.identity .met {
+  color: #116840;
+}
+.identity .unmet {
+  color: #aa2737;
+}
+
+.entry .startOption,
+.entry .pickCompany {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin: 12px 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  background: #9984ab19;
+  text-align: left;
+}
+.entry button[aria-pressed="true"] {
+  border: 2px solid var(--accent);
+  padding: 13px;
+  background: #9984ab30;
+}
+.entry .pickCompany div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.identity .entry select {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--field);
+  color: inherit;
+  border-color: var(--line);
+  font-size: 16px;
+  cursor: pointer;
+}

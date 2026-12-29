@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 #[cfg(windows)]
 #[path = "provider_windows.rs"]
-mod platform;
+pub(crate) mod platform;
 #[cfg(not(windows))]
 mod platform {
     use super::*;
@@ -238,7 +238,7 @@ fn set_default(db: &mut Connection, p: Provider, model: &str) -> Result<()> {
 
 #[tauri::command]
 pub async fn providers(request: Request, state: tauri::State<'_, crate::State>) -> Result<Value> {
-    let store = Arc::clone(&state.0);
+    let store = state.active()?;
     tauri::async_runtime::spawn_blocking(move || {
         if let Request::Check { provider } = request {
             return check(&store, provider, platform::get);

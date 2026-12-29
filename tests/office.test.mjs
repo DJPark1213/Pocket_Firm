@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
 import { spawn } from "node:child_process";
-import { mkdir, mkdtemp, writeFile, readFile } from "node:fs/promises";
+import { mkdir, mkdtemp, writeFile, readFile, readdir } from "node:fs/promises";
 import { resolve, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createHash } from "node:crypto";
@@ -22,6 +22,7 @@ async function start(
   audio = false,
   trace = true,
   empty = true,
+  loginTest = false,
 ) {
   // An isolated WebView2 profile and SQLite location keep automation away from the real company.
   const server = createServer();
@@ -33,7 +34,7 @@ async function start(
     windowsHide: true,
     env: {
       ...process.env,
-      ...(empty ? { POCKET_FIRM_TEST_EMPTY: "1" } : {}),
+
       POCKET_FIRM_TEST_DIR: root,
       WEBVIEW2_USER_DATA_FOLDER: join(root, "profile-" + port),
       WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS:
@@ -91,16 +92,53 @@ async function start(
       if (msg.type() === "error") console.error(msg.text());
     });
     await page.setViewportSize(viewport);
+    if (!loginTest) {
+      await page.locator(".welcome .enter").waitFor();
+      await page.evaluate(async (empty) => {
+        const invoke = window.__TAURI_INTERNALS__.invoke;
+        const account = (request) => invoke("account", { request });
+        const status = await account({ kind: "status" });
+        const owner = {
+          username: "fixture",
+          password: "temporary test owner only!",
+        };
+        if (!status.unlocked)
+          await account(
+            status.registered
+              ? { kind: "login", ...owner, trust: false }
+              : {
+                  kind: "register",
+                  ...owner,
+                  look: null,
+                  recovery: crypto.randomUUID().replaceAll("-", ""),
+                  language: status.language,
+                },
+          );
+        const firms = await invoke("companies", { request: { kind: "list" } });
+        if (!firms.items.length)
+          await invoke("companies", {
+            request: {
+              kind: "create",
+              name: "Test workspace",
+              language: status.language,
+              furnished: !empty,
+            },
+          });
+      }, empty);
+      await page.reload();
+      await page.locator(".selection .enter").click();
+    }
     if (trace)
       await page
         .context()
         .tracing.start({ screenshots: true, snapshots: true });
     try {
-      await page.locator(".board").waitFor();
+      if (!loginTest) await page.locator(".board").waitFor();
       await run(page, child.pid);
       assert.deepEqual(errors, []);
       assert.deepEqual(external, []);
     } catch (e) {
+      if (loginTest) throw e;
       console.log(await page.locator("body").innerText());
       await page.screenshot({ path: join(output, "failure.png") });
       throw e;
@@ -308,7 +346,7 @@ test("offline Windows office and restart", { timeout: 150000 }, async () => {
     await close(p);
     await p.mouse.move(1, 1);
     await moved(mia);
-    await p.getByText("한국어", { exact: true }).click();
+    await p.locator("header select").selectOption("ko");
     await p.locator("html[lang=ko]").waitFor({ state: "attached" });
     await p.locator("header button").last().click();
     await p.locator("[name=name]").fill("스튜디오");
@@ -457,7 +495,8 @@ test(
           { button },
         );
       };
-      if ((await snapshot(p)).language === "ko") await click("English");
+      if ((await snapshot(p)).language === "ko")
+        await p.locator("header select").selectOption("en");
       await click("Plan office");
       const original = await snapshot(p);
       await shot(p, "planner");
@@ -585,12 +624,12 @@ test(
       assert.equal(last.turns[90], 1);
       assert.equal(saved.teams.at(-1).name, "Studio Labs");
       assert.equal(saved.teams.at(-1).theme, 11);
-      await click("한국어");
+      await p.locator("header select").selectOption("ko");
       await p
         .getByText(/정보 보안/)
         .first()
         .waitFor();
-      await click("English");
+      await p.locator("header select").selectOption("en");
       await click("Plan office");
       await p
         .locator(".planBody button")
@@ -1061,9 +1100,7 @@ test(
         ]) {
           await p.setViewportSize({ width, height });
           for (const ko of [true, false]) {
-            await p
-              .getByText(ko ? "한국어" : "English", { exact: true })
-              .click();
+            await p.locator("header select").selectOption(ko ? "ko" : "en");
             await p
               .locator(ko ? "html[lang=ko]" : "html[lang=en]")
               .waitFor({ state: "attached" });
@@ -1169,7 +1206,7 @@ test("default office uses the five HTML departments and localized labels", async
       await click("Reset view");
       await click("Show labels");
 
-      await p.getByText("한국어", { exact: true }).click();
+      await p.locator("header select").selectOption("ko");
       await p.getByLabel("엔지니어링 · 0").waitFor();
       await p.getByLabel("재무 · 0").waitFor();
     },
@@ -1316,8 +1353,8 @@ test("runtime drafts stay offline across restart and archive", async () => {
     await click(p, "Save draft");
     await p.getByText(objective, { exact: true }).waitFor();
     await shot(p, "runtime-draft");
-    await click(p, "한국어");
-    await p.getByText("English", { exact: true }).waitFor();
+    await p.locator("header select").selectOption("ko");
+    await p.locator("html[lang=ko]").waitFor({ state: "attached" });
   }, root);
   await start(async (p) => {
     await click(p, "메뉴");
@@ -1384,15 +1421,25 @@ test("provider settings save and remove an isolated Windows key across restart",
       assert.equal(await p.locator(".providers input").count(), 0);
       assert.ok(!(await p.locator("body").innerText()).includes(fake));
       await shot(p, "provider-settings");
-      await click(p, "한국어");
-      await p.getByText("English", { exact: true }).waitFor();
+      await p.locator("header select").selectOption("ko");
+      await p.locator("html[lang=ko]").waitFor({ state: "attached" });
     },
     root,
     false,
     false,
   );
   assert.ok(
-    !(await readFile(join(root, "office.db"))).includes(Buffer.from(fake)),
+    !(
+      await readFile(
+        join(
+          root,
+          "companies",
+          (await readdir(join(root, "companies"))).find((name) =>
+            name.endsWith(".db"),
+          ),
+        ),
+      )
+    ).includes(Buffer.from(fake)),
   );
   await start(
     async (p) => {
@@ -1478,5 +1525,299 @@ test("provider sidebar keeps the standard width", async () => {
     await mkdtemp(join(output, "provider-width-")),
     false,
     false,
+  );
+});
+
+test(
+  "local owner login protects the office across lock, restart and recovery",
+  { timeout: 120000 },
+  async () => {
+    const root = await mkdtemp(join(output, "owner-"));
+    const launch = (fn) => start(fn, root, false, false, false, true);
+    const pass = "Test-only";
+    let recovery;
+    const next = (p) => p.locator(".enter").click();
+    const locked = async (p) => {
+      for (const command of [
+        "office",
+        "runtime",
+        "providers",
+        "material",
+        "conversation",
+        "companies",
+      ])
+        assert.equal(
+          await p.evaluate(
+            (command) =>
+              window.__TAURI_INTERNALS__.invoke(command, {}).catch(String),
+            command,
+          ),
+          "locked",
+        );
+    };
+    await launch(async (p) => {
+      p.setDefaultTimeout(16000);
+      await p.locator(".skyline .enter").waitFor();
+      await locked(p);
+      assert.ok((await p.locator(".enter").boundingBox()).width > 300);
+      await shot(p, "owner-start");
+      await p.fill("[name=username]", "Taylor");
+      await p.fill("[name=password]", "no local owner yet");
+      await p.getByRole("button", { name: /Sign in/ }).click();
+      await p
+        .getByRole("alert")
+        .filter({ hasText: "No local owner" })
+        .waitFor();
+      await locked(p);
+      await p.getByRole("button", { name: "Create account" }).click();
+      await next(p);
+      await p.fill("[name=username]", "Taylor");
+      await p.fill("[name=password]", pass.slice(0, 8));
+      await p.fill("[name=confirm]", pass.slice(0, 8));
+      await next(p);
+      const hint = p.locator("#password-hint");
+      assert.equal(await hint.locator(".unmet").count(), 1);
+      assert.equal(await hint.locator(".met").count(), 2);
+      await p.fill("[name=password]", "abcdefghi");
+      await next(p);
+      assert.match(await hint.locator(".unmet").innerText(), /digit/);
+      await p.fill("[name=password]", pass);
+      assert.equal(await hint.locator(".met").count(), 3);
+      assert.equal(await hint.locator(".met span").first().innerText(), "✓");
+      assert.equal(await p.getByRole("alert").count(), 0);
+      await p.fill("[name=confirm]", pass);
+      await p.locator("#confirm-hint .met").waitFor();
+      await next(p);
+      await shot(p, "owner-badge");
+      await p.locator(".picker button").last().click();
+      await next(p);
+      recovery = await p.locator("code").innerText();
+      await p.check(".tick input");
+      await next(p);
+      await p.locator(".selection .enter").waitFor();
+      await p.locator("[name=company]").waitFor();
+      assert.deepEqual(
+        (await readdir(root)).filter(
+          (f) => f === "companies" || f === "office.db",
+        ),
+        [],
+      );
+      assert.equal(
+        await p.evaluate(() =>
+          window.__TAURI_INTERNALS__
+            .invoke("office", { action: { kind: "load" } })
+            .catch(String),
+        ),
+        "no_company",
+      );
+    });
+    await launch(async (p) => {
+      p.setDefaultTimeout(16000);
+      await p.fill("[name=username]", "Taylor");
+      await p.fill("[name=password]", pass);
+      await next(p);
+      await p.locator("[name=company]").waitFor();
+      assert.equal(await p.locator(".pickCompany").count(), 0);
+      assert.equal(await p.inputValue("[name=company]"), "Pocket Firm");
+      await p.fill("[name=company]", "First Firm");
+      await next(p);
+      await next(p);
+      await next(p);
+
+      await p.locator(".board").waitFor();
+      await p.getByRole("button", { name: "Log out", exact: true }).click();
+      await p.locator("[name=username]").waitFor();
+      await locked(p);
+    });
+    await launch(async (p) => {
+      p.setDefaultTimeout(16000);
+      await p.fill("[name=username]", "Taylor");
+      await shot(p, "owner-login");
+      await p.fill("[name=password]", "incorrect");
+      await next(p);
+      await p.locator("[role=alert]").waitFor();
+      await locked(p);
+      await p.fill("[name=password]", pass);
+      await p.check(".tick input");
+      await next(p);
+      await p.locator(".selection .enter").waitFor();
+    });
+    await launch(async (p) => {
+      p.setDefaultTimeout(16000);
+      await p.locator(".selection .enter").waitFor();
+      await p.getByRole("button", { name: "Sign out" }).click();
+      await p.locator(".skyline .textLink").click();
+      await p.fill("[name=username]", "Taylor");
+      await p.fill("[name=code]", recovery);
+      await p.fill("[name=password]", pass + "2");
+      await p.fill("[name=confirm]", pass + "2");
+      await next(p);
+      await p.check(".tick input");
+      await next(p);
+      await p.locator(".selection .enter").waitFor();
+      await p.getByRole("button", { name: "Sign out" }).click();
+      await p.locator("[name=username]").waitFor();
+      await locked(p);
+    });
+    await launch(async (p) => {
+      p.setDefaultTimeout(16000);
+      await p.fill("[name=username]", "Taylor");
+      await p.fill("[name=password]", pass + "2");
+      await next(p);
+      await p.locator(".selection .enter").waitFor();
+      await p.getByRole("button", { name: /Create another/ }).click();
+      await p.fill("[name=company]", "Second Firm");
+      await next(p);
+      await p.getByRole("button", { name: /Empty floor/ }).click();
+      await next(p);
+      await next(p);
+
+      await p.locator(".board").waitFor();
+      const second = await snapshot(p);
+      assert.equal(second.name, "Second Firm");
+      assert.equal(second.teams.length, 0);
+      assert.equal(second.floors[0].tiles.includes(12), false);
+      await p.getByRole("button", { name: "Log out", exact: true }).click();
+      await p.fill("[name=username]", "Taylor");
+      await p.fill("[name=password]", pass + "2");
+      await next(p);
+      await p.locator(".pickCompany").filter({ hasText: "First Firm" }).click();
+      await next(p);
+      await p.locator(".board").waitFor();
+      const office = await snapshot(p);
+      assert.equal(office.name, "First Firm");
+      assert.equal(office.teams.length, 5);
+      assert.equal(office.executives.find((e) => e.role === "ceo").look, 1);
+      const firstId = await p.evaluate(
+        async () =>
+          (
+            await window.__TAURI_INTERNALS__.invoke("companies", {
+              request: { kind: "list" },
+            })
+          ).items[0].id,
+      );
+      await p
+        .getByRole("button", { name: "Office settings", exact: true })
+        .click();
+      assert.equal(
+        await p
+          .locator("aside")
+          .getByRole("button", { name: "Log out" })
+          .count(),
+        0,
+      );
+      assert.equal(
+        await p
+          .locator(
+            'header button[aria-label="Office settings"] + button[aria-label="Log out"] svg',
+          )
+          .count(),
+        1,
+      );
+      await p.getByRole("button", { name: "Log out" }).click();
+      await p.locator("[name=username]").waitFor();
+      await locked(p);
+      await p.getByRole("button", { name: "Create account" }).click();
+      await next(p);
+      await p.fill("[name=username]", "Taylor");
+      await p.locator("#username-error").waitFor();
+      assert.equal(await p.locator("code").count(), 0);
+      await p.fill("[name=username]", "Sam");
+      await p.locator("#username-error").waitFor({ state: "detached" });
+      const buttons = p.locator(".passwordRow button");
+      assert.deepEqual(await buttons.allTextContents(), ["Show", "Show"]);
+      const colors = await buttons.evaluateAll((els) =>
+        els.map((el) => getComputedStyle(el).color),
+      );
+      assert.equal(colors[0], colors[1]);
+      await buttons.last().click();
+      assert.equal(
+        await p.locator("[name=confirm]").getAttribute("type"),
+        "text",
+      );
+      assert.equal(
+        await p.locator("[name=password]").getAttribute("type"),
+        "password",
+      );
+      await buttons.last().click();
+      await p.fill("[name=password]", "Sam-secret-2");
+      await p.fill("[name=confirm]", "Sam-secret-2");
+      await next(p);
+      await next(p);
+      const secondCode = await p.locator("code").innerText();
+      await p.check(".tick input");
+      await next(p);
+      await p.locator("[name=company]").waitFor();
+      assert.equal(await p.locator(".pickCompany").count(), 0);
+      assert.equal(
+        await p.evaluate(
+          (id) =>
+            window.__TAURI_INTERNALS__
+              .invoke("companies", { request: { kind: "open", id } })
+              .catch(String),
+          firstId,
+        ),
+        "missing_company",
+      );
+      await p.fill("[name=company]", "Sam Studio");
+      await next(p);
+      await next(p);
+      await next(p);
+      await p.locator(".board").waitFor();
+      assert.equal((await snapshot(p)).name, "Sam Studio");
+      await p.getByRole("button", { name: "Log out", exact: true }).click();
+      await p.locator("[name=username]").waitFor();
+      const result = await p.evaluate(
+        (code) =>
+          window.__TAURI_INTERNALS__
+            .invoke("account", {
+              request: {
+                kind: "reset",
+                username: "Taylor",
+                code: code.replaceAll("-", ""),
+                recovery: crypto.randomUUID().replaceAll("-", ""),
+                password: "other-pass-1",
+              },
+            })
+            .catch(String),
+        secondCode,
+      );
+      assert.equal(result, "denied");
+      await locked(p);
+      await p.fill("[name=username]", "Taylor");
+      await p.fill("[name=password]", pass + "2");
+      await next(p);
+      await p.locator(".pickCompany").first().waitFor();
+      assert.equal(await p.locator(".pickCompany").count(), 2);
+      assert.equal(await p.getByText("Sam Studio").count(), 0);
+    });
+  },
+);
+
+test("setup language dropdown updates the next screen", async () => {
+  const root = await mkdtemp(join(output, "language-"));
+  await start(
+    async (p) => {
+      await p.getByRole("button", { name: "Create account" }).click();
+      const picker = p.locator(".entry select");
+      await picker.waitFor();
+      assert.equal(await p.getByRole("combobox").count(), 1);
+      assert.deepEqual(await picker.locator("option").allTextContents(), [
+        "English",
+        "한국어",
+      ]);
+      await picker.selectOption("ko");
+      await p.getByRole("heading", { name: "언어 선택" }).waitFor();
+      await p.locator(".enter").click();
+      await p.getByRole("heading", { name: "계정 만들기" }).waitFor();
+      assert.equal(await p.locator(".loginHead select").inputValue(), "ko");
+      await p.locator(".loginHead select").selectOption("en");
+      await p.getByRole("heading", { name: "Create your account" }).waitFor();
+    },
+    root,
+    false,
+    false,
+    false,
+    true,
   );
 });

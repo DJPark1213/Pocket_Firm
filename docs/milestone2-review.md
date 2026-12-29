@@ -28,8 +28,19 @@ Windows debug SHA-256 `55A60A114C5785C61257AB8206004B9AE9ED195CF9ED9197A94142125
 - One isolated native settings test passed for masked input, local persistence, an SQLite key scan and removal after restart in Korean. Test tracing was disabled. See test-results/provider-settings.png.
 - Synthetic credentials only. No live authentication, model calls, payments or recharge. API spending was zero. Live checks remain open for the owner-configured connections.
 
-### Company selector and direct keys
+### Provider filters and direct keys
 
 Settings → Systems groups the shared OpenRouter key and six independent direct keys in one section. Choose OpenAI, Anthropic, Google, xAI, Meta AI or TypeSafe to narrow the connection list. Meta AI includes Muse and Llama filters. Each connection can only show models reported by its catalog. TypeSafe Jev remains separate from employee chat defaults.
 
 Direct key management and metadata checks do not enable inference. Three targeted backend tests passed using controlled metadata. The native provider test opened all six direct forms, selected both Meta filters and exercised the synthetic OpenAI key across restart. No real credentials or live requests were used.
+
+## 2.2.1 · Local owners and company entry
+
+- Choose English or Korean from the dropdown. Create an owner with a unique username, inline password checks and a recovery code. A new owner starts without a company. Company creation opens the new office directly.
+- Log in with Trust this device enabled, close the window and reopen from the taskbar. Expect the signed-in company picker. The exit door beside Settings signs out and revokes trust. Recovery rotates the recovery code.
+- Windows redirected AppData differently for packaged and taskbar launches. The app now uses %USERPROFILE%\.pocket-firm. On first migration, launch from the environment containing the original account catalog. SQLite snapshots include only linked company files. The original files remain intact. An existing destination takes precedence. Separate catalogs are never merged automatically.
+- Verified the migration regression test with a missing company file and a subsequent restart. The isolated desktop login, restart and recovery test passed. Reopening the rebuilt app through the pinned Windows shortcut restored the signed-in owner and existing company without a password prompt. No live provider call was needed.
+
+### Deferred · Guided tour (U1 / AC031)
+
+Start on the real company overview. Dim the surroundings, point to one live control at a time and follow it through resizing, zoom and sidebar changes. Provide Back, Next, Skip and Settings → Tutorial for replay. Check an empty Korean office and replay in English. Verify that emergency controls remain accessible and the tour sends no messages, grants no permissions and incurs no API charges. This case remains untested until implemented.

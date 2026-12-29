@@ -122,7 +122,9 @@ Prioritize accurate status indicators and basic movement. Add inexpensive shared
 
 ### U1 · First launch and guided office tour
 
-Offer English and Korean before setup. Keep initial configuration to company name, provider connection and initial spending limit. Explain what is unavailable if setup is incomplete. Offer a game-style walkthrough over the real office. Dim the surroundings with a translucent gray overlay, highlight one real control and point to it with a pixel-art pointer. Show one concise instruction at a time. Follow the target on resize, zoom and panel changes.
+**Implemented in milestone2.2.1.** Show Log in and Create account together with a language dropdown supporting English and Korean. Check username availability before recovery setup. Create the local owner before creating a company. Never assign a pre-existing office automatically. Default the editable company name to Pocket Firm. Offer a furnished or empty layout and optional provider settings on entry. Enter the newly created office directly. Returning owners choose from their own companies. Trusted sign-in skips the password until explicit logout or loss of the device credential.
+
+**Deferred tutorial (AC031).** Offer a game-style walkthrough on the actual default company overview after office entry. Dim the surroundings with a translucent gray overlay, highlight one real control and point to it with a pixel-art pointer. Show one concise instruction at a time. Follow the target on resize, zoom and panel changes.
 
 Guide the owner through finding an employee, opening the right sidebar, preparing a task, checking approvals and locating Stop Execution. Adapt to an empty office or disconnected provider. Offer Back, Next, Skip and replay from Settings. Keep emergency controls accessible. The tour itself never dispatches paid work, grants permission or sends messages.
 

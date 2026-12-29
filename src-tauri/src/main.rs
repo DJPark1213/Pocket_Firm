@@ -1,19 +1,25 @@
 #![windows_subsystem = "windows"]
+mod auth;
 mod chat;
+mod companies;
+use companies::State;
 mod providers;
 mod runtime;
 mod store;
+mod storage;
 #[tauri::command]
 fn conversation(
     request: chat::Request,
     state: tauri::State<State>,
 ) -> Result<serde_json::Value, &'static str> {
-    let mut db = state.0.lock().map_err(|_| "storage")?;
+    let storage = state.active()?;
+    let mut db = storage.lock().map_err(|_| "storage")?;
     chat::run(&mut db, request)
 }
 #[tauri::command]
 fn material(id: i64, state: tauri::State<State>) -> Result<tauri::ipc::Response, &'static str> {
-    let db = state.0.lock().map_err(|_| "storage")?;
+    let storage = state.active()?;
+    let db = storage.lock().map_err(|_| "storage")?;
     let bytes: Vec<u8> = db
         .query_row("SELECT content FROM material WHERE id=?", [id], |r| {
             r.get(0)
@@ -21,16 +27,15 @@ fn material(id: i64, state: tauri::State<State>) -> Result<tauri::ipc::Response,
         .map_err(|_| "storage")?;
     Ok(tauri::ipc::Response::new(bytes))
 }
-use std::sync::{Arc, Mutex};
+
 use tauri::Manager;
-struct State(Arc<Mutex<rusqlite::Connection>>);
 
 #[tauri::command]
 async fn runtime(
     request: runtime::Request,
     state: tauri::State<'_, State>,
 ) -> Result<serde_json::Value, &'static str> {
-    let storage = Arc::clone(&state.0);
+    let storage = state.active()?;
     tauri::async_runtime::spawn_blocking(move || {
         let mut db = storage.lock().map_err(|_| "storage")?;
         runtime::run(&mut db, request)
@@ -44,33 +49,52 @@ fn office(
     action: store::Action,
     state: tauri::State<State>,
 ) -> Result<serde_json::Value, &'static str> {
-    let mut db = state.0.lock().map_err(|_| "storage")?;
+    let storage = state.active()?;
+    let mut db = storage.lock().map_err(|_| "storage")?;
     store::run(&mut db, action)
 }
 
 fn main() {
     tauri::Builder::default()
         .setup(|app| {
-            let root = app.path().app_local_data_dir()?;
+            #[cfg(not(debug_assertions))]
+            let isolated: Option<std::path::PathBuf> = None;
             #[cfg(debug_assertions)]
-            let root = std::env::var_os("POCKET_FIRM_TEST_DIR")
-                .map(std::path::PathBuf::from)
-                .unwrap_or(root);
+            let isolated = std::env::var_os("POCKET_FIRM_TEST_DIR").map(std::path::PathBuf::from);
+            let root = match isolated {
+                Some(path) => path,
+                None => {
+                    let path = app.path().home_dir()?.join(".pocket-firm");
+                    storage::prepare(&path, &app.path().app_local_data_dir()?)?;
+                    path
+                }
+            };
             std::fs::create_dir_all(&root)?;
-            let furnished =
-                !cfg!(debug_assertions) || std::env::var_os("POCKET_FIRM_TEST_EMPTY").is_none();
-            let mut db = store::open_with_defaults(&root.join("office.db"), furnished)?;
-            runtime::recover(&mut db)?;
-            app.manage(State(Arc::new(Mutex::new(db))));
+            let (state, session) = State::open(root)?;
+            app.manage(session);
+            app.manage(state);
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
-            office,
-            conversation,
-            material,
-            runtime,
-            providers::providers
-        ])
+        .invoke_handler({
+            let dispatch: fn(tauri::ipc::Invoke) -> bool = tauri::generate_handler![
+                auth::account,
+                companies::companies,
+                office,
+                conversation,
+                material,
+                runtime,
+                providers::providers
+            ];
+            move |invoke: tauri::ipc::Invoke| {
+                if invoke.message.command() != "account"
+                    && !invoke.message.webview().state::<auth::Session>().unlocked()
+                {
+                    invoke.resolver.reject("locked");
+                    return true;
+                }
+                dispatch(invoke)
+            }
+        })
         .run(tauri::generate_context!())
         .expect("Unable to start Pocket Firm");
 }
