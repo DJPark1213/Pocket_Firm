@@ -1417,12 +1417,38 @@ test("provider sidebar keeps the standard width", async () => {
     async (p) => {
       const click = (name) =>
         p.getByRole("button", { name, exact: true }).click();
-      await click("Office settings");
+      const tabs = () =>
+        p.locator("aside > .teamNav button").evaluateAll((nodes) =>
+          nodes.map((n) => {
+            const { x, y, width, height } = n.getBoundingClientRect();
+            return { x, y: y + n.closest("aside").scrollTop, width, height };
+          }),
+        );
       const width = () =>
         p.locator("aside").evaluate((el) => el.getBoundingClientRect().width);
       for (const size of [viewport, { width: 900, height: 640 }]) {
         await p.setViewportSize(size);
+        await click("Menu");
+        await p
+          .locator("#drawer")
+          .getByRole("button", { name: "Operations", exact: true })
+          .click();
+        const positions = await tabs();
+        assert.equal(positions.length, 3);
+        await click("Office settings");
         await click("General");
+        assert.deepEqual(await tabs(), positions);
+        const gap = () =>
+          p
+            .locator("aside > .teamNav")
+            .evaluate(
+              (nav) =>
+                nav.nextElementSibling
+                  .querySelector("summary,label")
+                  .getBoundingClientRect().top -
+                nav.getBoundingClientRect().bottom,
+            );
+        const initialGap = await gap();
         const expected = await width();
         await click("Systems");
         const summary = p
@@ -1439,6 +1465,8 @@ test("provider sidebar keeps the standard width", async () => {
         ]) {
           await action();
           assert.equal(await width(), expected);
+          assert.deepEqual(await tabs(), positions);
+          assert.ok(Math.abs((await gap()) - initialGap) <= 2);
           assert.ok(
             await p
               .locator("aside")

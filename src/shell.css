@@ -87,6 +87,23 @@
   width: clamp(314px, 25vw, 390px);
   padding: 17px 19px;
 }
+#root aside:has(> .teamNav) {
+  scrollbar-width: thin;
+  scrollbar-gutter: stable;
+}
+#root aside > .teamNav button {
+  font-size: 13px;
+  line-height: 20px;
+  padding-inline: 1px;
+}
+@media (max-width: 1300px) {
+  #root aside > .teamNav button {
+    font-size: 12px;
+  }
+}
+#root aside > .teamNav + details {
+  padding-top: 0;
+}
 #root aside > .line {
   align-items: flex-start;
   margin-bottom: 15px;
