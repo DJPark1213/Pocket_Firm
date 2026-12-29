@@ -202,7 +202,7 @@ function App() {
     <>
       <header>
         <button className="brand" onClick={lobby}>
-          <i aria-hidden>◆</i>
+          <img src={new URL("../src-tauri/icon.svg", import.meta.url).href} width="24" height="24" alt="" />
           <strong>{name}</strong>
         </button>
         <button className="stats" onClick={() => open("Operations")}>

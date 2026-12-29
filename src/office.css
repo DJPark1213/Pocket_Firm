@@ -74,9 +74,8 @@ button:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.brand i {
-  font-style: normal;
-  color: #ffab73;
+.brand img {
+  image-rendering: pixelated;
 }
 .stats {
   font-weight: 400;
