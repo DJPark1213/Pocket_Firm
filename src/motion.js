@@ -5,6 +5,8 @@ export function idleWalks(actors) {
   let active = 0;
   const walkers = actors.map((a, index) => ({
     ...a,
+    homeX: a.x,
+    homeY: a.y,
     delay: 0.45 + index * 0.82,
     progress: 0,
     moving: false,
@@ -37,6 +39,11 @@ export function idleWalks(actors) {
         Math.floor(a / 24) +
         (Math.floor(b / 24) - Math.floor(a / 24)) * t +
         0.5;
+      // Connected desks can center a chair between navigation cells.
+      if (k === 0 && w.homeX != null && w.homeY != null) {
+        w.x += (w.homeX - (a % 24) - 0.5) * (1 - t);
+        w.y += (w.homeY - Math.floor(a / 24) - 0.5) * (1 - t);
+      }
       w.side = (b - a === 1 || b - a === -24 ? 1 : -1) * (back ? -1 : 1);
       if (back && distance === 0) {
         for (const n of w.route) reserved.delete(n);

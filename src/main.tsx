@@ -63,13 +63,13 @@ const unavailable: Record<string, string> = {
 };
 function Styles({
   look,
-  slot,
+  theme,
   ko,
   choose,
   busy = false,
 }: {
   look: number;
-  slot?: number;
+  theme?: number;
   ko: boolean;
   choose: (i: number) => void;
   busy?: boolean;
@@ -89,7 +89,7 @@ function Styles({
               aria-pressed={look === i}
               onClick={() => choose(i)}
             >
-              <Portrait look={i} slot={slot} />
+              <Portrait look={i} theme={theme} />
             </button>
           );
         })}
@@ -637,7 +637,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                   {selected && (
                     <Portrait
                       look={selected.look}
-                      slot={teams.find((t) => t.id === selected.team)?.slot}
+                      theme={teams.find((t) => t.id === selected.team)?.theme}
                     />
                   )}
                 </>
@@ -854,7 +854,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                   <legend>{l("Appearance", "외모")}</legend>
                   <Styles
                     look={look}
-                    slot={targetTeam.slot}
+                    theme={targetTeam.theme}
                     ko={ko}
                     choose={setLook}
                   />
@@ -950,7 +950,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                 <article className="row">
                   <Portrait
                     look={selected.look}
-                    slot={teams.find((t) => t.id === selected.team)?.slot}
+                    theme={teams.find((t) => t.id === selected.team)?.theme}
                   />
                   <span>
                     {roleLabel(selected.role, ko)}

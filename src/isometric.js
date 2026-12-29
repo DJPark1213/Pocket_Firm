@@ -1,3 +1,4 @@
+import { themes, extras, signature } from "./departmentArt.js";
 import { idleWalks } from "./motion.js";
 function shade(c, n) {
   return (
@@ -449,11 +450,8 @@ paletteColors.push(
 );
 paletteColors.push("#ad7145", "#bf68af", "#576eaa", "#429997");
 
-function paletteFor(slot) {
-  return [0, 1, 10, 15, 2, 3, 4, 5, 6, 8, 9, 11][slot % 12];
-}
-export function uniformFor(slot) {
-  return paletteColors[slot == null ? 14 : paletteFor(slot)];
+export function uniformFor(theme) {
+  return themes[theme]?.accent ?? paletteColors[14];
 }
 // Seating starts facing +y. Skip only walls touching its front edge.
 export function seatTurn(tiles, j, turn, kind = tiles[j]) {
@@ -500,9 +498,9 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     types[i] = [
       11, 0, 10, 1, 15, 2, 6, 4, 3, 5, 4, 9, 8, 10, 11, 7, 7, 8, 0, 1,
     ][team.theme];
-    const palette = paletteFor(team.slot);
-    colors[i] = colors[palette];
-    tints[i] = tints[palette];
+    const theme = themes[team.theme] ?? themes[0];
+    colors[i] = theme.accent;
+    tints[i] = theme.floor;
     occupants[i] = people;
     names[i] = team.name;
   });
@@ -714,55 +712,119 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       }
     }
   }
+  function seatActor(px, py, s, c, i, index, back) {
+    const person = index < 4 ? occupants[i]?.[index] : undefined;
+
+    put(px, py, () =>
+      chair(
+        px,
+        py,
+        i === 14 ? c : person ? shade(c, -20) : c,
+        back,
+        !!person && (i === 14 || !options.animate),
+      ),
+    );
+    if (person && i !== 14 && options.animate) {
+      const [u, v] = O(px, py);
+      const hit = { x: u, y: v - 17, person };
+      hits.push(hit);
+      const path = layouts[i].paths[index].slice().reverse();
+      const door = path.indexOf(
+        layouts[i].doors[index % layouts[i].doors.length].n,
+      );
+      actors.push({
+        hit,
+        x: px,
+        y: py,
+        homeSide: s,
+        side: s,
+        color: c,
+        route: options.inMeeting?.has(person.id) ? [] : path.slice(0, door + 2),
+      });
+    } else if (person) {
+      const [u, v] = O(px, py);
+      hits.push({ x: u, y: v - 17, person });
+      put(px, py, (u, v) => {
+        g.save();
+        g.translate(u, v - (i === 14 ? 5 : 2));
+        g.scale(s * 0.77, 0.77);
+        actor(g, c, 0)({ i: person.look, x: 0, y: 0, path: [] });
+        g.restore();
+      });
+    }
+  }
+
+  function drawWorkstation(a, offset, span, flip, rev, i, id, index) {
+    let [px, py] = pos(a);
+    let u = px + (flip ? 0 : offset),
+      v = py + (flip ? offset : 0);
+    let c = colors[i];
+    let sx = u + (flip ? (rev ? -1 : 1) : 0),
+      sy = v + (flip ? 0 : rev ? -1 : 1);
+    seatActor(
+      sx,
+      sy,
+      (rev ? -1 : 1) * (flip ? 1 : -1),
+      c,
+      i,
+      index,
+      (rev ? "-" : "+") + (flip ? "x" : "y"),
+    );
+    let W = flip ? 1 : span,
+      H = flip ? span : 1;
+    put(
+      u,
+      v,
+      () => {
+        let wood = [2, 12, 13].includes(id)
+          ? "#f1ead1"
+          : id === 5
+            ? "#c88554"
+            : "#ffcc92";
+        slab(
+          u - W / 2 + 0.12,
+          v - H / 2 + 0.12,
+          W - 0.24,
+          H - 0.24,
+          0,
+          9,
+          "#926045",
+        );
+        slab(u - W / 2, v - H / 2, W, H, 9, 3, wood);
+        let sign = rev ? -1 : 1;
+        function top(l, b, w, d, z, h, color) {
+          slab(
+            u + (flip ? b * sign : l) - (flip ? d : w) / 2,
+            v + (flip ? l : b * sign) - (flip ? w : d) / 2,
+            flip ? d : w,
+            flip ? w : d,
+            z,
+            h,
+            color,
+          );
+        }
+        top(0, -0.18, 0.44, 0.25, 12, 2, ink);
+        top(0, -0.19, 1, 0.1, 14, 11, "#323249");
+        if (!rev) {
+          top(0, -0.12, 0.86, 0.04, 15, 8, id === 4 ? "#ffebcf" : "#465a76");
+          top(-0.1, -0.09, 0.48, 0.03, 20, 1, "#7af8e1");
+          top(0.12, -0.09, 0.4, 0.03, 17, 1, "#ffbd79");
+        }
+        top(0, 0.25, 0.78, 0.3, 12, 1, "#483a4f");
+        top(Math.min(0.6, span / 2 - 0.09), 0.24, 0.14, 0.19, 12, 1, ink);
+      },
+      W,
+      H,
+      26,
+    );
+  }
   function station(x, y, s, t, c, seat, i, index, span = 1.55) {
     if (i === 14) c = index === 0 ? "#344e8c" : "#258378";
     let dx = s === 1 ? 0.83 : 0,
       dy = s === -1 ? 0.83 : 0;
 
-    if (seat !== null) {
-      const person = index < 4 ? occupants[i]?.[index] : undefined;
-      const [px, py] = pos(seat);
-      const back = s === 1 ? "+x" : "+y";
-      put(px, py, () =>
-        chair(
-          px,
-          py,
-          i === 14 ? c : person ? shade(c, -20) : c,
-          back,
-          !!person && (i === 14 || !options.animate),
-        ),
-      );
-      if (person && i !== 14 && options.animate) {
-        const [u, v] = O(px, py);
-        const hit = { x: u, y: v - 17, person };
-        hits.push(hit);
-        const path = layouts[i].paths[index].slice().reverse();
-        const door = path.indexOf(
-          layouts[i].doors[index % layouts[i].doors.length].n,
-        );
-        actors.push({
-          hit,
-          x: px,
-          y: py,
-          homeSide: s,
-          side: s,
-          color: c,
-          route: options.inMeeting?.has(person.id)
-            ? []
-            : path.slice(0, door + 2),
-        });
-      } else if (person) {
-        const [u, v] = O(px, py);
-        hits.push({ x: u, y: v - 17, person });
-        put(px, py, (u, v) => {
-          g.save();
-          g.translate(u, v - (i === 14 ? 5 : 2));
-          g.scale(s * 0.77, 0.77);
-          actor(g, c, 0)({ i: person.look, x: 0, y: 0, path: [] });
-          g.restore();
-        });
-      }
-    }
+    if (seat !== null)
+      seatActor(...pos(seat), s, c, i, index, s === 1 ? "+x" : "+y");
     put(
       x,
       y,
@@ -1315,7 +1377,12 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
       if (!pairs.length && edges.length)
         pairs.push({ doors: [edges[0]], gap: 0 });
       let best = null;
-      for (const { doors, gap } of pairs) {
+      // Keep tight custom rooms usable even when no equipment fits alongside a desk.
+      const attempts =
+        i >= 20
+          ? pairs.concat(pairs.map((p) => ({ ...p, bare: true })))
+          : pairs;
+      for (const { doors, gap, bare } of attempts) {
         const door = doors[0];
         let blocked = new Set(),
           objects = [],
@@ -1333,8 +1400,10 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             p = flood(door.n, (k) => inside(k) && !b.has(k));
           if (
             p.size + b.size !== units.length ||
-            furnishings.some((f) =>
-              f.chairs?.some((c) => !adj(c.at).some((k) => p.has(k))),
+            furnishings.some(
+              (f) =>
+                f.accessCells?.every((n) => !p.has(n)) ||
+                f.chairs?.some((c) => !adj(c.at).some((k) => p.has(k))),
             ) ||
             [...seats, ...(seat >= 0 ? [seat] : [])].some(
               (s) => !adj(s).some((n) => p.has(n)),
@@ -1346,38 +1415,396 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           if (seat >= 0) seats.push(seat);
           return true;
         }
-        let goal =
-          i === 14
-            ? 2
-            : shared(i)
-              ? 0
-              : Math.min(
-                  Math.ceil(tiles.length / 2),
-                  Math.max(Math.ceil(tiles.length / 5), occupants[i].length),
-                );
-        const stations = [];
-        for (let { n, b, seat, s, x, y } of candidates) {
-          if (seats.length >= goal) break;
-          let index = seats.length;
-          const spec = { x, y, s, span: 1.55, shift: 0 };
-          if (
-            fit([n, b, seat], seat, () => {
-              station(
-                x + (s === 1 ? 0.5 : 1 + spec.shift),
-                y + (s === 1 ? 1 + spec.shift : 0.5),
-                s,
-                desk(types[i]),
-                colors[i],
-                seat,
-                i,
-                index,
-                spec.span,
+        const themeId = groups[keys.indexOf(i)]?.team.theme ?? 0;
+        const narrow =
+          Math.min(
+            ...[fx, fy].map(
+              (f) => Math.max(...units.map(f)) - Math.min(...units.map(f)) + 1,
+            ),
+          ) <= 4;
+        const crowded =
+          i >= 20 && occupants[i].length > Math.ceil(tiles.length * 0.31);
+        let tableIsland;
+        if (i >= 20) {
+          const id = themeId,
+            area = tiles.length;
+          const equipment = [id, ...extras[id]].slice(
+            0,
+            area < 9 ? 1 : area < 16 ? 2 : 3,
+          );
+          const centers = [];
+          function place(code, w = 2, h = 2) {
+            let choices = [];
+            for (let n of units) {
+              const x = fx(n),
+                y = fy(n);
+              if (x + w > 24 || y + h > 24) continue;
+              let foot = Array.from({ length: w * h }, (_, k) =>
+                cell(x + (k % w), y + Math.floor(k / w)),
               );
-            })
-          )
-            stations.push(spec);
+              if (
+                foot.some(
+                  (k) => !inside(k) || protectedCells.has(k) || blocked.has(k),
+                )
+              )
+                continue;
+              const [u, v] = O(x + w / 2, y + h / 2);
+              if (
+                seats.some((k) => {
+                  const [a, b] = O(...pos(k));
+                  return v > b && v - b < 42 && Math.abs(a - u) < 32;
+                })
+              )
+                continue;
+              let wall = foot.filter((k) =>
+                adj(k).some((a) => !inside(a)),
+              ).length;
+              let spread = Math.min(
+                6,
+                ...centers.map(([a, b]) => Math.hypot(x - a, y - b)),
+              );
+              let score =
+                code === 20
+                  ? -foot.reduce(
+                      (s, k) => s + Math.hypot(fx(k) - cx, fy(k) - cy),
+                      0,
+                    )
+                  : wall * 3 + spread - (x + y) * 0.1;
+              for (let axis of [0, 1]) {
+                const front = Array.from({ length: axis ? w : h }, (_, j) =>
+                  axis ? [x + j, y + h] : [x + w, y + j],
+                );
+                const free = front.filter(
+                  ([a, b]) =>
+                    a < 24 &&
+                    b < 24 &&
+                    inside(cell(a, b)) &&
+                    !blocked.has(cell(a, b)),
+                );
+                if (!free.length) continue;
+                const backs = front.every((_, j) =>
+                  axis
+                    ? y === 0 || !inside(cell(x + j, y - 1))
+                    : x === 0 || !inside(cell(x - 1, y + j)),
+                );
+                if (code !== 20 && !backs) continue;
+                choices.push({
+                  x,
+                  y,
+                  foot,
+                  axis,
+                  front: free.map(([a, b]) => cell(a, b)),
+                  score:
+                    score +
+                    (code === 20
+                      ? 0
+                      : (axis ? y : x) === 0
+                        ? axis
+                          ? 0
+                          : 36
+                        : 44) +
+                    free.length * 2 +
+                    (axis ? cy - y : cx - x),
+                });
+              }
+            }
+            for (let { x, y, foot, axis, front } of choices.sort(
+              (a, b) => b.score - a.score,
+            )) {
+              if (
+                fit(foot, -1, () => {
+                  if (code === 20) {
+                    put(
+                      x + 1.5,
+                      y + 1,
+                      () => {
+                        for (let j of [0.2, 2.4])
+                          slab(x + j, y + 0.35, 0.32, 1.25, 0, 12, "#875441");
+                        slab(x, y + 0.18, 3, 1.64, 12, 3, "#e4a668");
+                        slab(
+                          x + 0.12,
+                          y + 0.3,
+                          2.75,
+                          1.38,
+                          15,
+                          1,
+                          themes[id].floor,
+                        );
+                        for (let j = 0; j < 4; j++)
+                          slab(
+                            x + 0.28 + j * 0.62,
+                            y + 0.65 + (j % 2) * 0.22,
+                            0.43,
+                            0.56,
+                            16,
+                            j % 2 ? 2 : 4,
+                            j % 2 ? paper : colors[i],
+                          );
+                      },
+                      3,
+                      2,
+                      22,
+                    );
+                  } else signature({ put, slab, R, g }, x, y, code, axis);
+                })
+              ) {
+                centers.push([x, y]);
+                furnishings.push({ kind: code, foot, accessCells: front });
+                return;
+              }
+            }
+          }
+          const cx = units.reduce((s, k) => s + fx(k), 0) / units.length,
+            cy = units.reduce((s, k) => s + fy(k), 0) / units.length;
+          for (let code of bare
+            ? []
+            : narrow || crowded
+              ? equipment.slice(0, 1)
+              : equipment)
+            place(code);
+          tableIsland = () => !bare && place(20, 3, 2);
         }
+        let goal = i === 14 ? 2 : 0;
+        const stations = [];
+        let deskGroups;
+        if (i >= 20) {
+          const size = tiles.length,
+            id = themeId;
+          goal = Math.max(
+            Math.min(occupants[i].length, 12),
+            size <= 6
+              ? 1
+              : size < 10
+                ? 2
+                : size < 16
+                  ? 3
+                  : size < 23
+                    ? 4
+                    : size < 30
+                      ? 6
+                      : size < 40
+                        ? 8
+                        : 12,
+          );
+          const cx = units.reduce((a, n) => a + fx(n), 0) / units.length,
+            cy = units.reduce((a, n) => a + fy(n), 0) / units.length;
+          // A row faces a wall. A double row joins tabletops with chairs on the perimeter.
+          const packs = [],
+            layoutGroups = [];
+          const clear = new Set();
+          for (let n of units)
+            for (let flip of [false, true])
+              for (let both of [true, false])
+                for (let count of [2, 3, 1, 4]) {
+                  const total = count * (both ? 2 : 1);
+                  if (
+                    total > goal ||
+                    (both && count > 3) ||
+                    (total === 1 && goal > 1 && size > 7 && !narrow)
+                  )
+                    continue;
+                  let x = fx(n),
+                    y = fy(n),
+                    w = crowded ? Math.ceil(1.25 * count) : 2 * count,
+                    h = both ? 4 : 2;
+                  let atLocal = (a, b) =>
+                    cell(x + (flip ? b : a), y + (flip ? a : b));
+                  if (
+                    !both &&
+                    !Array.from(
+                      { length: w },
+                      (_, k) => !inside(atLocal(k, -1)),
+                    ).every(Boolean)
+                  )
+                    continue;
+                  let foot = [],
+                    aisle = [],
+                    places = [];
+                  for (let j = 0; j < h; j++)
+                    for (let k = 0; k < w; k++) foot.push(atLocal(k, j));
+                  if (
+                    foot.some(
+                      (k) =>
+                        !inside(k) || blocked.has(k) || protectedCells.has(k),
+                    )
+                  )
+                    continue;
+                  for (let j = 0; j < count; j++)
+                    for (let rev of both ? [true, false] : [false]) {
+                      let row = rev ? 1 : h - 2,
+                        side = rev ? -1 : 1;
+                      const span = w / count,
+                        center = (j + 0.5) * span,
+                        k = Math.floor(center - 0.001);
+                      places.push({
+                        a: atLocal(k, row),
+                        seat: atLocal(k, row + side),
+                        flip,
+                        rev,
+                        span,
+                        offset: center - k - 0.5,
+                      });
+                      aisle.push(atLocal(k, row + 2 * side));
+                    }
+                  if (aisle.some((k) => !inside(k) || blocked.has(k))) continue;
+                  const dx = x + (flip ? h : w) / 2 - 0.5,
+                    dy = y + (flip ? w : h) / 2 - 0.5;
+                  let score =
+                    (both && count === 1 ? -35 : 0) +
+                    (!both && (flip ? x : y) === 0 ? 28 : 0) +
+                    total * 13 +
+                    (both ? (count === 2 ? 62 : 12) : 6) +
+                    (both && [0, 3, 4, 7].includes(id) ? 8 : 0) -
+                    Math.hypot(dx - cx, dy - cy) * (both ? 4 : 0.5);
+                  packs.push({
+                    places,
+                    foot,
+                    aisle,
+                    score,
+                    dx,
+                    dy,
+                    flip,
+                    both,
+                  });
+                }
+          // Compare wall only, cluster only and both hybrid placement orders from the same fixture plan.
+          const baseBlocked = blocked,
+            baseObjects = objects.length,
+            baseClear = [...protectedCells];
+          let winner = null;
+          for (const mode of ["wall", "center", "mix", "reverse"]) {
+            blocked = baseBlocked;
+            objects.length = baseObjects;
+            seats.length = 0;
+            layoutGroups.length = 0;
+            clear.clear();
+            protectedCells = new Set(baseClear);
+            while (seats.length < goal) {
+              let left = goal - seats.length,
+                ok = false;
+              for (let pack of packs
+                .map((p) => ({
+                  ...p,
+                  rank:
+                    p.score +
+                    ((mode === "mix" || mode === "reverse") &&
+                    p.both ===
+                      (layoutGroups.length === 0
+                        ? mode === "reverse"
+                        : !layoutGroups[0].both)
+                      ? 180
+                      : 0) +
+                    (left === p.places.length ? 25 : 0) -
+                    (left - p.places.length === 1 ? 30 : 0) +
+                    layoutGroups.reduce(
+                      (a, q) =>
+                        a +
+                        (q.flip === p.flip ? 22 : 0) +
+                        (p.dx === q.dx || p.dy === q.dy ? 32 : 0) +
+                        Math.min(9, Math.hypot(p.dx - q.dx, p.dy - q.dy)) * 2,
+                      0,
+                    ),
+                }))
+                .sort((a, b) => b.rank - a.rank)) {
+                let { places, foot, aisle } = pack;
+                if (narrow && pack.both) continue;
+                if (
+                  (mode === "wall" && pack.both) ||
+                  (mode === "center" && !pack.both)
+                )
+                  continue;
+                if (
+                  places.length > left ||
+                  foot.some((k) => clear.has(k) || blocked.has(k)) ||
+                  aisle.some((k) => blocked.has(k))
+                )
+                  continue;
+                if (
+                  layoutGroups.some((q) =>
+                    foot.some((n) => adj(n).some((k) => q.foot.includes(k))),
+                  )
+                )
+                  continue;
+                let start = seats.length;
+                if (
+                  !fit(foot, -1, () =>
+                    places.forEach(({ a, offset, span, flip, rev }, j) => {
+                      drawWorkstation(
+                        a,
+                        offset,
+                        span,
+                        flip,
+                        rev,
+                        i,
+                        id,
+                        start + j,
+                      );
+                    }),
+                  )
+                )
+                  continue;
+                aisle.forEach((k) => {
+                  clear.add(k);
+                  protectedCells.add(k);
+                });
+                places.forEach((p) => seats.push(p.seat));
+                layoutGroups.push(pack);
+                ok = true;
+                break;
+              }
+              if (!ok) break;
+            }
+            let wall = layoutGroups
+                .filter((q) => !q.both)
+                .reduce((a, q) => a + q.places.length, 0),
+              center = seats.length - wall;
+            let value =
+              seats.length * 15 +
+              Math.min(occupants[i].length, seats.length) * 12 +
+              (wall && center && size >= 15 ? 85 : 0) +
+              (wall && size < 15 ? 40 : 0) -
+              layoutGroups.length * 2;
+            if (!winner || winner.value < value)
+              winner = {
+                value,
+                blocked,
+                objects: objects.slice(),
+                seats: seats.slice(),
+                protectedCells,
+                wall,
+                center,
+              };
+          }
+          ({ blocked, objects, seats, protectedCells } = winner);
+          deskGroups = { wall: winner.wall, central: winner.center };
+          if (seats.length) goal = seats.length;
+          else goal = 1;
+        }
+        if (!seats.length)
+          for (let { n, b, seat, s, x, y } of candidates) {
+            if (seats.length >= goal) break;
+            let index = seats.length;
+            const spec = { x, y, s, span: 1.55, shift: 0 };
+            if (
+              fit([n, b, seat], seat, () => {
+                station(
+                  x + (s === 1 ? 0.5 : 1 + spec.shift),
+                  y + (s === 1 ? 1 + spec.shift : 0.5),
+                  s,
+                  desk(types[i]),
+                  colors[i],
+                  seat,
+                  i,
+                  index,
+                  spec.span,
+                );
+              })
+            )
+              stations.push(spec);
+          }
         if (!shared(i) && !seats.length) continue;
+        if (deskGroups && !deskGroups.wall && !deskGroups.central)
+          deskGroups.wall = seats.length;
         let order = units
           .slice()
           .sort(
@@ -1571,72 +1998,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             }
           }
         }
-        let t = types[i];
-        for (let n of shared(i) || i === 14 ? [] : order) {
-          let x = fx(n),
-            y = fy(n);
-          if (inside(adj(n)[0]) && inside(adj(n)[2])) continue;
-          if (
-            (t === 3 || t === 5) &&
-            [cell(x, y + 1), cell(x + 1, y + 1)].some(
-              (k) => !inside(k) || blocked.has(k),
-            )
-          )
-            continue;
-          if (
-            ![1, 3, 4, 5, 11, 13, 14].includes(t) &&
-            [cell(x + 2, y), cell(x + 2, y + 1)].some(
-              (k) => !inside(k) || blocked.has(k),
-            )
-          )
-            continue;
-          // Floor clearance alone can still put a tall prop in front of a seated face.
-          const [u, v] = O(x + 1, y + 1);
-          if (
-            t !== 14 &&
-            seats.some((seat) => {
-              const [sx, sy] = O(...pos(seat));
-              return v > sy && v - sy < 48 && Math.abs(sx - u) < 34;
-            })
-          )
-            continue;
-          let big = [n, cell(x + 1, y), cell(x, y + 1), cell(x + 1, y + 1)];
-          if ([1, 13, 4, 11].includes(t))
-            big.push(
-              cell(x + 2, y),
-              cell(x + 2, y + 1),
-              cell(x + 3, y),
-              cell(x + 3, y + 1),
-            );
-          if (
-            fit(big, -1, () => {
-              if (t === 2) vault(x + 0.2, y + 0.3);
-              else if (t === 1 || t === 13) prop(x + 1.75, y + 1, "film");
-              else if (t === 4 || t === 11) board(x + 0.25, y + 0.5, 2);
-              else if (t === 3 || t === 5)
-                put(x + 1, y + 0.7, () => {
-                  chair(x + 0.55, y + 0.7, colors[i]);
-                  chair(x + 1.4, y + 0.7, colors[i]);
-                });
-              else
-                prop(
-                  x + 1,
-                  y + 1,
-                  {
-                    0: "server",
-                    7: "boxes",
-                    8: "tools",
-                    9: "lock",
-                    16: "server",
-                    17: "boxes",
-                    15: "tools",
-                  }[t] || "library",
-                );
-            })
-          )
-            break;
-        }
-
+        if (i >= 20 && tiles.length >= 24) tableIsland();
         if (i === 14 && stations.length === 2) {
           const [chief, aide] = stations;
           const rect = (x, y, w, h) =>
@@ -2035,6 +2397,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             blocked,
             seats,
             furnishings,
+            deskGroups,
             ...(i === 14 ? { stations } : {}),
             score,
           };
@@ -2581,6 +2944,12 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
   }
   render();
   if (!options.room && options.animate) {
+    // Prefer labels above tall equipment, including after a room is reshaped.
+    const fixtures = Object.values(layouts).flatMap((room) =>
+      room.furnishings
+        .filter((f) => f.accessCells)
+        .map((f) => O(fx(f.foot[0]) + 1, fy(f.foot[0]) + 1)),
+    );
     // Keep department signs clear of the initial desk positions.
     for (const h of hits.filter((h) => h.team)) {
       const radius = Math.min(94, 26 + h.team.name.length * 4);
@@ -2593,7 +2962,18 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
             Math.abs(y - other.y) < (other.person ? 31 : 26) &&
             Math.abs(h.x - other.x) < radius + (other.person ? 14 : 50),
         );
-      const shift = [0, -30, 30, -55, 55].find((d) => fits(h.y + d));
+      const offsets = [0, -30, -55, -75, 30, 55];
+      const shift =
+        offsets.find(
+          (d) =>
+            fits(h.y + d) &&
+            fixtures.every(
+              ([x, y]) =>
+                Math.abs(x - h.x) > radius + 28 ||
+                h.y + d < y - 63 ||
+                h.y + d > y + 22,
+            ),
+        ) ?? offsets.find((d) => fits(h.y + d));
       h.y += shift ?? 0;
     }
   }

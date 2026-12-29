@@ -8,6 +8,8 @@ Pocket Firm is a Windows desktop app for managing a local company in a pixel-art
 
 ## milestone2 · In progress
 
+**Company overview.** All 20 department presets have distinct floor colors, matching uniforms and decorative equipment. Narrow spaces favor wall rows. Larger rooms can combine window-facing desks and connected clusters. The overview shows up to four employees per department. Open the department to inspect the full roster.
+
 **2.1 — Local runtime foundation.** Open Menu → Operations → Assignments to save a draft for an existing employee, inspect its history or archive it. Drafts stay offline. [Review notes](docs/milestone2-review.md)
 
 **2.2 — Provider settings.** Settings → Systems → AI providers supports one shared OpenRouter key and direct keys for OpenAI, Anthropic, Google, xAI, Meta AI and TypeSafe. Save stores a key locally in Windows Credential Manager. Check connection explicitly requests provider metadata. Model generation remains disabled.

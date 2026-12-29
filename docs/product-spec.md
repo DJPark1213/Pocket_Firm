@@ -102,7 +102,11 @@ Offer editable organization templates for software, consumer electronics, roboti
 
 ### O9 · Furniture and shared facilities
 
-Use a built-in furniture library only. Preserve the reference architecture while differentiating disciplines through palettes, equipment, signs and decorations. Automatically furnish to specialization, dimensions and staffing. Allow manual placement and preserve edits as staff change. Fit new desks into safe free space first. If insufficient, preview expansion for owner approval without rearranging the existing room.
+**Approved company overview.** Use the saved department theme for colors, uniforms and signature equipment even after renaming or moving a team. Compare wall rows, connected clusters and combinations of both. Favor perimeter rows in narrow areas. Join central desks in facing groups of two, four or six with chairs on the outside. Keep entrances, equipment fronts and routes to seats clear. Reserve wall space for equipment and leave gaps between groups. Prefer an accessible arrangement to filling every tile.
+
+Allow one signature fixture in small rooms, a second at nine tiles, a third at sixteen and a fourth (shared worktable) at twenty-four. These are ceilings. Reduce optional equipment when staff or geometry require the space. Decorative fixtures have no operational effect. Recompute automatic furniture locally without AI calls. The overview represents up to four employees per department independently of roster capacity. Keep the executive suite and shared rooms on their own layouts.
+
+**Longer-term furniture controls.** Use a built-in furniture library only. Preserve the reference architecture while differentiating disciplines through palettes, equipment, signs and decorations. Automatically furnish to specialization, dimensions and staffing. Allow manual placement and preserve edits as staff change. Fit new desks into safe free space first. If insufficient, preview expansion for owner approval without rearranging the existing room.
 
 Mix decorative objects and permission-checked shortcuts. Desks open workstations, whiteboards show plans, test benches show verification and storage racks show inventory. Preserve the Operations bookshelf under O3. Furniture never grants capabilities or gates work. Departments can share meeting rooms, laboratories, prototype workshops, testing rooms, studios and warehouses without merging reporting lines or access.
 

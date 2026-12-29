@@ -50,13 +50,13 @@ type Props = {
   open: (item: string) => void;
 };
 
-export function Portrait({ look, slot }: { look: number; slot?: number }) {
+export function Portrait({ look, theme }: { look: number; theme?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);
   useLayoutEffect(() => {
     const c = ref.current!.getContext("2d")!;
     c.clearRect(0, 0, 40, 52);
-    actor(c, uniformFor(slot), 0)({ i: look, x: 20, y: 46, path: [] });
-  }, [look, slot]);
+    actor(c, uniformFor(theme), 0)({ i: look, x: 20, y: 46, path: [] });
+  }, [look, theme]);
   return <canvas aria-hidden ref={ref} width="40" height="52" />;
 }
 type Hit = {

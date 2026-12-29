@@ -77,7 +77,7 @@ export function DepartmentPanel({
           )}
           {members.map((p) => (
             <button key={p.id} className="row" onClick={() => inspect(p)}>
-              <Portrait look={p.look} slot={room.slot} />
+              <Portrait look={p.look} theme={room.theme} />
               <span>
                 {p.name}
                 <small>

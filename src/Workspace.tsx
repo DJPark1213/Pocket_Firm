@@ -166,7 +166,7 @@ export function Owner({
                 .filter((p) => p.team === t.id)
                 .map((p) => (
                   <button key={p.id} className="row" onClick={() => inspect(p)}>
-                    <Portrait look={p.look} slot={t.slot} />
+                    <Portrait look={p.look} theme={t.theme} />
                     <span>
                       {p.name}
                       <small>

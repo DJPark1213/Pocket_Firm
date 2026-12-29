@@ -44,3 +44,11 @@ Direct key management and metadata checks do not enable inference. Three targete
 ### Deferred · Guided tour (U1 / AC031)
 
 Start on the real company overview. Dim the surroundings, point to one live control at a time and follow it through resizing, zoom and sidebar changes. Provide Back, Next, Skip and Settings → Tutorial for replay. Check an empty Korean office and replay in English. Verify that emergency controls remain accessible and the tour sends no messages, grants no permissions and incurs no API charges. This case remains untested until implemented.
+
+## Office refinement before 2.3 · Approved
+
+The desktop company overview and planning preview use the same adaptive placement logic. All 20 saved themes supply distinct floor tints, staff accents and decorative equipment. The original five departments remain the default. No schema migration is required. The full department interior remains separate.
+
+- Ten focused tests passed with `node --test tests/hybrid.test.mjs tests/motion.test.mjs`. Coverage includes theme stability across slots, fixture limits and access, hybrid and narrow layouts, door routes, staffing, chair visibility and shared spaces.
+- The Windows development build passed the isolated default-office check with `node --test --test-name-pattern="default office uses the five HTML departments" tests/office.test.mjs`. Reviewed the default office and adjusted signs to clear the equipment.
+- This visual change leaves inference disabled. The next review covers controlled connector tests under AC079. Budget enforcement and live delivery remain separate gates under AC080 and AC081.
