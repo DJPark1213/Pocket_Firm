@@ -381,18 +381,18 @@ export function actor(ctx, uniform, time) {
 export function initialFloors(teams) {
   let maps = [
     [
-      "AAAA.BBBB.RR",
-      "AAAA.BBBB.RR",
-      "AAA..BBB..RR",
-      "AA........RR",
-      "AA.MMM.KK..D",
-      "AA.MMM.KK.DD",
-      "AA.MMM.KK.DD",
-      "...MMM.KK.DD",
+      "AAAA.RRRR.BB",
+      "AAAA.RRRR.BB",
+      "AAA..RRRR.BB",
+      "AA........BB",
+      "AA.MMM.KK.BB",
+      "...MMM.KK..B",
+      "CC.MMM.KKK..",
+      "CC.MMM.KKK..",
       "CC..........",
-      "CCCCC..EEEEE",
-      "CCCCC..EEEEE",
-      "CCCCCSOEEEEE",
+      "CCDD...EEEEE",
+      "DDDD...EEEEE",
+      "DDDDS.OEEEEE",
     ].flatMap((r) =>
       [...r].map(
         (c) =>
@@ -411,15 +411,20 @@ export function initialFloors(teams) {
       ),
     ),
   ];
-  maps[0][107] = -7;
-  maps[0][84] = -2;
-  maps[0][9] = -3;
+  Object.assign(maps[0], {
+    9: -3,
+    60: -17,
+    95: -7,
+    107: -12,
+    113: -10,
+    137: -13,
+  });
 
   return Array.from(
     { length: Math.floor((teams.at(-1)?.slot ?? 0) / 5) + 1 },
     (_, f) => ({
       name: f + 1 + "F",
-      turns: Array(144).fill(0),
+      turns: Object.assign(Array(144).fill(0), { 95: 1, 107: 3, 137: 2 }),
       tiles: maps[0].map((i) => {
         const index = [0, 1, 10, 15, 2].indexOf(i);
         if (index < 0) return i === 14 && f > 0 ? -1 : i;
@@ -1027,29 +1032,97 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           entries.findIndex((o) => tile(o.n) === tile(e.n) && o.d === e.d) ===
           j,
       );
+      if (!edges.length) {
+        error ??= "No corridor access";
+        continue;
+      }
+      let candidates = [];
+      for (let n of units)
+        for (let s of [1, -1]) {
+          let x = fx(n),
+            y = fy(n),
+            b = s === 1 ? cell(x, y + 1) : cell(x + 1, y),
+            seat = s === 1 ? cell(x + 1, y) : cell(x, y + 1);
+          if (!inside(b) || !inside(seat)) continue;
+          let wallSide = s === 1 ? 0 : 2;
+          let score =
+            (!inside(adj(n)[wallSide]) ? 8 : 0) +
+            (!inside(adj(b)[wallSide]) ? 5 : 0) +
+            (Math.abs(x - fx(edges[0].n)) + Math.abs(y - fy(edges[0].n))) / 4;
+          candidates.push({ n, b, seat, s, x, y, score });
+        }
+      candidates.sort((a, b) => b.score - a.score);
+
+      const clearance = (entry) =>
+        units.filter(
+          (n) =>
+            tile(n) === tile(entry.n) &&
+            (entry.d < 2 ? fx(n) === fx(entry.n) : fy(n) === fy(entry.n)),
+        );
+      const midpoint = (e) => [
+        X(tile(e.n)) + X(tile(e.k)),
+        Y(tile(e.n)) + Y(tile(e.k)),
+      ];
+      const pairs = [];
+      if (i === 14) {
+        // Search seat pairs in descending squared floor distance. A shared
+        // connected aisle must reach both seats and a clear doorway.
+        const distances = [];
+        for (let a = 0; a < candidates.length; a++) {
+          const first = candidates[a].seat;
+          for (let b = a + 1; b < candidates.length; b++) {
+            const last = candidates[b].seat;
+            const d = (fx(first) - fx(last)) ** 2 + (fy(first) - fy(last)) ** 2;
+            (distances[d] ??= []).push(a, b);
+          }
+        }
+        const exits = edges.map((e) => [e, clearance(e)]);
+        search: for (let d = distances.length - 1; d > 0; d--) {
+          const bucket = distances[d];
+          if (!bucket) continue;
+          for (let j = 0; j < bucket.length; j += 2) {
+            const desks = [candidates[bucket[j]], candidates[bucket[j + 1]]];
+            const taken = new Set(desks.flatMap((c) => [c.n, c.b, c.seat]));
+            if (taken.size !== 6) continue;
+            const exit = exits.find(
+              ([, cells]) => !cells.some((n) => taken.has(n)),
+            );
+            if (!exit) continue;
+            const walk = flood(exit[0].n, (n) => inside(n) && !taken.has(n));
+            if (
+              walk.size + 6 !== units.length ||
+              desks.some((c) => !adj(c.seat).some((n) => walk.has(n)))
+            )
+              continue;
+            desks.sort(
+              (a, b) => fx(b.seat) - fy(b.seat) - (fx(a.seat) - fy(a.seat)),
+            );
+            candidates = desks;
+            pairs.push({ doors: [exit[0]], gap: 0 });
+            break search;
+          }
+        }
+      } else {
+        for (const [j, a] of edges.entries())
+          for (const b of edges.slice(j + 1)) {
+            if (a.d === b.d || tile(a.k) === tile(b.k)) continue;
+            const [x, y] = midpoint(a),
+              [u, v] = midpoint(b);
+            const gap = (x - u) ** 2 + (y - v) ** 2;
+            if (gap >= 10) pairs.push({ doors: [a, b], gap });
+          }
+        const visibility = (p) => p.doors.filter((e) => e.d % 2).length;
+        pairs.sort((a, b) => visibility(b) - visibility(a) || b.gap - a.gap);
+      }
+      if (!pairs.length && edges.length)
+        pairs.push({ doors: [edges[0]], gap: 0 });
       let best = null;
-      for (let door of edges.slice(0, 6)) {
-        const distance = (e) =>
-          Math.abs(fx(e.n) - fx(door.n)) + Math.abs(fy(e.n) - fy(door.n));
-        const second = edges
-          .filter((e) => e.d !== door.d && tile(e.k) !== tile(door.k))
-          .sort(
-            (a, b) => (b.d % 2) - (a.d % 2) || distance(b) - distance(a),
-          )[0];
-        if (i >= 20 && !second && edges.some((e) => e.d !== door.d)) continue;
-        const doors = second && i >= 20 ? [door, second] : [door];
+      for (const { doors, gap } of pairs) {
+        const door = doors[0];
         let blocked = new Set(),
           objects = [],
           seats = [],
-          protectedCells = new Set(
-            units.filter((n) =>
-              doors.some(
-                (entry) =>
-                  tile(n) === tile(entry.n) &&
-                  (entry.d < 2 ? fx(n) === fx(entry.n) : fy(n) === fy(entry.n)),
-              ),
-            ),
-          );
+          protectedCells = new Set(doors.flatMap(clearance));
         function fit(foot, seat, draw) {
           if (
             foot.some(
@@ -1071,21 +1144,6 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           if (seat >= 0) seats.push(seat);
           return true;
         }
-        let candidates = [];
-        for (let n of units)
-          for (let s of [1, -1]) {
-            let x = fx(n),
-              y = fy(n),
-              b = s === 1 ? cell(x, y + 1) : cell(x + 1, y),
-              seat = s === 1 ? cell(x + 1, y) : cell(x, y + 1);
-            let wallSide = s === 1 ? 0 : 2;
-            let score =
-              (!inside(adj(n)[wallSide]) ? 8 : 0) +
-              (!inside(adj(b)[wallSide]) ? 5 : 0) +
-              (Math.abs(x - fx(door.n)) + Math.abs(y - fy(door.n))) / 4;
-            candidates.push({ n, b, seat, s, x, y, score });
-          }
-        candidates.sort((a, b) => b.score - a.score);
         let goal =
           i === 14
             ? 2
@@ -1266,12 +1324,13 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
           ];
         });
         let score =
-          seats.length * 100 +
+          seats.length * 10000 +
+          gap +
           objects.length +
-          doors.filter((entry) => entry.d % 2).length * 10;
+          doors.filter((entry) => entry.d % 2).length * 1000;
         if (!best || best.score < score)
           best = { door, doors, paths, objects, blocked, seats, score };
-        if (seats.length === goal && objects.length > goal) break;
+        if (seats.length === goal && (i >= 20 || objects.length > 0)) break;
       }
       if (!best) {
         error ??= "No accessible desk in " + names[i] + ". Widen the room.";
@@ -1668,7 +1727,7 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
     return (
       !error &&
       Object.entries(layouts).every(
-        ([id, layout]) => Number(id) < 20 || layout.doors.length === 2,
+        ([id, layout]) => Number(id) === 14 || layout.doors.length === 2,
       ) &&
       (!layouts[14] || layouts[14].seats.length === 2)
     );

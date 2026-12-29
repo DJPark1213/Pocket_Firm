@@ -457,6 +457,32 @@ test(
       await click("Plan office");
       const original = await snapshot(p);
       await shot(p, "planner");
+      await tile(52);
+      await tile(55);
+      await p
+        .locator(".planBody strong")
+        .filter({ hasText: "Creative room" })
+        .waitFor();
+      await tile(56, "right");
+      await tile(56, "right");
+      await click("Floor lamp");
+      await tile(40);
+      await click("Confirm placement");
+      await tile(52, "right");
+      await tile(52, "right");
+      await p
+        .getByRole("button", { name: "＋ New department", exact: true })
+        .waitFor();
+      await tile(52);
+      await tile(52);
+      await p
+        .getByRole("button", { name: "＋ New department", exact: true })
+        .waitFor();
+      await tile(52);
+      await tile(95);
+      await click("Confirm placement");
+      await click("Reset");
+      assert.deepEqual(await snapshot(p), original);
       await p
         .locator(".planBody button")
         .filter({ hasText: "Meeting room" })

@@ -168,12 +168,12 @@ export function Planner({
     );
   }
   const trim = l(
-    "Right-drag to trim any room. Keep at least four connected tiles.",
-    "오른쪽 드래그로 모든 방을 줄일 수 있습니다. 연결된 4칸 이상을 유지하세요.",
+    "Double-click to confirm. Click another room or furniture to switch. Right-drag to trim, keeping four connected tiles.",
+    "더블 클릭으로 확정하고 다른 공간이나 가구를 클릭해 전환하세요. 우클릭 드래그로 줄이되 연결된 4칸 이상을 유지하세요.",
   );
   const access = l(
-    "Leave corridor entrances on two different sides of each department and a clear route to each desk and station.",
-    "부서마다 서로 다른 두 면에 복도로 연결되는 출입구과 책상 및 시설로 가는 통로를 확보하세요.",
+    "Keep entrances apart on two different sides of each department, meeting room and creative room. Leave a path to desks and stations.",
+    "부서, 회의실, 아이디어룸의 서로 다른 두 면에 출입구를 떨어뜨려 배치하고 책상과 시설로 가는 통로를 확보하세요.",
   );
   const drawing = room(tool),
     fresh = tool === next;
@@ -274,10 +274,10 @@ export function Planner({
     }
     return true;
   }
-  function finish(exit: boolean) {
+  function finish(exit: boolean, destination = 0, index = -1): boolean {
     if (fresh && (!checkNew() || !m.includes(tool))) {
       if (!m.includes(tool)) warn(trim);
-      return;
+      return false;
     }
     const proposed = fresh ? [...teams, pending] : teams;
     for (const key of [
@@ -292,7 +292,7 @@ export function Planner({
             "각 언어별로 고유한 부서 이름을 입력하세요.",
           ),
         );
-        return;
+        return false;
       }
     }
     for (const [index, floor] of floors.entries()) {
@@ -300,7 +300,7 @@ export function Planner({
         warn(
           l("Enter a name for floor ", "층 이름을 입력하세요 · ") + (index + 1),
         );
-        return;
+        return false;
       }
       for (const v of new Set(floor.tiles.filter(room))) {
         const n = floor.tiles.filter((t) => t === v).length;
@@ -317,7 +317,7 @@ export function Planner({
                 "에 연결된 4칸 이상이 필요합니다.",
               ),
           );
-          return;
+          return false;
         }
       }
     }
@@ -328,7 +328,7 @@ export function Planner({
           "층 이름과 방 모양을 확인하세요. ",
         ) + access,
       );
-      return;
+      return false;
     }
     const d = {
       ...draft,
@@ -339,8 +339,16 @@ export function Planner({
     if (exit) apply(d);
     else {
       if (fresh) save(d);
-      choose();
+      choose(destination, index);
+      if (room(destination))
+        checkpoint.current = {
+          draft: d,
+          history: fresh
+            ? [...history.slice(-79), { draft, pending }]
+            : history,
+        };
     }
+    return true;
   }
   function drawTo(j: number) {
     const s = stroke.current;
@@ -396,17 +404,53 @@ export function Planner({
       pick(to);
     }
   }
+  function switchTool(k = 0, j = -1) {
+    if (drawing) return finish(false, k, j);
+    choose(k, j);
+    return true;
+  }
+  const lastTap = useRef<{
+    j: number;
+    button: number;
+    time: number;
+    x: number;
+    y: number;
+  } | null>(null);
   function down(e: PointerEvent<HTMLCanvasElement>) {
     const j = locate(e);
     if (busy) return;
+    const prev = lastTap.current;
+    if (
+      drawing &&
+      prev &&
+      prev.j === j &&
+      j >= 0 &&
+      prev.button === e.button &&
+      e.timeStamp - prev.time < 460 &&
+      Math.hypot(e.clientX - prev.x, e.clientY - prev.y) < 6
+    ) {
+      lastTap.current = null;
+      finish(false);
+      return;
+    }
+    lastTap.current = {
+      j,
+      button: e.button,
+      time: e.timeStamp,
+      x: e.clientX,
+      y: e.clientY,
+    };
     function grab(index: number) {
       tabTo(0);
+      if (!switchTool(m[index], index)) return;
       drag.current = index;
       dragStart.current = [e.clientX, e.clientY];
       e.currentTarget.setPointerCapture(e.pointerId);
-      choose(m[index], index);
     }
-    if (!drawing && !tool && !(m[j] < -1 || station(m[j]))) {
+    if (
+      (!tool || (drawing && !erase && e.button === 0)) &&
+      !(m[j] < -1 || station(m[j]))
+    ) {
       const r = e.currentTarget.getBoundingClientRect(),
         x = ((e.clientX - r.left) * 1000) / r.width,
         y = ((e.clientY - r.top) * 590) / r.height;
@@ -423,6 +467,16 @@ export function Planner({
     if (j < 0) return;
     warn("");
     if (tab === 1) tabTo(0);
+    if (drawing && e.button === 0 && !erase) {
+      if (room(m[j]) && m[j] !== tool) {
+        switchTool(m[j]);
+        return;
+      }
+      if (m[j] < -1 || station(m[j])) {
+        grab(j);
+        return;
+      }
+    }
     if (drawing) {
       e.currentTarget.setPointerCapture(e.pointerId);
       stroke.current = {
@@ -582,7 +636,7 @@ export function Planner({
                 : tool
                   ? l("Click open space to place", "빈 공간을 클릭해 배치")
                   : l(
-                      "Select a room to reshape it. Click furniture or a station, then click its destination.",
+                      "Click a room to reshape it. Double-click to confirm. Click furniture, then click its destination.",
                       "방을 선택해 모양을 바꾸거나 가구와 시설을 클릭한 다음 옮길 위치를 클릭하세요.",
                     )
             }
@@ -654,13 +708,12 @@ export function Planner({
           {catalog.map((text, i) => (
             <button
               key={i}
-              disabled={busy || drawing}
+              disabled={busy}
               title={text}
               aria-label={text}
               className={cn(tool === -2 - i)}
               onClick={() => {
-                tabTo(0);
-                choose(-2 - i);
+                if (switchTool(-2 - i)) tabTo(0);
               }}
             >
               <Icon kind={-2 - i} turn={tool === -2 - i ? turn : 0} />
@@ -674,11 +727,10 @@ export function Planner({
           {[l("Rooms", "공간"), l("Floors", "층")].map((v, i) => (
             <button
               key={i}
-              disabled={busy || drawing}
+              disabled={busy}
               className={cn(i === tab)}
               onClick={() => {
-                choose();
-                tabTo(i);
+                if (switchTool()) tabTo(i);
               }}
             >
               {v}
@@ -867,7 +919,13 @@ export function Planner({
                   </button>
                 ))}
               </div>
-              <button onClick={() => finish(false)}>{l("Done", "완료")}</button>
+              <button
+                className="chosen"
+                title={trim}
+                onClick={() => finish(false)}
+              >
+                {l("Done", "완료")}
+              </button>
               {!fresh &&
                 tool !== 14 &&
                 checkpoint.current.draft.floors[page]?.tiles.includes(tool) && (

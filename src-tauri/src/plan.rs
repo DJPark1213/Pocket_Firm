@@ -80,19 +80,25 @@ fn valid(floors: &[Floor], mut available: HashSet<i64>) -> bool {
                 return false;
             }
             let cells = flood(m, m.iter().position(|x| *x == v).unwrap());
-            if v >= 20 {
+            if v != 14 {
                 let entrances: Vec<_> = cells
                     .iter()
                     .flat_map(|&j| {
-                        adjacent(j)
-                            .filter(|k| hall.contains(k))
-                            .map(move |k| (k, k as i32 - j as i32))
+                        adjacent(j).filter(|k| hall.contains(k)).map(move |k| {
+                            (
+                                k,
+                                k as i32 - j as i32,
+                                (k % 12 + j % 12) as i32,
+                                (k / 12 + j / 12) as i32,
+                            )
+                        })
                     })
                     .collect();
-                if !entrances
-                    .iter()
-                    .any(|(a, d)| entrances.iter().any(|(b, e)| a != b && d != e))
-                {
+                if !entrances.iter().any(|(a, d, x, y)| {
+                    entrances.iter().any(|(b, e, u, v)| {
+                        a != b && d != e && (x - u).pow(2) + (y - v).pow(2) >= 10
+                    })
+                }) {
                     return false;
                 }
             }

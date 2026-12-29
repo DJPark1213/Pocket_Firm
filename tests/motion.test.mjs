@@ -54,6 +54,17 @@ test("both doors reach the hallway and desk capacity scales with staffing", () =
     );
   const sparse = solve(0),
     busy = solve(20);
+  for (const id of [12, 13, 20, 21, 22, 23, 24]) {
+    const { doors } = busy.layouts[id];
+    assert.equal(doors.length, 2);
+    const center = ({ n, k }) => [
+      Math.floor((n % 24) / 2) + Math.floor((k % 24) / 2),
+      Math.floor(n / 48) + Math.floor(k / 48),
+    ];
+    const [[x, y], [u, v]] = doors.map(center);
+    assert.ok(Math.hypot(x - u, y - v) >= Math.sqrt(10), "door spacing " + id);
+    assert.notEqual(doors[0].d, doors[1].d);
+  }
   for (const id of [20, 21, 22, 23, 24]) {
     const room = busy.layouts[id];
     assert.equal(room.doors.length, 2);
@@ -66,4 +77,32 @@ test("both doors reach the hallway and desk capacity scales with staffing", () =
     }
   }
   assert.equal(busy.hits.filter((h) => h.person).length, 20);
+});
+
+test("executive desks maximize separation without cutting off the aisle", () => {
+  const canvas = {
+    getContext: () => new Proxy({}, { get: (o, k) => o[k] ?? (() => {}) }),
+  };
+  for (const [width, height] of [
+    [2, 2],
+    [4, 3],
+    [5, 3],
+    [7, 6],
+  ]) {
+    const plan = initialFloors([])[0];
+    plan.tiles.fill(-1);
+    for (let y = 12 - height; y < 12; y++)
+      for (let x = 12 - width; x < 12; x++) plan.tiles[y * 12 + x] = 14;
+    const { seats, paths } = paintOffice(canvas, 0, [], [], plan).layouts[14];
+    const [a, b] = seats;
+    assert.equal(
+      ((a % 24) - (b % 24)) ** 2 +
+        (Math.floor(a / 24) - Math.floor(b / 24)) ** 2,
+      // In the 4×4 subgrid the two L-shaped footprints at opposite corners split the aisle.
+      width === 2 && height === 2
+        ? 10
+        : (2 * width - 1) ** 2 + (2 * height - 1) ** 2,
+    );
+    assert.ok(paths.every((path) => path.length > 1));
+  }
 });
