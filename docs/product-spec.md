@@ -190,6 +190,10 @@ Automatically activate eligible, evidenced requests within policy. Route unusual
 
 ### M1 · Create and customize
 
+**Professional defaults.** Department and role are the only required inputs for specialization. Keep the existing hiring fields. Selecting a supported role automatically supplies a short, editable brief covering responsibilities, expected deliverables and what to escalate. A generic role can use the department alone. Keep these defaults local and deterministic. No extra setup step or inference call. In Advanced settings, show the effective brief and its source, allow individual changes and restore the role defaults. Keep mandatory policies outside this editor.
+
+For custom roles, look for a compatible reviewed template locally first. Combine only relevant defaults. If the match is ambiguous, retain the custom title and department context and offer suggestions without silently choosing a profession. Optional AI assistance for missing specialization requires the owner's approval before a call and an editable preview before applying it. A title alone never establishes leadership authority, tool access, company knowledge or verified competence.
+
 Create from an empty desk, hierarchy, vacancy, employee list or authorized conversation. Quick Create uses a profession preset, name, character, department, specialization, intelligence and personality defaults with zero inference. Advanced starts blank or from a preset. AI-assisted creation translates a description into an editable individual or team proposal with estimated usage. Preview aggregate headcount, costs, access and missing resources before batch creation.
 
 Keep identity, appearance, reporting, profession, specializations, responsibilities, personality, fixed model configuration, skills, knowledge, experience, authority, resources and performance independently editable. Model changes preserve identity and history. Offer reusable component presets and versioned blueprints. Show company and department defaults, blueprint settings, individual overrides and temporary assignment settings. Preview updates, preserve overrides, allow pinning, detaching and rollback. Configuration inheritance cannot grant authority.
@@ -229,6 +233,8 @@ Show recommendations and impact in Organization. Prefer deterministic checks, th
 ## Skills and experience
 
 ### K1 · Skills Library
+
+Maintain curated starter collections centrally. Recommend skills by department and role and associate them with the employee separately from the Rulebook. Reuse shared techniques across departments. Make relevant guidance available on demand under K2. Vanilla keeps the employee's responsibilities while skipping optional procedures. Hiring does not download or install skills or place every skill in the prompt. For a significant capability gap under K3, check the reviewed library first. Search external sources only through authorized access, then review provenance, compatibility, dependencies and risk before activation.
 
 Manage through Organization and employee profiles. Create, import, export, package, assign and version standard SKILL.md instructions with separate Pocket Firm metadata. Accept selected files and complete Codex or Claude directories. Preserve original snapshots, references, examples, templates, assets and scripts. Report missing resources, unsupported runtime behavior, tool requests, hooks, dependencies and conflicts before activation. Import is inert. Review executable changes under S3–S5. A declared tool permission is a request only.
 
@@ -355,6 +361,8 @@ Track planned, ready, active, submitted, verifying, accepted, revision required 
 
 ### E8 · Assignment distribution
 
+For designated leads, integrate guidance on when to work directly, split work, delegate, check results and escalate. Offer orchestration skills as needed. The lead proposes the division of work. The runtime checks reporting scope, grants, capacity, budgets, dependencies and independent review requirements before changing assignments. Keep simple work with one employee when coordination adds no value. Renaming a role to Team Lead cannot create delegation rights.
+
 Filter centrally by qualification, clearance, sector, separation of duties, tools, environment and eligible access. Activate required grants before use. Rank eligible candidates using configurable expertise, continuity, availability, cost, independence, professional style and development preferences. Apply manager-defined routine policies without model calls. Managers decide meaningful trade-offs including whether parallelism justifies coordination costs.
 
 Assign one accountable employee per task with optional contributors, verifiers and approvers. Allow concerns, clarification and reassignment suggestions. Enable optional event-driven self-selection on an eligible task board. Claim routine work once under policy and require managerial confirmation for consequential assignments. No continuous polling.
@@ -458,6 +466,8 @@ For pooled credits, provide independent model eligibility controls before dispat
 Use one company spending pool with optional department, project, employee and assignment ceilings and an owner-controlled reserve. Recharging never increases spending authority. Distinguish purchases, fees, available credit, reserved usage and actual consumption.
 
 ### R2 · Bounded execution and parallel sessions
+
+Use one shared execution harness with configurable strategies and specialized extensions. Resolve the effective role brief, authorized task context and relevant optional skills for each session. Keep professional guidance separate from instructions in imported material. Record the versions used so a later edit does not silently change an active session. All strategies use the same budget, permission, cancellation, evidence and verification checks. A role may change the expected output without changing the underlying model.
 
 A registered employee persists across temporary task sessions. Allow multiple visible parallel sessions under the same identity, fixed model, authority and aggregate limits. Link each to an objective, workspace, spend and outcome. A local scheduler coordinates dependencies and exclusive resources. No hidden or temporary subagents. Another session of the same employee cannot supply independent acceptance. Seek help from existing staff, reassign or request a hire if needed.
 

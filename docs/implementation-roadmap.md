@@ -64,6 +64,19 @@ For each change, identify the relevant trust boundaries in the flow diagram. Rep
 
 milestone1–milestone5 form the first usable release. milestone6–milestone11 extend it. One milestone is accepted out of five for the MVP and eleven overall. [milestone2.1 through 2.2.1](milestone2-review.md) cover runtime storage, provider settings and local owner login. The adaptive company overview and 20 department themes are approved. The internal connector contract and manual key checks shipped in 2.3.1. The internal OpenRouter connector passed controlled tests in 2.3.2. Five direct text adapters passed controlled checks in 2.3.3. Employee selection, connection gates, red dots and model maximum handling passed controlled checks in 2.3.4. See [the readiness refinement](reviews/2.3.4-readiness.md). The [2.3.5 accounting review](reviews/2.3.5.md) passed controlled reservation, failure and recovery checks. Next is **milestone2.3.6**, integrated controlled execution. Live provider authentication is unverified. The guided office tour and Settings replay (U1, AC031) remain open for a later milestone2 increment once the controls they explain are available. Rulebook and Security controls will ship alongside their planned functionality. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
 
+## Employee specialization within existing milestones
+
+Planned work under [M1](product-spec.md#m1--create-and-customize), K1–K3, E8 and R2. Keep the current delivery order. No separate hiring wizard, specialization milestone or prerequisite before 2.3.6. Implement each part when its owning feature is built. See AC082–AC087 in the [review register](acceptance-register.csv).
+
+| Existing work | What to implement and demonstrate |
+|---|---|
+| milestone2 · Controlled execution and report generation | When assembling requests, carry the saved department and role into the shared runtime. Resolve built-in guidance only for supported roles in the workflow. With the same model and supplier files, have Procurement prepare a comparison and QA check the evidence and missing terms. Inspect outgoing controlled requests separately from evaluating actual model quality. No per-hire inference. |
+| milestone3 · Company knowledge | Supply authorized project evidence with source references. Show that a new employee identifies missing company information and cannot infer access from a title. |
+| milestone4 · Parallel work and verification | Use one harness for producing and reviewing work. Test independent review, isolation and unchanged budgets and permissions across strategies. |
+| milestone6 · Employee customization and skills | Deliver Advanced overrides and reset, local custom-role matching, approved optional generation and reviewed starter collections. Compare guidance against Vanilla on representative tasks when introducing or materially revising a template. Record quality, revisions, latency and cost. Avoid a benchmark on every hire. |
+| milestone7 · Project leadership | Add lead guidance and optional orchestration skills to managed assignments. Demonstrate a direct task, an authorized split and a denied delegation. Enforce authority in the runtime. |
+| milestones8–9 · Learning and integrations | Apply the existing significance filter to capability gaps. Reuse internal skills first. With authorized external access, propose and inspect candidates before activation. Preserve qualifications and permissions separately. |
+
 ## First usable release
 
 ### milestone1 · Inspect the office before expanding it
