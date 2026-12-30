@@ -70,7 +70,7 @@ impl Connector for Direct<'_> {
             streaming: true,
             json: false,
             efforts: &[],
-            max_output: 16384,
+            max_output: completion::output_maximum(self.db, self.profile),
         }
     }
     fn send(&self, r: &Request<'_>, delta: &mut dyn FnMut(&str)) -> Result<Response, Failure> {
@@ -86,7 +86,7 @@ impl Connector for Direct<'_> {
             Provider::OpenAI | Provider::Meta => "max_completion_tokens",
             _ => "max_tokens",
         };
-        body[limit] = json!(r.max_output);
+        body[limit] = json!(self.capabilities().max_output.ok_or(Failure::Unsupported)?);
         if p == Provider::OpenAI {
             body["store"] = json!(false);
         }

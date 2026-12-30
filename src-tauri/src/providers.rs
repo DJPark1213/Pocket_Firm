@@ -149,6 +149,7 @@ fn list(db: &Connection) -> Result<Value> {
         let mut catalog = Vec::new();
         let mut prices = serde_json::Map::new();
         let mut retired = Vec::new();
+        let mut limits=serde_json::Map::new();
         for entry in &entries {
             if let Some(id) = entry.as_str().or_else(|| entry["id"].as_str()) {
                 if model_status::deprecated(p, id) || model_status::flagged(entry) {
@@ -160,11 +161,12 @@ fn list(db: &Connection) -> Result<Value> {
                 catalog.push(model);
             } else if let Some(model) = entry["id"].as_str() {
                 catalog.push(model);
+                if let Some(n)=entry["maxOutput"].as_u64(){limits.insert(model.to_owned(),json!(n));}
                 prices.insert(model.to_owned(), entry["rates"].clone());
             }
         }
         let unsupported: Vec<_> = catalog.iter().filter(|id|!employee::supported(p,id)).collect();
-        rows.push(json!({"provider":name,"unsupported":unsupported,"health":health,"checked":checked,"models":catalog,"prices":prices,"retired":retired,"employees":employees,"assignments":assignments}));
+        rows.push(json!({"provider":name,"limits":limits,"unsupported":unsupported,"health":health,"checked":checked,"models":catalog,"prices":prices,"retired":retired,"employees":employees,"assignments":assignments}));
     }
     let default=db.query_row("SELECT c.provider,f.model FROM runtime_settings s JOIN model_profiles f ON f.id=s.default_profile JOIN provider_connections c ON c.id=f.connection_id",[],|r|Ok(json!({"provider":r.get::<_,String>(0)?,"model":r.get::<_,String>(1)?}))).optional().map_err(storage)?;
     Ok(json!({"connections":rows,"defaultModel":default}))
@@ -258,6 +260,7 @@ fn metadata(
     };
     let mut retired = std::collections::HashSet::new();
     let mut prices = std::collections::HashMap::new();
+    let mut limits = std::collections::HashMap::new();
     let mut models: Vec<_> = data[collection]
         .as_array()
         .ok_or("response")?
@@ -266,6 +269,15 @@ fn metadata(
             let id = m[field].as_str()?;
             if model_status::flagged(m) {
                 retired.insert(id.strip_prefix("models/").unwrap_or(id));
+            }
+            let output=match p {
+                Provider::Google=>&m["outputTokenLimit"],
+                Provider::Anthropic=>&m["max_tokens"],
+                Provider::OpenRouter=>&m["top_provider"]["max_completion_tokens"],
+                _=>&m["max_output_tokens"],
+            };
+            if let Some(limit)=output.as_u64().and_then(|n|u32::try_from(n).ok()).filter(|n|*n>0){
+                limits.insert(id.strip_prefix("models/").unwrap_or(id),limit);
             }
             if p == Provider::OpenRouter {
                 let rate = |field: &str| {
@@ -303,6 +315,9 @@ fn metadata(
             if retired.contains(id.as_str()) {
                 json!({"id":id,"deprecated":true})
             } else {
+                if let Some(limit)=limits.get(id.as_str()){
+                    return json!({"id":id,"maxOutput":limit,"rates":prices.get(id.as_str())});
+                }
                 match prices.get(id.as_str()) {
                     Some(rates) => json!({"id":id,"rates":rates}),
                     None => Value::String(id),

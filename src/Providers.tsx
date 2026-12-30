@@ -20,6 +20,7 @@ type Rates = {
   request: number | null;
 };
 type Connection = {
+  limits?: Record<string, number>;
   unsupported?: string[];
   retired?: string[];
   prices?: Record<string, Rates>;
@@ -66,7 +67,13 @@ const families = [
     color: "#914d99",
   },
 ] as const;
-export default function Providers({ ko }: { ko: boolean }) {
+export default function Providers({
+  ko,
+  onChange,
+}: {
+  ko: boolean;
+  onChange?: () => void;
+}) {
   const l = (en: string, kr: string) => (ko ? kr : en);
   const [data, load] = useState<Data>();
   const [edit, show] = useState<Provider>();
@@ -150,6 +157,7 @@ export default function Providers({ ko }: { ko: boolean }) {
         load(await call({ kind: "list" }).catch(() => undefined));
     } finally {
       working(false);
+      onChange?.();
     }
   }
   const price = modelPrice(data, ko);
@@ -781,7 +789,7 @@ function ModelPicker({
   );
 }
 
-export type EmployeeAssignment = Choice & { maxOutput: number | null };
+export type EmployeeAssignment = Choice & { connected: boolean };
 
 export function EmployeeModel({
   ko,
@@ -798,7 +806,7 @@ export function EmployeeModel({
   const [data, setData] = useState<Data>();
   const [failed, setFailed] = useState(false);
   const [override, setOverride] = useState<string>();
-  const [limit, setLimit] = useState(String(saved?.maxOutput ?? ""));
+
   useEffect(() => {
     let live = true;
     if (!readOnly || saved)
@@ -823,15 +831,27 @@ export function EmployeeModel({
   const unavailable = !!original && index < 0;
   const choice = override ?? (index < 0 ? "none" : String(index));
   const chosen = eligible[Number(choice)];
-  const unchanged =
-    editing &&
-    override === undefined &&
-    limit === String(saved?.maxOutput ?? "");
+  const unchanged = editing && override === undefined;
   const value = unchanged
     ? undefined
     : chosen
-      ? { mode: "fixed", ...chosen, maxOutput: limit ? Number(limit) : null }
+      ? { mode: "fixed", ...chosen }
       : { mode: "none" };
+  const maximum =
+    chosen &&
+    data?.connections.find((c) => c.provider === chosen.provider)?.limits?.[
+      chosen.model
+    ];
+  const output = maximum
+    ? l("Model maximum per request", "요청당 모델 최대 출력") +
+      " · " +
+      maximum.toLocaleString() +
+      " " +
+      l("tokens", "토큰")
+    : l(
+        "Model maximum per request · limit unverified",
+        "요청당 모델 최대 출력 · 한도 미확인",
+      );
   const title = l("AI model", "AI 모델");
   const display = original
     ? names[original.provider] + " · " + original.model
@@ -845,12 +865,15 @@ export function EmployeeModel({
       <article className="employeeModel">
         <b>{title}</b>
         <p>{display}</p>
-        {saved?.maxOutput != null && (
-          <small>
-            {l("Output limit", "출력 한도")} · {saved.maxOutput}{" "}
-            {l("tokens", "토큰")}
+        {!saved && (
+          <small role="alert">
+            {l(
+              "AI not connected. Edit this employee to assign a model.",
+              "AI 미연결. 직원 수정에서 모델을 지정하세요.",
+            )}
           </small>
         )}
+        {chosen && <small>{output}</small>}
         {failed ? (
           <small>{l("Connection status unknown", "연결 상태 확인 불가")}</small>
         ) : (
@@ -921,25 +944,8 @@ export function EmployeeModel({
           )}
           {chosen && (
             <details>
-              <summary>{l("Advanced settings", "고급 설정")}</summary>
-              <label>
-                {l("Output token limit", "출력 토큰 한도")}
-                <input
-                  type="number"
-                  min="1"
-                  max="16384"
-                  step="1"
-                  placeholder={l("Use task limit", "작업 한도 사용")}
-                  value={limit}
-                  onChange={(e) => setLimit(e.target.value)}
-                />
-              </label>
-              <small>
-                {l(
-                  "1–16,384 tokens · applies to new sessions only.",
-                  "1~16,384 토큰 · 새 세션부터 적용됩니다.",
-                )}
-              </small>
+              <summary>{l("Model capabilities", "모델 기능")}</summary>
+              <small>{output}</small>
               <small>
                 {l(
                   "Text only. Reasoning effort, sampling, context and tools are unavailable.",

@@ -441,6 +441,10 @@ Use model APIs only for employee intelligence. Preserve personal subscriptions f
 
 Share authorized provider connections through the Vault. Isolate employee and assignment contexts, workspaces and grants. Discover and verify capabilities including tool mediation, input formats, structured responses, usage visibility, cancellation and limits. Restrict unverified capabilities. Show connection health, test results and affected assignments on disconnect.
 
+An employee can be hired without a model. Show a red dot and notify the owner directly through Alerts whenever the employee has no usable connection. Block assignment creation and direct messages until a model is connected. Keep earlier conversations readable. On disconnection retain the fixed model, pause dependent work and require explicit resumption. Never substitute another model or deliver a previously blocked message automatically.
+
+Employee generation uses the model's maximum output per request. Verify the ceiling from model metadata before dispatch. The model may finish early. Budget, permission and context checks remain independent. If a maximum cannot be confirmed, block inference until it can be resolved. This policy does not change background memory budgets.
+
 Recommend presets at creation. Only the owner sets or changes the employee's one fixed model and fixed reasoning effort. Show unsupported controls explicitly. Expose supported advanced sampling, context, output, tool and format settings. No adaptive employee routing, specialist model calls or automatic upgrades. Reassess capabilities after owner-approved changes. Offer budgeted, isolated comparisons on equivalent assignments with quality, elapsed time, cost, retries and verified outcomes. Use observed performance for recommendations only.
 
 #### Provider access and billing

@@ -23,11 +23,21 @@ export default function Assignments({ office }: { office: Office }) {
   const l = (en: string, kr: string) => (ko ? kr : en);
   const [items, setItems] = useState<Assignment[]>([]);
   const [employee, choose] = useState("");
+  const blocked =
+    !!employee &&
+    !office.people.find((p) => p.id === Number(employee))?.assignment
+      ?.connected;
   const [objective, write] = useState("");
   const [busy, setBusy] = useState(true);
+  const [lost, setLost] = useState(false);
   const [error, fail] = useState(false);
   const [archive, showArchive] = useState(false);
   const states: Record<string, string> = {
+    waiting: l("Waiting", "대기 중"),
+    connection_lost: l(
+      "AI disconnected · work paused",
+      "AI 연결 끊김 · 작업 일시 중지",
+    ),
     draft: l("Draft", "초안"),
     archived: l("Archived", "보관됨"),
     interrupted: l("Interrupted", "중단됨"),
@@ -58,8 +68,9 @@ export default function Assignments({ office }: { office: Office }) {
         write("");
         showArchive(false);
       }
-    } catch {
-      fail(true);
+    } catch (e) {
+      if (e === "notConnected") setLost(true);
+      else fail(true);
     } finally {
       setBusy(false);
     }
@@ -79,6 +90,7 @@ export default function Assignments({ office }: { office: Office }) {
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (blocked) return;
             void update({
               kind: "draft",
               employee: Number(employee),
@@ -92,17 +104,31 @@ export default function Assignments({ office }: { office: Office }) {
               required
               disabled={busy}
               value={employee}
-              onChange={(e) => choose(e.target.value)}
+              onChange={(e) => {
+                setLost(false);
+                choose(e.target.value);
+              }}
             >
               <option value="">{l("Choose an employee", "직원 선택")}</option>
               {office.people.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name} · {office.teams.find((t) => t.id === p.team)?.name} ·{" "}
                   {l("Desk", "좌석")} {p.seat + 1}
+                  {!p.assignment?.connected &&
+                    l(" · AI not connected", " · AI 미연결")}
                 </option>
               ))}
             </select>
           </label>
+          {(blocked || lost) && (
+            <p role="alert">
+              <i className="aiOffline" />
+              {l(
+                "AI not connected. Connect a model in Edit employee or choose another employee.",
+                "AI 미연결. 직원 수정에서 모델을 연결하거나 다른 직원을 선택하세요.",
+              )}
+            </p>
+          )}
           <label>
             {l("Objective", "목표")}
             <textarea
@@ -116,7 +142,7 @@ export default function Assignments({ office }: { office: Office }) {
           </label>
           <button
             className="wide primary"
-            disabled={busy || !employee || !objective.trim()}
+            disabled={blocked || lost || busy || !employee || !objective.trim()}
           >
             {l("Save draft", "초안 저장")}
           </button>

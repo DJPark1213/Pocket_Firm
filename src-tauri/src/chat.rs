@@ -62,6 +62,9 @@ pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str>
             {
                 return Err("invalid");
             }
+            if let Some(id)=recipient.strip_prefix("person:"){
+                crate::providers::employee::require_connection(&tx,id.parse().map_err(|_|"invalid")?)?;
+            }
             tx.execute(
                 "INSERT INTO message(recipient,body) VALUES(?,?)",
                 params![recipient, body.trim()],
@@ -138,7 +141,8 @@ mod tests {
             body: "Archived".into(),
             files: vec![],
         };
-        run(&mut db, send()).unwrap();
+        assert_eq!(run(&mut db,send()),Err("notConnected"));
+        db.execute("INSERT INTO message(recipient,body) VALUES('person:1','Archived')",[]).unwrap();
         store::run(
             &mut db,
             Action::Meet {

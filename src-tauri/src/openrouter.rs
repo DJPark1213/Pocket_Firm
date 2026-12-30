@@ -10,6 +10,7 @@ type Post = fn(&str, &[u8], &Request<'_>) -> Reply;
 pub(crate) struct Gateway<'a> {
     profile: Profile<'a>,
     upstream: &'a str,
+    maximum: Option<u32>,
     key: String,
     post: Post,
 }
@@ -52,6 +53,7 @@ pub(crate) fn connect<'a>(
     Ok(Gateway {
         profile,
         upstream,
+        maximum: super::completion::output_maximum(db, profile),
         key,
         post: super::platform::chat,
     })
@@ -91,19 +93,20 @@ impl Connector for Gateway<'_> {
             streaming: true,
             json: false,
             efforts: &[],
-            max_output: 16384,
+            max_output: self.maximum,
         }
     }
     fn send(&self, r: &Request<'_>, delta: &mut dyn FnMut(&str)) -> Result<Response, Failure> {
         if r.profile != self.profile {
             return Err(Failure::ProfileMismatch);
         }
+        let maximum = self.maximum.ok_or(Failure::Unsupported)?;
         let messages = messages(r);
         let body = json!({
             "model": self.profile.model,
             "messages": messages,
             "stream": r.stream,
-            "max_tokens": r.max_output,
+            "max_tokens": maximum,
             "provider": {
                 "only": [self.upstream],
                 "allow_fallbacks": false,
@@ -139,6 +142,7 @@ mod tests {
                 effort: None,
             },
             upstream: "supplier",
+            maximum: Some(32),
             key: "synthetic-only".into(),
             post,
         }
@@ -154,7 +158,6 @@ mod tests {
                 role: Role::User,
                 text: "hello",
             }],
-            max_output: 32,
             format: Format::Text,
             stream: true,
             deadline: Instant::now() + Duration::from_secs(10),

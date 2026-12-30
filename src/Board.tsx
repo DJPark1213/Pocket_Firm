@@ -227,12 +227,19 @@ export default function Board({
               }
             }}
             className={p ? "sprite" : "sign"}
-            title={label}
+            title={
+              p && "id" in p && !p.assignment?.connected
+                ? label + (ko ? " · AI 미연결" : " · AI not connected")
+                : label
+            }
             aria-label={label}
             aria-pressed={p && "id" in p ? p.id === selected : undefined}
             style={{ left: h.x / 10 + "%", top: h.y / 5.9 + "%" }}
             onClick={() => go(h)}
           >
+            {p && "id" in p && !p.assignment?.connected && (
+              <i className="aiOffline" aria-hidden="true" />
+            )}
             {p ? (
               <span hidden={"id" in p}>
                 {label}

@@ -463,3 +463,30 @@ aside button.fire:hover {
   background: #92233b;
   color: white;
 }
+
+.aiOffline {
+  display: inline-block;
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #ed3b52;
+  box-shadow:
+    0 0 0 1.5px #fff3eb,
+    0 0 0 2.5px #522338;
+  margin: 0 8px 1px 3px;
+}
+.iso .sprite .aiOffline {
+  position: absolute;
+  top: 0;
+  right: 0;
+  margin: 0;
+  pointer-events: none;
+  width: clamp(6px, 0.72cqw, 11px);
+  height: clamp(6px, 0.72cqw, 11px);
+}
+.aiWarning {
+  font-size: 13px;
+  padding: 4px 6px 8px;
+  line-height: 1.45;
+}

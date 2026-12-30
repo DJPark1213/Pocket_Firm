@@ -61,6 +61,7 @@ pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str>
             if text.is_empty() || text.contains('\0') || text.chars().count() > 2000 {
                 return Err("objective");
             }
+            crate::providers::employee::require_connection(&tx,employee)?;
             if tx.execute("INSERT INTO assignments(employee_id,objective) SELECT id,? FROM employee WHERE id=? AND retired=0",params![text,employee]).map_err(storage)?!=1{return Err("employee");}
             (tx.last_insert_rowid(), "draft")
         }

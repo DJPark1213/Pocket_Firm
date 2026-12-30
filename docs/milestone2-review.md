@@ -113,3 +113,7 @@ UNTESTED   Windows vault with real keys, live service behavior and billing
 The owner can accept the company suggestion at hire, pick a fixed provider and model, or choose None. Editing an employee leaves the assignment alone unless explicitly changed. New sessions copy the employee output limit. A disconnected profile stays visible until the owner reconnects or replaces it. Reasoning effort, sampling, context controls and tools remain unavailable under the current text contract.
 
 [Function inventory, data transformations, test commands and security evidence](reviews/2.3.4.md). Fourteen focused Rust checks and one headless UI check passed. The Windows release build succeeded. Desktop owner review remains open.
+
+### 2.3.4 refinement · Connection required
+
+[Readiness, model maximum and migration evidence](reviews/2.3.4-readiness.md) supersedes the editable token cap described above. Schema 12 retains old session snapshots. The debug build passed compilation. Native desktop review and live execution remain open.

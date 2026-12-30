@@ -79,6 +79,12 @@ export function DepartmentPanel({
             <button key={p.id} className="row" onClick={() => inspect(p)}>
               <Portrait look={p.look} theme={room.theme} />
               <span>
+                {!p.assignment?.connected && (
+                  <i
+                    className="aiOffline"
+                    title={l("AI not connected", "AI 미연결")}
+                  />
+                )}
                 {p.name}
                 <small>
                   {roleLabel(p.role, ko)} ·{" "}

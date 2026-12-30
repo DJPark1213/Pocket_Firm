@@ -68,6 +68,8 @@ export function useChat(office?: Office) {
     };
   }, [version]);
   function channel(to: string, personal = false) {
+    const employee = office?.people.find((p) => "person:" + p.id === to);
+    const blocked = !!employee && !employee.assignment?.connected;
     const key = personal ? "sidebar:" + to : to;
     const draft = drafts[key] ?? { body: "", files: [] };
     const error = errors[key] || (!personal ? historyError : "");
@@ -94,7 +96,8 @@ export function useChat(office?: Office) {
       change({ files: list });
     }
     async function send() {
-      if (saving || (!draft.body.trim() && !draft.files.length)) return false;
+      if (blocked || saving || (!draft.body.trim() && !draft.files.length))
+        return false;
       save(true);
       warn("");
       try {
@@ -109,12 +112,17 @@ export function useChat(office?: Office) {
         change({ body: "", files: [] });
         refresh((n) => n + 1);
         return true;
-      } catch {
+      } catch (err) {
         warn(
-          l(
-            "Could not save locally. Your draft is still here.",
-            "저장 실패. 입력 내용을 유지했습니다.",
-          ),
+          err === "notConnected"
+            ? l(
+                "AI not connected. Reconnect before sending.",
+                "AI 미연결. 연결 후 전송하세요.",
+              )
+            : l(
+                "Could not save locally. Your draft is still here.",
+                "저장 실패. 입력 내용을 유지했습니다.",
+              ),
         );
         return false;
       } finally {
@@ -124,6 +132,7 @@ export function useChat(office?: Office) {
     return {
       to,
       personal,
+      blocked,
       names,
       former,
       version,
@@ -254,6 +263,7 @@ export function Composer({
       </div>
     );
   const locked = saving || waiting || recording;
+  const blocked = chat.blocked;
   async function submit() {
     if (!locked && (await send()) && alive.current && current.current === to) {
       thread?.(to);
@@ -335,6 +345,15 @@ export function Composer({
           </button>
         </footer>
       </dialog>
+      {blocked && (
+        <div className="aiWarning" role="alert">
+          <i className="aiOffline" />
+          {l(
+            "AI not connected. Connect a model in Edit employee before sending.",
+            "AI 미연결. 직원 수정에서 모델을 연결한 후 전송하세요.",
+          )}
+        </div>
+      )}
       <div className="composeRow">
         {!chat.personal && (
           <select
@@ -353,7 +372,7 @@ export function Composer({
           </select>
         )}
         <button
-          disabled={locked}
+          disabled={blocked || locked}
           title={l(
             "Attach local files · 10 MiB total",
             "파일 첨부 · 총 10 MiB",
@@ -374,7 +393,7 @@ export function Composer({
               : l("Shared message", "공용 메시지")
           }
           maxLength={8000}
-          disabled={saving}
+          disabled={blocked || saving}
           placeholder={l("Write a message…", "메시지 작성…")}
           value={draft.body}
           onChange={(e) => change({ body: e.target.value })}
@@ -390,7 +409,12 @@ export function Composer({
           }}
         />
         <button
-          disabled={saving || waiting || (chat.capturing && !recording)}
+          disabled={
+            (blocked && !recording) ||
+            saving ||
+            waiting ||
+            (chat.capturing && !recording)
+          }
           className={recording ? "recording" : ""}
           onClick={voice}
         >
@@ -407,7 +431,7 @@ export function Composer({
           </svg>
           {recording ? l("Stop", "중지") : l("Voice", "음성")}
         </button>
-        <button className="send" disabled={locked} onClick={submit}>
+        <button className="send" disabled={blocked || locked} onClick={submit}>
           {chat.personal ? l("Send", "보내기") : l("Enter", "입력") + " ↵"}
         </button>
       </div>

@@ -85,10 +85,10 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
     let mut db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 11 {
+    if version > 12 {
         return Err(rusqlite::Error::InvalidQuery);
     }
-    if version < 11 {
+    if version < 12 {
         if existing {
             let mut backup =
                 path.with_extension(format!("before-layout-{}.db", std::process::id()));
@@ -152,7 +152,11 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
         if version < 10 {
             tx.execute_batch(include_str!("providers.sql"))?;
         }
-        tx.execute_batch(include_str!("employee_models.sql"))?;
+        if version < 11 {
+            tx.execute_batch(include_str!("employee_models.sql"))?;
+        }
+        // Preserve prior session snapshots. New runs use model metadata.
+        tx.execute_batch(include_str!("readiness.sql"))?;
         if furnished && version == 0 {
             for (slot, (name, theme)) in [
                 ("Engineering", 1),

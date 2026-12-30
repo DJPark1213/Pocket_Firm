@@ -157,3 +157,14 @@ pub(super) fn path(p: super::Provider) -> Result<&'static str, Failure> {
         Typesafe => Err(Failure::Unsupported),
     }
 }
+
+// A context window and an output maximum are different quantities.
+pub(super) fn output_maximum(db: &rusqlite::Connection, profile: Profile<'_>) -> Option<u32> {
+    let Backend::Hosted(p) = profile.backend else {
+        return None;
+    };
+    db.query_row("SELECT json_extract(j.value,'$.maxOutput') FROM provider_connections c,json_each(c.catalog) j
+        WHERE c.id=? AND c.provider=? AND c.enabled=1 AND c.health='verified'
+        AND CASE WHEN j.type='object' THEN json_extract(j.value,'$.id') END=?",
+        (profile.connection_id,p.name(),profile.model),|r|r.get::<_,u32>(0)).ok().filter(|n|*n>0)
+}

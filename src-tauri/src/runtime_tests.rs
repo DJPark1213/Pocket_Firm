@@ -50,14 +50,21 @@ fn migrate_v8_and_restart() {
         8
     );
     drop(copy);
-    let draft = run(
-        &mut db,
-        Request::Draft {
-            employee: 42,
-            objective: "  Compare two quotes ".into(),
-        },
+    assert_eq!(
+        run(
+            &mut db,
+            Request::Draft {
+                employee: 42,
+                objective: "Compare two quotes".into()
+            }
+        ),
+        Err("notConnected")
+    );
+    db.execute_batch(
+        "INSERT INTO assignments(employee_id,objective) VALUES(42,'Compare two quotes')",
     )
     .unwrap();
+    let draft = run(&mut db, Request::List).unwrap();
     assert_eq!(draft[0]["objective"], "Compare two quotes");
     drop(db);
     let mut db = store::open(&path).unwrap();
@@ -67,7 +74,7 @@ fn migrate_v8_and_restart() {
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        11
+        12
     );
     assert_eq!(std::fs::read_dir(&root).unwrap().count(), 2);
     drop(db);
@@ -96,14 +103,17 @@ fn draft_boundaries_and_atomic_events() {
         .is_err());
     }
     assert!(serde_json::from_str::<Request>(r#"{"kind":"execute"}"#).is_err());
-    run(
-        &mut db,
-        Request::Draft {
-            employee: 42,
-            objective: "Test".into(),
-        },
-    )
-    .unwrap();
+    assert_eq!(
+        run(
+            &mut db,
+            Request::Draft {
+                employee: 42,
+                objective: "Test".into()
+            }
+        ),
+        Err("notConnected")
+    );
+    db.execute_batch("INSERT INTO assignments(employee_id,objective) VALUES(42,'Test'); INSERT INTO execution_events(assignment_id,kind) VALUES(1,'draft');").unwrap();
     db.execute_batch("UPDATE employee SET retired=1; CREATE TRIGGER fail_event BEFORE INSERT ON execution_events BEGIN SELECT RAISE(ABORT,'test'); END;").unwrap();
     assert_eq!(run(&mut db, Request::Archive { id: 1 }), Err("storage"));
     db.execute_batch("DROP TRIGGER fail_event;").unwrap();

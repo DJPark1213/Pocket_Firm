@@ -194,8 +194,8 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
   const message =
     error === "model"
       ? l(
-          "Check the model connection and output limit, or choose None.",
-          "모델 연결과 출력 한도를 확인하거나 없음을 선택하세요.",
+          "Check the model connection or choose None.",
+          "모델 연결을 확인하거나 없음을 선택하세요.",
         )
       : error === "full"
         ? l("Department full · 32 seats", "정원 마감 · 32석")
@@ -232,6 +232,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
       </main>
     );
   const { teams, people, language, name } = data;
+  const disconnected = people.filter((p) => !p.assignment?.connected);
   const room = teams.find((d) => d.id === roomId);
   const editing = panel === "edit";
   const targetTeam = editing
@@ -496,6 +497,12 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
           aria-label={titles.alerts}
           onClick={() => open("alerts")}
         >
+          {disconnected.length > 0 && (
+            <i
+              className="aiOffline"
+              title={l("AI not connected", "AI 미연결")}
+            />
+          )}
           <svg
             width="19"
             height="19"
@@ -666,7 +673,39 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
             {panel === "history" && <History chat={chat} thread={thread} />}
             {panel === "alerts" && (
               <>
-                <p>{l("No local alerts.", "알림이 없습니다.")}</p>
+                {!disconnected.length ? (
+                  <p>{l("No local alerts.", "알림이 없습니다.")}</p>
+                ) : (
+                  <>
+                    <p role="alert">
+                      {l(
+                        "AI not connected. Connect a model before messaging or assigning work.",
+                        "AI 미연결. 메시지 전송 및 업무 배정 전에 모델을 연결하세요.",
+                      )}
+                    </p>
+                    {disconnected.map((p) => (
+                      <button
+                        key={p.id}
+                        className="row"
+                        onClick={() => {
+                          setLook(p.look);
+                          open("edit", p);
+                        }}
+                      >
+                        <i className="aiOffline" />
+                        {p.name} · {teamName(p.team)} · {l("Edit", "수정")}
+                      </button>
+                    ))}
+                    <button
+                      onClick={() => {
+                        open("Administration");
+                        setTab(1);
+                      }}
+                    >
+                      {l("AI providers", "AI 제공자")}
+                    </button>
+                  </>
+                )}
                 <button onClick={() => open("Review")}>{titles.Review}</button>
               </>
             )}
@@ -754,7 +793,10 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                   <details key={text} open={!i}>
                     <summary>{text}</summary>
                     {tab === 1 && i === 0 ? (
-                      <Providers ko={ko} />
+                      <Providers
+                        ko={ko}
+                        onChange={() => void save({ kind: "load" })}
+                      />
                     ) : (
                       <p>
                         {tab === 2 && i === 0
@@ -966,6 +1008,12 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                     theme={teams.find((t) => t.id === selected.team)?.theme}
                   />
                   <span>
+                    {!selected.assignment?.connected && (
+                      <small role="status">
+                        <i className="aiOffline" />
+                        {l("AI not connected", "AI 미연결")}
+                      </small>
+                    )}
                     {roleLabel(selected.role, ko)}
                     <small>
                       {teamName(selected.team)} · {caption(selected)}

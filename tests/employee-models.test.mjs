@@ -60,7 +60,7 @@ async function mount(browser, props, settings = false) {
   return page;
 }
 
-test("employee model defaults, override, cap, explicit clear and disconnected edit", async () => {
+test("employee model defaults, override, model maximum, explicit clear and disconnected edit", async () => {
   const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
   const browser = await chromium.launch({
     headless: true,
@@ -73,7 +73,6 @@ test("employee model defaults, override, cap, explicit clear and disconnected ed
     assert.deepEqual(await selection(), {
       mode: "fixed",
       ...primary,
-      maxOutput: null,
     });
     await p.locator(".modelPicker summary").click();
     assert.equal(await p.locator(".modelMenu button").count(), 3);
@@ -83,21 +82,18 @@ test("employee model defaults, override, cap, explicit clear and disconnected ed
       .filter({ hasText: "vendor/beta" })
       .click();
     assert.match(await p.innerText(".modelPicker summary"), /0\.50/);
-    await p.getByText("Advanced settings").click();
-    const limit = p.getByLabel("Output token limit");
-    await limit.fill("16385");
-    assert.equal(await limit.evaluate((e) => e.validity.valid), false);
-    await limit.fill("512");
+    await p.getByText("Model capabilities").click();
+    await p.getByText(/Model maximum per request/).waitFor();
+    assert.equal(await p.locator("input[type=number]").count(), 0);
     assert.deepEqual(await selection(), {
       mode: "fixed",
       provider: "openrouter",
       model: "vendor/beta",
-      maxOutput: 512,
     });
     await p.locator(".modelPicker summary").click();
     await p.locator(".modelMenu button").first().click();
     assert.deepEqual(await selection(), { mode: "none" });
-    const saved = { provider: "anthropic", model: "offline", maxOutput: 32 };
+    const saved = { provider: "anthropic", model: "offline", connected: false };
     const edit = await mount(browser, { editing: true, saved, ko: false });
     await edit.getByText(/Saved model kept/).waitFor();
     assert.equal(await edit.locator("[name=assignment]").count(), 0);
@@ -114,12 +110,73 @@ test("employee model defaults, override, cap, explicit clear and disconnected ed
       readOnly: true,
     });
     await profile.getByText(/사용 불가/).waitFor();
-    assert.match(await profile.innerText("article"), /32/);
+    assert.match(await profile.innerText("article"), /offline/);
     const settings = await mount(browser, {}, true);
     await settings.locator(".modelPicker summary").click();
     await settings.getByLabel("Connection type").selectOption("direct");
     assert.equal(await settings.locator(".modelMenu button").count(), 2);
     assert.match(await settings.innerText(".modelMenu"), /alpha/);
+  } finally {
+    await browser.close();
+  }
+});
+
+test("connection indicators, direct chat and assignment gate", async () => {
+  const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: existsSync(edge) ? edge : undefined,
+  });
+  try {
+    const p = await browser.newPage();
+    p.setDefaultTimeout(3500);
+    await p.setContent("<main></main>");
+    const bundle = await build({
+      stdin: {
+        contents: `
+      import {createRoot} from 'react-dom/client';
+      import {useChat,Composer} from './src/Chat';
+      import Board from './src/Board';
+      import Assignments from './src/Assignments';
+      import './src/office.css';
+      window.__TAURI_INTERNALS__={invoke:async()=>[]};
+      const office={teams:[{id:1,theme:1,name:'Eng',slot:0}],language:'en',people:[{id:1,team:1,name:'Alex',seat:0,look:0},{id:2,team:1,name:'Jo',seat:1,look:1,assignment:{connected:true}}],notes:[],meetings:[],executives:[],former:[]};
+      function Fixture(){
+        const chat=useChat(office);
+        return <><Board office={office} page={0}/><Composer chat={chat.employee(1)}/><Composer chat={chat} thread={chat.choose}/><Assignments office={office}/></>
+      }
+      createRoot(document.querySelector('main')).render(<Fixture/>);
+    `,
+        resolveDir: process.cwd(),
+        loader: "tsx",
+      },
+      bundle: true,
+      write: false,
+      outdir: "test-results",
+      jsx: "automatic",
+    });
+    for (const file of bundle.outputFiles)
+      if (file.path.endsWith(".css"))
+        await p.addStyleTag({ content: file.text });
+      else await p.addScriptTag({ content: file.text });
+    await p.locator(".sprite .aiOffline").first().waitFor();
+    assert.equal(await p.locator(".sprite .aiOffline").count(), 1);
+    assert.ok(await p.getByLabel("Message employee").isDisabled());
+    assert.ok(await p.getByLabel("Shared message").isEnabled());
+    await p.getByLabel("Recipient").selectOption("person:1");
+    assert.ok(await p.getByLabel("Shared message").isDisabled());
+    assert.equal(await p.locator(".aiWarning").count(), 2);
+    await p.getByLabel("Recipient").selectOption("person:2");
+    assert.ok(await p.getByLabel("Shared message").isEnabled());
+    await p.getByLabel("Objective").fill("Review");
+    await p.locator(".assignments select").selectOption("1");
+    assert.ok(await p.getByText("Save draft").isDisabled());
+    assert.match(
+      await p.innerText(".assignments [role=alert]"),
+      /AI not connected/,
+    );
+    await p.locator(".assignments select").selectOption("2");
+    assert.ok(await p.getByText("Save draft").isEnabled());
   } finally {
     await browser.close();
   }

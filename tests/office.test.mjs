@@ -143,6 +143,11 @@ async function start(
       await page.screenshot({ path: join(output, "failure.png") });
       throw e;
     } finally {
+      if (modelFixtures.has(page)) {
+        await page.evaluate(() => window.__TAURI_INTERNALS__.invoke("providers", {
+          request:{kind:"disconnect",provider:"openai"},
+        }));
+      }
       if (trace)
         await page
           .context()
@@ -160,6 +165,29 @@ async function start(
 const shot = (p, id) =>
   p.screenshot({ path: join(output, id + ".png"), animations: "allow" });
 const close = (p) => p.locator("aside .line button").click();
+// Only seed a fresh, isolated test workspace. Never contact a real provider.
+const modelFixtures = new WeakSet();
+async function seedTestModel(p, root) {
+  const { DatabaseSync } = await import("node:sqlite");
+  const dir = join(root, "companies");
+  assert.equal(resolve(root, ".."), output);
+  const files = (await readdir(dir)).filter(f => /^[a-f0-9]{32}\.db$/.test(f));
+  assert.equal(files.length, 1);
+  const db = new DatabaseSync(join(dir, files[0]));
+  try {
+    assert.equal(db.prepare("SELECT count(*) AS n FROM provider_connections WHERE vault_ref IS NOT NULL").get().n, 0);
+    await p.evaluate(() => window.__TAURI_INTERNALS__.invoke("providers", {
+      request: {kind:"save", provider:"openai",key:"synthetic-desktop-fixture"},
+    }));
+    modelFixtures.add(p);
+    assert.equal(db.prepare("UPDATE provider_connections SET enabled=1,health='verified',catalog=? WHERE provider='openai'").run(JSON.stringify([{id:"fixture",maxOutput:65536}])).changes, 1);
+    await p.evaluate(() => window.__TAURI_INTERNALS__.invoke("providers", {
+      request:{kind:"defaultModel",provider:"openai",model:"fixture"},
+    }));
+  } finally {
+    db.close();
+  }
+}
 const add = async (p, name, role, look) => {
   if ((await p.locator(".teamToggle").getAttribute("aria-expanded")) !== "true")
     await p
@@ -171,6 +199,7 @@ const add = async (p, name, role, look) => {
   await p.locator("[name=role]").selectOption("__custom__");
   await p.locator("[name=customRole]").fill(role);
   await p.locator("fieldset button").nth(look).click();
+  await p.locator(".personForm .modelPicker").waitFor();
   await p.locator("form button[type=submit]").click();
   await p.getByRole("heading", { name, exact: true }).waitFor();
 };
@@ -859,6 +888,7 @@ test(
         await p.locator("aside .line button").first().click();
         await p.locator(".teamToggle").click();
         await p.locator("aside .primary").waitFor();
+        await seedTestModel(p, root);
         await add(p, "Minji", "Engineer", 2);
         await click(p, "Profile");
         await click(p, "Chat");
@@ -1263,6 +1293,7 @@ test("profile edits, department roles, firing and historic identity", async () =
     const click = (name) =>
       p.getByRole("button", { name, exact: true }).click();
     await dept(p, "Engineering", 1);
+    await seedTestModel(p, root);
     await add(p, "Sam", "Platform Lead", 3);
     await click("Profile");
     await click("Edit employee");
@@ -1344,6 +1375,7 @@ test("runtime drafts stay offline across restart and archive", async () => {
   const objective = "Compare two quotations · 견적 비교";
   await start(async (p) => {
     await dept(p, "Product", 0);
+    await seedTestModel(p, root);
     await add(p, "Ari", "Analyst", 0);
     await click(p, "Menu");
     await click(p, "Operations");

@@ -40,7 +40,6 @@ pub struct Request<'a> {
     pub attempt: i64,
     pub profile: Profile<'a>,
     pub messages: &'a [Message<'a>],
-    pub max_output: u32,
     pub format: Format,
     pub stream: bool,
     pub deadline: Instant,
@@ -84,7 +83,7 @@ pub struct Capabilities<'a> {
     pub streaming: bool,
     pub json: bool,
     pub efforts: &'a [&'a str],
-    pub max_output: u32,
+    pub max_output: Option<u32>,
 }
 impl Request<'_> {
     pub fn check_stop(&self) -> Result<(), Failure> {
@@ -116,7 +115,6 @@ pub fn execute(
     }
     if request.profile.model.trim().is_empty()
         || request.messages.is_empty()
-        || request.max_output == 0
         || [
             request.employee,
             request.assignment,
@@ -130,8 +128,7 @@ pub fn execute(
         return Err(Failure::Invalid);
     }
     let caps = connector.capabilities();
-    if request.max_output > caps.max_output
-        || (request.stream && !caps.streaming)
+    if (request.stream && !caps.streaming)
         || (request.format == Format::Json && !caps.json)
         || request
             .profile
@@ -166,7 +163,7 @@ mod tests {
                 streaming: true,
                 json: false,
                 efforts: &["low"],
-                max_output: 256,
+                max_output: Some(256),
             }
         }
         fn send(&self, _: &Request<'_>, delta: &mut dyn FnMut(&str)) -> Result<Response, Failure> {
@@ -199,7 +196,6 @@ mod tests {
                     role: Role::User,
                     text: "test",
                 }],
-                max_output: 64,
                 format: Format::Text,
                 stream: true,
                 deadline: Instant::now() + Duration::from_secs(10),
@@ -220,9 +216,6 @@ mod tests {
             req.format = Format::Json;
             assert_eq!(failure(&req), Failure::Unsupported);
             req.format = Format::Text;
-            req.max_output = 257;
-            assert_eq!(failure(&req), Failure::Unsupported);
-            req.max_output = 64;
             req.deadline = Instant::now();
             assert_eq!(failure(&req), Failure::Timeout);
             cancel.store(true, Ordering::Release);

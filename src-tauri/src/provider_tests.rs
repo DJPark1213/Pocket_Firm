@@ -62,7 +62,7 @@ fn v9_catalog_upgrade() {
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        11
+        12
     );
     drop(db);
     for entry in std::fs::read_dir(&dir).unwrap() {
@@ -218,9 +218,16 @@ fn checked_paste_only_commits_after_matching_metadata() {
 #[test]
 fn lifecycle_uses_provider_and_exact_model_ids() {
     assert!(model_status::deprecated(OpenAI, "gpt-4o"));
-    assert!(model_status::deprecated(OpenRouter, "google/gemini-3.7-flash:free"));
-    assert!(model_status::flagged(&json!({"state":"MODEL_STATE_DEPRECATED"})));
-    assert!(model_status::flagged(&json!({"deprecationDate":"2027-01-01"})));
+    assert!(model_status::deprecated(
+        OpenRouter,
+        "google/gemini-3.7-flash:free"
+    ));
+    assert!(model_status::flagged(
+        &json!({"state":"MODEL_STATE_DEPRECATED"})
+    ));
+    assert!(model_status::flagged(
+        &json!({"deprecationDate":"2027-01-01"})
+    ));
     assert!(model_status::deprecated(OpenRouter, "openai/gpt-4.1:batch"));
     assert!(model_status::deprecated(
         Anthropic,
@@ -233,4 +240,101 @@ fn lifecycle_uses_provider_and_exact_model_ids() {
     assert_eq!(items[0]["deprecated"], true);
     assert!(items.contains(&json!({"id":"two","deprecated":true})));
     assert!(items.contains(&json!("three")));
+}
+
+#[cfg(windows)]
+#[test]
+fn reconnect_and_maximum() {
+    let mut db = crate::store::open_with_defaults(std::path::Path::new(":memory:"), true).unwrap();
+    change(&mut db, OpenAI, Some(FAKE)).unwrap();
+    let id = reference(&db, OpenAI).unwrap().unwrap();
+    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        db.execute(
+            "UPDATE provider_connections SET enabled=1,health='verified',catalog=?",
+            [json!([{"id":"demo","maxOutput":65536}]).to_string()],
+        )
+        .unwrap();
+        set_default(&mut db, OpenAI, "demo").unwrap();
+        let office = crate::store::run(
+            &mut db,
+            crate::store::Action::Employee {
+                name: "Demo".into(),
+                role: "Engineer".into(),
+                look: 0,
+                team: 1,
+                assignment: None,
+            },
+        )
+        .unwrap();
+        assert_eq!(office["people"][0]["assignment"]["connected"], true);
+        let send = || crate::chat::Request::Send {
+            recipient: "person:1".into(),
+            body: "fixture".into(),
+            files: vec![],
+        };
+        crate::chat::run(&mut db, send()).unwrap();
+        crate::runtime::run(
+            &mut db,
+            crate::runtime::Request::Draft {
+                employee: 1,
+                objective: "fixture".into(),
+            },
+        )
+        .unwrap();
+        db.execute("UPDATE provider_connections SET catalog='[]'", [])
+            .unwrap();
+        assert_eq!(crate::chat::run(&mut db, send()), Err("notConnected"));
+        assert_eq!(
+            crate::store::run(&mut db, crate::store::Action::Load).unwrap()["people"][0]
+                ["assignment"]["connected"],
+            false
+        );
+        db.execute(
+            "UPDATE provider_connections SET catalog=?",
+            [json!(["demo"]).to_string()],
+        )
+        .unwrap();
+        crate::chat::run(&mut db, send()).unwrap();
+        println!("PASS connected -> model removed -> reconnected, manual send only");
+    }));
+    platform::remove(OpenAI, &id).unwrap();
+    result.unwrap();
+}
+
+#[test]
+fn catalog_output_limits() {
+    for (p, reply) in [
+        (
+            Google,
+            json!({"models":[{"name":"models/demo","outputTokenLimit":65536}]}),
+        ),
+        (
+            Anthropic,
+            json!({"data":[{"id":"demo","max_tokens":65536}]}),
+        ),
+        (
+            OpenRouter,
+            json!({"data":[{"id":"vendor/demo","top_provider":{"max_completion_tokens":65536}}]}),
+        ),
+    ] {
+        let entries = metadata(p, FAKE, |_, path, _| {
+            Ok(if path.ends_with("/key") {
+                json!({"data":{}})
+            } else {
+                reply.clone()
+            }
+            .to_string()
+            .into_bytes())
+        })
+        .unwrap();
+        assert_eq!(entries[0]["maxOutput"], 65536);
+    }
+    let entries = metadata(OpenAI, FAKE, |_, _, _| {
+        Ok(json!({"data":[{"id":"demo","context_length":1000000}]})
+            .to_string()
+            .into_bytes())
+    })
+    .unwrap();
+    assert_eq!(entries[0], "demo");
+    println!("PASS 65536 output maximum, unknown limits never inferred from context length");
 }

@@ -26,7 +26,8 @@ fn setup() -> Connection {
                 i + 1,
                 p.name(),
                 format!("ref-{}", p.name()),
-                json!([model,{"id":"retired","deprecated":true},"gpt-4o"]).to_string(),
+                json!([{"id":model,"maxOutput":65536},{"id":"retired","deprecated":true},"gpt-4o"])
+                    .to_string(),
             ),
         )
         .unwrap();
@@ -54,7 +55,6 @@ fn request(i: usize, cancel: &AtomicBool) -> Request<'_> {
             role: Role::User,
             text: "hello",
         }],
-        max_output: 32,
         stream: true,
         format: Format::Text,
         deadline: Instant::now() + Duration::from_secs(30),
@@ -89,7 +89,7 @@ fn sample(i: usize, p: Provider, key: &str, bytes: &[u8], r: &Request<'_>) -> co
         } else {
             "max_tokens"
         }],
-        r.max_output
+        65536
     );
     if p == OpenAI {
         assert_eq!(v["store"], false);
@@ -132,16 +132,11 @@ fn contract(i: usize) {
     assert_eq!(reply.usage.output, Some(1));
     assert_eq!(reply.usage.reported_microusd, None);
     r.stream = false;
-    r.max_output = 16384;
+    assert_eq!(c.capabilities().max_output, Some(65536));
     let regular = execute(&c, &r, &mut |_| panic!()).unwrap();
     assert_eq!(regular.text, "Hi");
     assert_eq!(regular.usage, Usage::default());
     let error = |r: &Request<'_>| execute(&c, r, &mut |_| panic!()).err().unwrap();
-    r.max_output = 16385;
-    assert_eq!(error(&r), Failure::Unsupported);
-    r.max_output = 0;
-    assert_eq!(error(&r), Failure::Invalid);
-    r.max_output = 1;
     r.profile.model = "different";
     assert_eq!(error(&r), Failure::ProfileMismatch);
     r.profile = c.profile;
@@ -326,4 +321,27 @@ fn parallel_stress() {
     let elapsed = start.elapsed();
     contract(0);
     println!("PASS 8 isolated workers | 200/200 offline requests | 200 dispatches | {elapsed:?} | follow-up passed");
+}
+
+#[test]
+fn missing_maximum_never_guesses() {
+    let db = setup();
+    db.execute(
+        "UPDATE provider_connections SET catalog='[\"gpt-test\"]' WHERE id=1",
+        [],
+    )
+    .unwrap();
+    let cancel = AtomicBool::new(false);
+    let r = request(0, &cancel);
+    let c = Direct {
+        db: &db,
+        profile: r.profile,
+        read: |_, _| panic!("no key needed"),
+        post: &|_, _, _, _| panic!("no dispatch"),
+    };
+    assert_eq!(
+        execute(&c, &r, &mut |_| panic!()).err(),
+        Some(Failure::Unsupported)
+    );
+    println!("PASS missing model maximum blocked before key read");
 }
