@@ -150,6 +150,8 @@ Mobile delivery, hosted coordination, distributed execution and broader platform
 
 ## Milestone2.3 · Review gates
 
+Whenever the owner asks to move on to the next milestone or increment, first commit and push the reviewed outgoing work and verify branch sync. If it is already pushed, report the existing commit. Leave unrelated edits untouched.
+
 Each increment requires focused tests and recorded results before its own commit and push. Use controlled responses first. Live metadata checks require explicit permission. Paid testing waits for enforced budgets, permissions and owner authorization.
 
 | Increment | Scope | Required check |
