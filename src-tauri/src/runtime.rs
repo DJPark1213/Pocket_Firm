@@ -47,6 +47,14 @@ fn snapshot(db: &Connection) -> rusqlite::Result<Value> {
 }
 
 pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str> {
+    run_checked(db, request, crate::providers::platform::read)
+}
+
+pub(crate) fn run_checked(
+    db: &mut Connection,
+    request: Request,
+    read: fn(crate::providers::Provider, &str) -> Result<String, &'static str>,
+) -> Result<Value, &'static str> {
     let storage = |_: rusqlite::Error| "storage";
     if matches!(request, Request::List) {
         return snapshot(db).map_err(storage);
@@ -63,7 +71,7 @@ pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str>
             if text.is_empty() || text.contains('\0') || text.chars().count() > 2000 {
                 return Err("objective");
             }
-            crate::providers::employee::require_connection(&tx,employee)?;
+            crate::providers::employee::check_connection(&tx, employee, read)?;
             if tx.execute("INSERT INTO assignments(employee_id,objective) SELECT id,? FROM employee WHERE id=? AND retired=0",params![text,employee]).map_err(storage)?!=1{return Err("employee");}
             (tx.last_insert_rowid(), "draft")
         }

@@ -131,3 +131,7 @@ node --test --test-name-pattern="shared rooms" tests/motion.test.mjs
 ## 2.3.5 · Accounting and failures
 
 [Backend review and terminal walkthrough](reviews/2.3.5.md). AC023 and AC080 passed with controlled transport. Thirteen targeted checks passed. One of 200 competing attempts reached the simulated provider. Uncertain charges remain pending across a restart. Actual spend was $0. The accounting entry point is internal. Controlled application integration follows in 2.3.6. AC081 remains open.
+
+## 2.3.6 · Integrated controlled execution
+
+[Function inventory, data flow, security review and PowerShell walkthrough](reviews/2.3.6.md). AC082 and AC088 passed offline. Eleven focused tests and the separate read-only inspector passed. Sixty-four starts produced one report and one attempt. Actual API spend was $0. The desktop app still exposes drafts only. Live calls, owner authorization and production execution remain separate gates.

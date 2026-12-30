@@ -84,6 +84,23 @@ fn verified(db: &Connection, profile: Profile<'_>, upstream: &str) -> Result<Str
     Ok(reference)
 }
 
+#[cfg(test)]
+pub(crate) fn controlled<'a>(
+    db: &Connection,
+    profile: Profile<'a>,
+    upstream: &'a str,
+    post: Post,
+) -> Result<Gateway<'a>, Failure> {
+    verified(db, profile, upstream)?;
+    Ok(Gateway {
+        profile,
+        upstream,
+        maximum: super::completion::output_maximum(db, profile),
+        key: "synthetic-test-secret".into(),
+        post,
+    })
+}
+
 impl Connector for Gateway<'_> {
     fn profile(&self) -> Profile<'_> {
         self.profile

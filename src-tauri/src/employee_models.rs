@@ -107,6 +107,7 @@ pub(crate) fn apply(
 fn ready_models(
     db: &Connection,
     only: Option<i64>,
+    read: fn(Provider, &str) -> Result<String>,
 ) -> Result<std::collections::HashSet<(i64, String)>> {
     let mut ready = std::collections::HashSet::new();
     let mut stmt = db
@@ -126,7 +127,7 @@ fn ready_models(
             continue;
         };
         let reference: String = row.get(2).map_err(storage)?;
-        if super::platform::read(provider, &reference)
+        if read(provider, &reference)
             .and_then(|key| super::validate(provider, &key))
             .is_err()
         {
@@ -148,12 +149,16 @@ fn ready_models(
 }
 
 pub(crate) fn require_connection(db: &Connection, id: i64) -> Result<()> {
+    check_connection(db, id, super::platform::read)
+}
+
+pub(crate) fn check_connection(db: &Connection, id: i64, read: fn(Provider, &str) -> Result<String>) -> Result<()> {
     let assigned=db.query_row("SELECT f.connection_id,f.model FROM employee e
         LEFT JOIN employee_models m ON m.employee_id=e.id LEFT JOIN model_profiles f ON f.id=m.profile_id
         WHERE e.id=? AND e.retired=0",[id],|r|Ok((r.get::<_,Option<i64>>(0)?,r.get::<_,Option<String>>(1)?)))
         .optional().map_err(storage)?.ok_or("employee")?;
     if let (Some(connection), Some(model)) = assigned {
-        if ready_models(db, Some(id))?.contains(&(connection, model)) {
+        if ready_models(db, Some(id), read)?.contains(&(connection, model)) {
             return Ok(());
         }
     }
@@ -161,7 +166,7 @@ pub(crate) fn require_connection(db: &Connection, id: i64) -> Result<()> {
 }
 
 pub(crate) fn attach(db: &Connection, office: &mut Value) -> Result<()> {
-    let ready = ready_models(db, None)?;
+    let ready = ready_models(db, None, super::platform::read)?;
     let mut stmt=db.prepare("SELECT m.employee_id,c.provider,f.model,c.id FROM employee_models m
         JOIN model_profiles f ON m.profile_id=f.id JOIN provider_connections c ON f.connection_id=c.id
         JOIN employee e ON e.id=m.employee_id WHERE e.retired=0").map_err(storage)?;

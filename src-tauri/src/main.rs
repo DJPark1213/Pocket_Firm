@@ -3,6 +3,7 @@ mod accounting;
 mod auth;
 mod chat;
 mod companies;
+mod execution;
 mod inference;
 use companies::State;
 mod providers;
