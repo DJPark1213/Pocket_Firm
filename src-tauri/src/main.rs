@@ -1,4 +1,5 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
+mod accounting;
 mod auth;
 mod chat;
 mod companies;

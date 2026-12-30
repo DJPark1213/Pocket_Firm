@@ -127,3 +127,7 @@ Manual review of isolated Edge renders used simulated company data. English Add 
 ~~~powershell
 node --test --test-name-pattern="shared rooms" tests/motion.test.mjs
 ~~~
+
+## 2.3.5 · Accounting and failures
+
+[Backend review and terminal walkthrough](reviews/2.3.5.md). AC023 and AC080 passed with controlled transport. Thirteen targeted checks passed. One of 200 competing attempts reached the simulated provider. Uncertain charges remain pending across a restart. Actual spend was $0. The accounting entry point is internal. Controlled application integration follows in 2.3.6. AC081 remains open.

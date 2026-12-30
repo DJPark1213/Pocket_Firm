@@ -12,7 +12,9 @@ pub enum Request {
 }
 
 pub fn recover(db: &mut Connection) -> rusqlite::Result<()> {
+    let shared = crate::accounting::recovery_scope(db)?;
     let tx = db.transaction_with_behavior(TransactionBehavior::Immediate)?;
+    crate::accounting::interrupt(&tx, shared.as_deref())?;
     // Never replay interrupted work. Hold uncertain costs until reconciled.
     tx.execute_batch(
         "

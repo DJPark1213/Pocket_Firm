@@ -25,6 +25,10 @@ pub fn prepare(root: &Path, previous: &Path) -> Result<()> {
     if catalog.try_exists()? {
         let copy = stage.join("accounts.db");
         snapshot(&catalog, &copy)?;
+        let spending = previous.join("development.db");
+        if spending.try_exists()? {
+            snapshot(&spending, &stage.join("development.db"))?;
+        }
         let db = Connection::open_with_flags(copy, OpenFlags::SQLITE_OPEN_READ_ONLY)?;
         fs::create_dir(stage.join("companies"))?;
         let mut query = db.prepare("SELECT id FROM companies")?;
@@ -54,15 +58,30 @@ mod tests {
         let root = dir.join("active");
         let old = dir.join("previous");
         fs::create_dir_all(old.join("companies"))?;
+        let spending = Connection::open(old.join("development.db"))?;
+        spending.execute_batch(
+            "CREATE TABLE charges(exposure INTEGER); INSERT INTO charges VALUES(42);",
+        )?;
+        drop(spending);
         let db = Connection::open(old.join("accounts.db"))?;
-        db.execute_batch("PRAGMA journal_mode=WAL; CREATE TABLE companies(id TEXT);
-            INSERT INTO companies VALUES('0123456789abcdef0123456789abcdef')")?;
+        db.execute_batch(
+            "PRAGMA journal_mode=WAL; CREATE TABLE companies(id TEXT);
+            INSERT INTO companies VALUES('0123456789abcdef0123456789abcdef')",
+        )?;
         let file = "companies/0123456789abcdef0123456789abcdef.db";
         assert!(prepare(&root, &old).is_err());
         assert!(!root.exists());
         Connection::open(old.join(file))?.execute_batch("CREATE TABLE office(id INTEGER)")?;
         prepare(&root, &old)?;
         prepare(&root, &dir.join("empty"))?;
+        assert_eq!(
+            Connection::open(root.join("development.db"))?.query_row(
+                "SELECT exposure FROM charges",
+                [],
+                |r| r.get::<_, i64>(0)
+            )?,
+            42
+        );
         assert!(Connection::open(root.join(file))?.table_exists(None, "office")?);
         assert!(Connection::open(root.join("accounts.db"))?.table_exists(None, "companies")?);
         drop(db);

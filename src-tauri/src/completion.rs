@@ -41,7 +41,7 @@ pub(super) fn usage(v: &Value) -> Usage {
         reported_microusd: v["cost"]
             .as_f64()
             .filter(|c| (0.0..1e12).contains(c))
-            .map(|c| (c * 1e6).round() as u64),
+            .map(|c| (c * 1e6).ceil() as u64),
     }
 }
 
@@ -104,7 +104,10 @@ pub(super) fn decode(
             id = Some(next.to_owned());
         }
         if v["usage"].is_object() {
-            counts = usage(&v["usage"])
+            counts = usage(&v["usage"]);
+            if !v["usage"]["cost"].is_null() && counts.reported_microusd.is_none() {
+                return Err(Failure::Uncertain);
+            }
         }
         let c = &v["choices"][0];
         if c.is_null() && r.stream && v["usage"].is_object() {

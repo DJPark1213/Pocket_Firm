@@ -51,7 +51,7 @@ pub enum Provider {
     Typesafe,
 }
 impl Provider {
-    fn name(self) -> &'static str {
+    pub(crate) fn name(self) -> &'static str {
         match self {
             Self::OpenRouter => "openrouter",
             Self::OpenAI => "openai",

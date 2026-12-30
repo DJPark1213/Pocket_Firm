@@ -107,5 +107,14 @@ impl Connector for Direct<'_> {
 }
 
 #[cfg(test)]
+pub(crate) fn controlled<'a>(
+    db: &'a Connection,
+    profile: Profile<'a>,
+    post: &'a Transport<'a>,
+) -> Direct<'a> {
+    Direct { db, profile, read: |_,_| Ok("synthetic-test-secret".into()), post }
+}
+
+#[cfg(test)]
 #[path = "direct_tests.rs"]
 mod tests;
