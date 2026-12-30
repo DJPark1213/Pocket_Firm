@@ -1,4 +1,4 @@
-import Providers, { EmployeeModel } from "./Providers";
+import Providers, { ConnectionAlert, EmployeeModel } from "./Providers";
 import { useViewport } from "./Viewport";
 import { Roles, roleLabel } from "./Roles";
 import { Tabs, Owner, Workspace, History } from "./Workspace";
@@ -281,7 +281,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
     meetings: room?.name ?? "",
     board: room?.name ?? "",
     employee: selected?.name ?? "",
-    hire: targetTeam?.name + " – " + employee,
+    hire: employee,
     edit: l("Edit employee", "직원 수정"),
     fire: l("Fire employee", "직원 해고"),
     department: add,
@@ -676,35 +676,19 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                 {!disconnected.length ? (
                   <p>{l("No local alerts.", "알림이 없습니다.")}</p>
                 ) : (
-                  <>
-                    <p role="alert">
-                      {l(
-                        "AI not connected. Connect a model before messaging or assigning work.",
-                        "AI 미연결. 메시지 전송 및 업무 배정 전에 모델을 연결하세요.",
-                      )}
-                    </p>
-                    {disconnected.map((p) => (
-                      <button
-                        key={p.id}
-                        className="row"
-                        onClick={() => {
-                          setLook(p.look);
-                          open("edit", p);
-                        }}
-                      >
-                        <i className="aiOffline" />
-                        {p.name} · {teamName(p.team)} · {l("Edit", "수정")}
-                      </button>
-                    ))}
-                    <button
-                      onClick={() => {
-                        open("Administration");
-                        setTab(1);
-                      }}
-                    >
-                      {l("AI providers", "AI 제공자")}
-                    </button>
-                  </>
+                  <ConnectionAlert
+                    ko={ko}
+                    people={disconnected}
+                    teamName={teamName}
+                    edit={(p) => {
+                      setLook(p.look);
+                      open("edit", p);
+                    }}
+                    settings={() => {
+                      open("Administration");
+                      setTab(1);
+                    }}
+                  />
                 )}
                 <button onClick={() => open("Review")}>{titles.Review}</button>
               </>
@@ -889,7 +873,6 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
             )}
             {(panel === "hire" || editing) && targetTeam && (
               <form className="personForm" onSubmit={submit}>
-                {editing && <small>{targetTeam.name}</small>}
                 {field(
                   l("Name", "이름"),
                   "name",

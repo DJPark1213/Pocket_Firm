@@ -22,7 +22,9 @@ const catalog = {
 async function mount(browser, props, settings = false) {
   const page = await browser.newPage();
   page.setDefaultTimeout(3500);
-  await page.setContent('<form style="width:310px"></form>');
+  await page.setContent(
+    '<div id="root"><aside><form class="personForm"></form></aside></div>',
+  );
   await page.evaluate(
     ({ catalog, props }) => {
       window.props = props;
@@ -39,10 +41,12 @@ async function mount(browser, props, settings = false) {
   const bundle = await build({
     stdin: {
       contents:
-        "import {createRoot} from 'react-dom/client'; import Providers,{EmployeeModel} from './src/Providers'; createRoot(document.querySelector('form')).render(" +
-        (settings
-          ? "<Providers ko={false}/>"
-          : "<EmployeeModel {...window.props}/>") +
+        "import {createRoot} from 'react-dom/client'; import './src/office.css'; import './src/shell.css'; import {Roles} from './src/Roles'; import Providers,{ConnectionAlert,EmployeeModel} from './src/Providers'; createRoot(document.querySelector('form')).render(" +
+        (props.people
+          ? '<ConnectionAlert {...window.props} teamName={()=> "Engineering"} edit={p=>window.edited=p.id} settings={()=>window.settings=true}/>'
+          : settings
+            ? "<Providers ko={false}/>"
+            : '<><label>Name<input name="name"/></label><Roles office={{language:"en",people:[],former:[]}} team={{id:1,theme:1}}/><EmployeeModel {...window.props}/></>') +
         ");",
       resolveDir: process.cwd(),
       loader: "tsx",
@@ -60,7 +64,42 @@ async function mount(browser, props, settings = false) {
   return page;
 }
 
-test("employee model defaults, override, model maximum, explicit clear and disconnected edit", async () => {
+async function checkModelLayout(page) {
+  await page.locator(".modelField summary").waitFor();
+  for (const width of [960, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const fields = await page
+      .locator("[name=name],[name=role],.modelField summary")
+      .evaluateAll((nodes) =>
+        nodes.map((node) => {
+          const r = node.getBoundingClientRect(),
+            s = getComputedStyle(node);
+          return [
+            r.x,
+            r.width,
+            Math.round(r.height),
+            s.backgroundColor,
+            s.fontSize,
+            s.color,
+            s.borderRadius,
+          ];
+        }),
+      );
+    assert.equal(fields.length, 3);
+    assert.deepEqual(fields[2], fields[1]);
+    assert.deepEqual(fields[2].slice(0, 2), fields[0].slice(0, 2));
+    assert.equal(
+      (await page.locator(".modelLabel").boundingBox()).x,
+      fields[0][0],
+    );
+  }
+  assert.doesNotMatch(
+    await page.innerText("form"),
+    /Company default|Model capabilities|fixed when hired/,
+  );
+}
+
+test("employee model defaults, override, matching form layout, explicit clear and disconnected edit", async () => {
   const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
   const browser = await chromium.launch({
     headless: true,
@@ -68,6 +107,31 @@ test("employee model defaults, override, model maximum, explicit clear and disco
   });
   try {
     const p = await mount(browser, { editing: false, ko: false });
+    await checkModelLayout(p);
+    const existing = await mount(browser, {
+      editing: true,
+      ko: false,
+      saved: { ...primary, connected: true },
+    });
+    await checkModelLayout(existing);
+    const alerts = await mount(browser, {
+      ko: false,
+      people: [
+        { id: 1, name: "Minji", seat: 0, team: 1 },
+        { id: 2, name: "Kai", seat: 1, team: 1 },
+      ],
+    });
+    const card = alerts.locator("article.connectionAlert");
+    await card.waitFor();
+    assert.equal(await alerts.locator("article").count(), 1);
+    assert.ok(await card.getByText("Minji").isHidden());
+    await card.getByText("Affected employees · 2").click();
+    assert.equal(await card.locator("li").count(), 2);
+    assert.match(await card.innerText("ul"), /Engineering · Desk 1/);
+    await card.getByRole("button", { name: "Edit Kai" }).click();
+    assert.equal(await alerts.evaluate(() => window.edited), 2);
+    await card.getByText("AI providers").click();
+    assert.ok(await alerts.evaluate(() => window.settings));
     const selection = async () =>
       JSON.parse(await p.locator("[name=assignment]").inputValue());
     assert.deepEqual(await selection(), {
@@ -82,8 +146,7 @@ test("employee model defaults, override, model maximum, explicit clear and disco
       .filter({ hasText: "vendor/beta" })
       .click();
     assert.match(await p.innerText(".modelPicker summary"), /0\.50/);
-    await p.getByText("Model capabilities").click();
-    await p.getByText(/Model maximum per request/).waitFor();
+    await checkModelLayout(p);
     assert.equal(await p.locator("input[type=number]").count(), 0);
     assert.deepEqual(await selection(), {
       mode: "fixed",

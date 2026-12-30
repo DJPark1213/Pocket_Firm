@@ -219,10 +219,84 @@
   margin: 12px 0;
   overflow-wrap: anywhere;
 }
-.employeeModel > details:not(.modelPicker) {
-  margin-top: 8px;
+.employeeModel.modelField {
+  margin: 0;
+  text-align: left;
+}
+.modelField .modelPicker {
+  margin: 6px 0 14px;
+  border: 0;
+  padding: 0;
+}
+.modelField .modelPicker > summary {
+  background: white;
+  border: 1px solid #dfd4d7;
+  border-radius: 8px;
+  color: #634b69;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 11px;
+  min-height: 47px;
+}
+.modelField .modelPicker > summary > span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.modelField .modelPicker > summary strong {
+  color: #705e73;
+}
+.modelField .modelPicker > summary::after {
+  content: "";
+  width: 6px;
+  height: 6px;
+  flex: none;
+  border-right: 1.5px solid;
+  border-bottom: 1.5px solid;
+  transform: translateY(-2px) rotate(45deg);
+}
+.modelField .modelPicker[open] > summary::after {
+  transform: translateY(2px) rotate(225deg);
 }
 .employeeModel small {
   display: block;
   line-height: 1.45;
+}
+
+.connectionAlert p {
+  margin: 6px 0 12px;
+}
+.connectionAlert details {
+  border-top: 1px solid #e6dcd8;
+  margin-bottom: 12px;
+}
+.connectionAlert ul {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+}
+.connectionAlert li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 8px 0;
+}
+.connectionAlert li + li {
+  border-top: 1px solid #eee6e3;
+}
+.connectionAlert li span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.connectionAlert li small {
+  font-weight: 400;
+}
+.connectionAlert li button {
+  color: #59396c;
+  background: transparent;
+  border: 0;
+  padding: 6px;
+  text-decoration: underline;
 }

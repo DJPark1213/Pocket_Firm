@@ -889,8 +889,8 @@ export function EmployeeModel({
       </small>
     );
   return (
-    <section className="providers employeeModel">
-      <b>{title}</b>
+    <div className="providers employeeModel modelField">
+      <span className="modelLabel">{title}</span>
       {failed ? (
         <p role="status">
           {!editing && (
@@ -918,14 +918,6 @@ export function EmployeeModel({
             models={eligible}
             choose={setOverride}
           />
-          {!editing && original && index >= 0 && override === undefined && (
-            <small>
-              {l(
-                "Company default · fixed when hired",
-                "회사 기본값 · 채용 시 고정",
-              )}
-            </small>
-          )}
           {editing && unavailable && override === undefined && (
             <small>
               {l(
@@ -933,26 +925,6 @@ export function EmployeeModel({
                 "새 모델 또는 없음을 선택하기 전까지 기존 모델이 유지됩니다.",
               )}
             </small>
-          )}
-          {!eligible.length && (
-            <small>
-              {l(
-                "You can assign a model later in Edit employee.",
-                "나중에 직원 수정에서 모델을 지정할 수 있습니다.",
-              )}
-            </small>
-          )}
-          {chosen && (
-            <details>
-              <summary>{l("Model capabilities", "모델 기능")}</summary>
-              <small>{output}</small>
-              <small>
-                {l(
-                  "Text only. Reasoning effort, sampling, context and tools are unavailable.",
-                  "텍스트 전용입니다. 추론 강도, 샘플링, 컨텍스트 및 도구는 지원되지 않습니다.",
-                )}
-              </small>
-            </details>
           )}
           {value && (
             <input
@@ -963,6 +935,63 @@ export function EmployeeModel({
           )}
         </>
       )}
-    </section>
+    </div>
+  );
+}
+
+export function ConnectionAlert({
+  ko,
+  people,
+  teamName,
+  edit,
+  settings,
+}: {
+  ko: boolean;
+  people: import("./Board").Person[];
+  teamName: (id: number) => string | undefined;
+  edit: (person: import("./Board").Person) => void;
+  settings: () => void;
+}) {
+  const l = (en: string, kr: string) => (ko ? kr : en);
+  return (
+    <article className="connectionAlert">
+      <b>
+        <i className="aiOffline" aria-hidden="true" />
+        {l("AI not connected", "AI 미연결")}
+      </b>
+      <p>
+        {l(
+          "Connect a model before messaging or assigning work.",
+          "메시지 전송 및 업무 배정 전에 모델을 연결하세요.",
+        )}
+      </p>
+      <details>
+        <summary>
+          {l("Affected employees", "미연결 직원")} · {people.length}
+        </summary>
+        <ul>
+          {people.map((p) => (
+            <li key={p.id}>
+              <span>
+                {p.name}
+                <small>
+                  {teamName(p.team)} · {l("Desk", "좌석")} {p.seat + 1}
+                </small>
+              </span>
+              <button
+                type="button"
+                aria-label={l("Edit ", "수정 ") + p.name}
+                onClick={() => edit(p)}
+              >
+                {l("Edit", "수정")}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
+      <button type="button" onClick={settings}>
+        {l("AI providers", "AI 제공자")}
+      </button>
+    </article>
   );
 }
