@@ -684,10 +684,6 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                       setLook(p.look);
                       open("edit", p);
                     }}
-                    settings={() => {
-                      open("Administration");
-                      setTab(1);
-                    }}
                   />
                 )}
                 <button onClick={() => open("Review")}>{titles.Review}</button>
@@ -902,15 +898,13 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                     ? l("Save changes", "변경 사항 저장")
                     : l("Save employee", "직원 저장"),
                 )}
-                {editing && (
-                  <button
-                    type="button"
-                    className="wide"
-                    onClick={() => open("profile", selected)}
-                  >
-                    {l("Cancel", "취소")}
-                  </button>
-                )}
+                <button
+                  type="button"
+                  className="wide"
+                  onClick={() => editing ? open("profile", selected) : open("roster")}
+                >
+                  {l("Cancel", "취소")}
+                </button>
               </form>
             )}
             {panel === "fire" && selected && (

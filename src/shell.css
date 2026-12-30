@@ -367,6 +367,10 @@ aside summary {
   stroke-linejoin: round;
   fill: none;
 }
+.personForm > button.wide {
+  justify-content: center;
+  align-items: center;
+}
 .personForm {
   padding-top: 10px;
 }

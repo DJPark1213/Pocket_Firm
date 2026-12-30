@@ -944,13 +944,11 @@ export function ConnectionAlert({
   people,
   teamName,
   edit,
-  settings,
 }: {
   ko: boolean;
   people: import("./Board").Person[];
   teamName: (id: number) => string | undefined;
   edit: (person: import("./Board").Person) => void;
-  settings: () => void;
 }) {
   const l = (en: string, kr: string) => (ko ? kr : en);
   return (
@@ -989,9 +987,6 @@ export function ConnectionAlert({
           ))}
         </ul>
       </details>
-      <button type="button" onClick={settings}>
-        {l("AI providers", "AI 제공자")}
-      </button>
     </article>
   );
 }

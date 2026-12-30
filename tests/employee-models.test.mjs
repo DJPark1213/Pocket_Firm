@@ -43,7 +43,7 @@ async function mount(browser, props, settings = false) {
       contents:
         "import {createRoot} from 'react-dom/client'; import './src/office.css'; import './src/shell.css'; import {Roles} from './src/Roles'; import Providers,{ConnectionAlert,EmployeeModel} from './src/Providers'; createRoot(document.querySelector('form')).render(" +
         (props.people
-          ? '<ConnectionAlert {...window.props} teamName={()=> "Engineering"} edit={p=>window.edited=p.id} settings={()=>window.settings=true}/>'
+          ? '<ConnectionAlert {...window.props} teamName={()=> "Engineering"} edit={p=>window.edited=p.id}/>'
           : settings
             ? "<Providers ko={false}/>"
             : '<><label>Name<input name="name"/></label><Roles office={{language:"en",people:[],former:[]}} team={{id:1,theme:1}}/><EmployeeModel {...window.props}/></>') +
@@ -130,8 +130,7 @@ test("employee model defaults, override, matching form layout, explicit clear an
     assert.match(await card.innerText("ul"), /Engineering · Desk 1/);
     await card.getByRole("button", { name: "Edit Kai" }).click();
     assert.equal(await alerts.evaluate(() => window.edited), 2);
-    await card.getByText("AI providers").click();
-    assert.ok(await alerts.evaluate(() => window.settings));
+    assert.equal(await card.getByText("AI providers").count(), 0);
     const selection = async () =>
       JSON.parse(await p.locator("[name=assignment]").inputValue());
     assert.deepEqual(await selection(), {
