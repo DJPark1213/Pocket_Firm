@@ -148,6 +148,10 @@ Use the [acceptance scenarios](product-spec.md#acceptance-scenarios) as the regr
 
 Mobile delivery, hosted coordination, distributed execution and broader platform support remain future work. Keep platform boundaries testable. Local model support follows hosted API validation. No roadmap item authorizes implementation or paid usage by itself.
 
+## UI workflow for every milestone
+
+Apply the [Pocket Firm interface standard](ui-standard.md) before implementing or changing a page. Record the applicable layout, intentional exceptions and manual visual review in the milestone notes. Fix accidental deviations before accepting the change.
+
 ## Milestone2.3 · Review gates
 
 Whenever the owner asks to move on to the next milestone or increment, first commit and push the reviewed outgoing work and verify branch sync. If it is already pushed, report the existing commit. Leave unrelated edits untouched.

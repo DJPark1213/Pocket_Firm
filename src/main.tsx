@@ -1,3 +1,4 @@
+import { Tooltip } from "./Tooltip";
 import Providers, { ConnectionAlert, EmployeeModel } from "./Providers";
 import { useViewport } from "./Viewport";
 import { Roles, roleLabel } from "./Roles";
@@ -371,10 +372,15 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
       />
     </label>
   );
-  const action = (label: string) => (
-    <button type="submit" className="primary wide" disabled={busy}>
-      {label}
-    </button>
+  const action = (label: string, cancel: () => void) => (
+    <div className="formActions">
+      <button type="button" disabled={busy} onClick={cancel}>
+        {l("Cancel", "취소")}
+      </button>
+      <button type="submit" className="primary" disabled={busy}>
+        {label}
+      </button>
+    </div>
   );
   if (planning)
     return (
@@ -495,12 +501,13 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
         <button
           className="plain"
           aria-label={titles.alerts}
+          data-tip={titles.alerts}
           onClick={() => open("alerts")}
         >
           {disconnected.length > 0 && (
             <i
               className="aiOffline"
-              title={l("AI not connected", "AI 미연결")}
+              data-tip={l("AI not connected", "AI 미연결")}
             />
           )}
           <svg
@@ -518,6 +525,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
           className="plain"
           onClick={() => open("Administration")}
           aria-label={settings}
+          data-tip={settings}
         >
           ⚙
         </button>
@@ -527,7 +535,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
           disabled={busy}
           onClick={lock}
           aria-label={l("Log out", "로그아웃")}
-          title={l(
+          data-tip={l(
             "Log out and turn off automatic sign-in",
             "로그아웃 및 자동 로그인 해제",
           )}
@@ -579,7 +587,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
             {room && (
               <button
                 className="teamToggle"
-                title={l("Department sidebar", "부서 사이드바")}
+                data-tip={l("Department sidebar", "부서 사이드바")}
                 aria-label={l("Team", "직원 목록")}
                 aria-expanded={["roster", "meetings", "board"].includes(panel)}
                 onClick={() =>
@@ -804,13 +812,13 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                     ))}
                   </select>
                 </label>
-                {action(l("Save settings", "설정 저장"))}
                 <article>
                   {l(
                     "This computer stores your office in SQLite. Manage API keys under Systems. AI execution is off.",
                     "이 컴퓨터의 SQLite에 사무실을 저장합니다. 시스템에서 API 키를 관리하세요. AI 실행은 비활성 상태입니다.",
                   )}
                 </article>
+                {action(l("Save settings", "설정 저장"), () => open(""))}
               </form>
             )}
             {panel === "department" && (
@@ -830,7 +838,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                     ))}
                   </select>
                 </label>
-                {action(l("Create department", "부서 생성"))}
+                {action(l("Create department", "부서 생성"), () => open("Organization"))}
               </form>
             )}
             {panel === "Organization" && (
@@ -897,14 +905,8 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                   editing
                     ? l("Save changes", "변경 사항 저장")
                     : l("Save employee", "직원 저장"),
+                  () => editing ? open("profile", selected) : open("roster"),
                 )}
-                <button
-                  type="button"
-                  className="wide"
-                  onClick={() => editing ? open("profile", selected) : open("roster")}
-                >
-                  {l("Cancel", "취소")}
-                </button>
               </form>
             )}
             {panel === "fire" && selected && (
@@ -930,31 +932,33 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                     · {session.topic}
                   </p>
                 )}
-                <button
-                  className="wide"
-                  disabled={busy}
-                  onClick={() => open("profile", selected)}
-                >
-                  {l("Cancel", "취소")}
-                </button>
-                <button
-                  className="wide fire"
-                  disabled={busy || chat.capturing || chat.saving}
-                  onClick={async () => {
-                    if (
-                      await save({
-                        kind: "fire",
-                        id: selected.id,
-                        team: selected.team,
-                      })
-                    ) {
-                      chat.choose(room ? "team:" + room.id : "company");
-                      open(room ? "roster" : "owner");
-                    }
-                  }}
-                >
-                  {l("Confirm firing", "해고 확정")}
-                </button>
+                <div className="formActions">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => open("profile", selected)}
+                  >
+                    {l("Cancel", "취소")}
+                  </button>
+                  <button
+                    className="fire"
+                    disabled={busy || chat.capturing || chat.saving}
+                    onClick={async () => {
+                      if (
+                        await save({
+                          kind: "fire",
+                          id: selected.id,
+                          team: selected.team,
+                        })
+                      ) {
+                        chat.choose(room ? "team:" + room.id : "company");
+                        open(room ? "roster" : "owner");
+                      }
+                    }}
+                  >
+                    {l("Confirm firing", "해고 확정")}
+                  </button>
+                </div>
               </article>
             )}
             {panel === "employee" && selected && (
@@ -999,7 +1003,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                   <div className="employeeActions">
                     <button
                       aria-label={titles.edit}
-                      title={titles.edit}
+                      data-tip={titles.edit}
                       onClick={() => {
                         setLook(selected.look);
                         open("edit", selected);
@@ -1012,7 +1016,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                     <button
                       className="fire"
                       aria-label={titles.fire}
-                      title={titles.fire}
+                      data-tip={titles.fire}
                       onClick={() => open("fire", selected)}
                     >
                       <svg viewBox="0 0 24 24">
@@ -1113,7 +1117,10 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
   );
 }
 createRoot(document.getElementById("root")!).render(
-  <Login>
-    {(lock, providers) => <App lock={lock} providers={providers} />}
-  </Login>,
+  <>
+    <Tooltip />
+    <Login>
+      {(lock, providers) => <App lock={lock} providers={providers} />}
+    </Login>
+  </>,
 );

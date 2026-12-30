@@ -909,7 +909,7 @@ export function Login({
               <button
                 className="textLink"
                 type="button"
-                title={t("Sign out", "로그아웃")}
+                data-tip={t("Sign out", "로그아웃")}
                 onClick={lock}
               >
                 {t("Sign out", "로그아웃")}

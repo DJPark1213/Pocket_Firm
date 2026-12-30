@@ -656,7 +656,7 @@ export function Planner({
               ref={canvas}
               width="1000"
               height="590"
-              title={
+              data-tip={
                 drawing
                   ? trim
                   : tool
@@ -694,7 +694,7 @@ export function Planner({
               >
                 <button
                   aria-label={l("Rotate", "회전")}
-                  title={l("Rotate", "회전")}
+                  data-tip={l("Rotate", "회전")}
                   onClick={() => {
                     const t = (turn + 1) % 4;
                     const next = seatTurn(m, picked, t);
@@ -717,7 +717,7 @@ export function Planner({
                 {!station(tool) && (
                   <button
                     aria-label={l("Remove", "제거")}
-                    title={l("Remove", "제거")}
+                    data-tip={l("Remove", "제거")}
                     onClick={() => {
                       change(picked, -1);
                       choose();
@@ -730,7 +730,7 @@ export function Planner({
                 )}
                 <button
                   aria-label={l("Confirm placement", "배치 확정")}
-                  title={l("Confirm placement", "배치 확정")}
+                  data-tip={l("Confirm placement", "배치 확정")}
                   onClick={() => choose()}
                 >
                   <svg viewBox="0 0 24 24">
@@ -746,7 +746,7 @@ export function Planner({
             <button
               key={i}
               disabled={busy}
-              title={text}
+              data-tip={text}
               aria-label={text}
               className={cn(tool === -2 - i)}
               onClick={() => {
@@ -818,7 +818,7 @@ export function Planner({
                 ＋ {l("Add floor", "층 추가")}
               </button>
               <button
-                title={l(
+                data-tip={l(
                   "Keep teams, elevator, stations and Exec Office",
                   "부서, 엘리베이터, 시설 및 대표실 유지",
                 )}
@@ -932,7 +932,7 @@ export function Planner({
                 {[l("Brush", "브러시"), l("Eraser", "지우개")].map((v, i) => (
                   <button
                     key={i}
-                    title={v + " · " + trim}
+                    data-tip={v + " · " + trim}
                     aria-label={v}
                     className={cn(erase === !!i)}
                     onClick={() => eraser(!!i)}
@@ -958,7 +958,7 @@ export function Planner({
               </div>
               <button
                 className="chosen"
-                title={trim}
+                data-tip={trim}
                 onClick={() => finish(false)}
               >
                 {l("Done", "완료")}
@@ -968,7 +968,7 @@ export function Planner({
                 checkpoint.current.draft.floors[page]?.tiles.includes(tool) && (
                   <button
                     className="danger"
-                    title={l(
+                    data-tip={l(
                       "Keep the department and all employees",
                       "부서와 직원 유지",
                     )}
@@ -1053,7 +1053,7 @@ export function Planner({
                 {[16, 17].map((k) => (
                   <button
                     key={k}
-                    title={l(
+                    data-tip={l(
                       "Click open space to relocate",
                       "빈 공간을 클릭해 이동",
                     )}

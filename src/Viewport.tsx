@@ -100,7 +100,7 @@ export function useViewport(ko: boolean, labels = true) {
   const controls = (
     <div className="viewTools">
       <button
-        title={l("Zoom out", "축소")}
+        data-tip={l("Zoom out", "축소")}
         aria-label={l("Zoom out", "축소")}
         disabled={view.scale <= 0.75}
         onClick={() => zoom(-1)}
@@ -109,7 +109,7 @@ export function useViewport(ko: boolean, labels = true) {
       </button>
       <button
         className="fitView"
-        title={l(
+        data-tip={l(
           "Reset view · Wheel to zoom · Middle-drag to pan",
           "화면 초기화 · 휠로 확대/축소 · 가운데 버튼으로 이동",
         )}
@@ -119,7 +119,7 @@ export function useViewport(ko: boolean, labels = true) {
         {view.scale * 100}%
       </button>
       <button
-        title={l("Zoom in", "확대")}
+        data-tip={l("Zoom in", "확대")}
         aria-label={l("Zoom in", "확대")}
         disabled={view.scale >= 2}
         onClick={() => zoom(1)}
@@ -128,7 +128,7 @@ export function useViewport(ko: boolean, labels = true) {
       </button>
       <button
         aria-label={l("Recenter", "중앙 정렬")}
-        title={l("Recenter", "중앙 정렬")}
+        data-tip={l("Recenter", "중앙 정렬")}
         onClick={() => set((v) => ({ ...v, x: 0, y: 0 }))}
       >
         <svg
@@ -145,7 +145,7 @@ export function useViewport(ko: boolean, labels = true) {
         </svg>
       </button>
       {labels && (
-        <button title={eye} aria-label={eye} onClick={() => hide(!hidden)}>
+        <button data-tip={eye} aria-label={eye} onClick={() => hide(!hidden)}>
           <svg
             width="18"
             height="18"

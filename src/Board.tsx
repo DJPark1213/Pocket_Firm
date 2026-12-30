@@ -227,7 +227,7 @@ export default function Board({
               }
             }}
             className={p ? "sprite" : "sign"}
-            title={
+            data-tip={
               p && "id" in p && !p.assignment?.connected
                 ? label + (ko ? " · AI 미연결" : " · AI not connected")
                 : label

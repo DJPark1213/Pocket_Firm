@@ -2,6 +2,9 @@
   box-sizing: border-box;
 }
 :root {
+  --pf-gold: #ffcb7d;
+  --pf-action-gap: 8px;
+  --pf-control-height: 44px;
   font:
     14px/1.4 "Segoe UI",
     "Malgun Gothic",

@@ -367,9 +367,31 @@ aside summary {
   stroke-linejoin: round;
   fill: none;
 }
-.personForm > button.wide {
+.formActions,
+.keyRow > div.formActions,
+.keyRow form .keyActions {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: var(--pf-action-gap);
+  margin: 16px 0 0;
+  width: 100%;
+  align-items: stretch;
+}
+.keyRow form .keyActions {
+  grid-template-columns: 1fr 1.5fr 1fr;
+}
+.formActions > button,
+.keyActions > button {
+  min-height: var(--pf-control-height);
+  text-align: center;
   justify-content: center;
-  align-items: center;
+  white-space: normal;
+}
+aside .formActions > button.fire {
+  margin: 0;
+}
+.keyRow .keyActions > button {
+  padding-inline: 4px;
 }
 .personForm {
   padding-top: 10px;

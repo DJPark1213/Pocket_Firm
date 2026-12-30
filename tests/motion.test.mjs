@@ -228,6 +228,13 @@ test("shared rooms have one accessible table each and distinct boards", () => {
     const tables = furnishings.filter((f) => f.top);
     assert.equal(tables.length, 1);
     assert.ok(tables[0].top.length >= (id === 12 ? 10 : 2));
+    const { top, chairs } = tables[0];
+    const width = new Set(top.map(n => n % 24)).size;
+    const height = top.length / width;
+    const axis = width > height ? "y" : "x";
+    assert.equal(new Set(chairs.map(c => c.at)).size, chairs.length);
+    for (const sign of ["+", "-"])
+      assert.equal(chairs.filter(c => c.back === sign + axis).length, Math.max(width, height));
     assert.ok(furnishings.some((f) => f.kind === "board"));
     for (const { at, back } of tables[0].chairs) {
       assert.ok(

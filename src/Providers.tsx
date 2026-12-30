@@ -353,9 +353,19 @@ export default function Providers({
                           )}
                       </p>
                     )}
-                    <div>
+                    <div className="keyActions">
                       <button
-                        title={l(
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          warn("");
+                          show(undefined);
+                        }}
+                      >
+                        {l("Cancel", "취소")}
+                      </button>
+                      <button
+                        data-tip={l(
                           "Check the key with " +
                             names[p] +
                             " and save only if the model list is available.",
@@ -371,7 +381,7 @@ export default function Providers({
                           : l("Check & save", "확인 후 저장")}
                       </button>
                       <button
-                        title={l(
+                        data-tip={l(
                           "Save in Windows Credential Manager without contacting the provider.",
                           "제공자에 연결하지 않고 Windows 자격 증명 관리자에 저장합니다.",
                         )}
@@ -380,16 +390,6 @@ export default function Providers({
                         disabled={busy}
                       >
                         {l("Save key", "키 저장")}
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => {
-                          warn("");
-                          show(undefined);
-                        }}
-                      >
-                        {l("Cancel", "취소")}
                       </button>
                     </div>
                   </form>
@@ -405,19 +405,19 @@ export default function Providers({
                       {l("Linked employees", "연결된 직원")} {c.employees} ·{" "}
                       {l("Assignments", "배정")} {c.assignments}
                     </small>
-                    <div>
+                    <div className="formActions">
+                      <button
+                        disabled={busy}
+                        onClick={() => confirm(undefined)}
+                      >
+                        {l("Cancel", "취소")}
+                      </button>
                       <button
                         className="fire"
                         disabled={busy}
                         onClick={() => run({ kind: "disconnect", provider: p })}
                       >
                         {l("Remove key", "키 삭제")}
-                      </button>
-                      <button
-                        disabled={busy}
-                        onClick={() => confirm(undefined)}
-                      >
-                        {l("Cancel", "취소")}
                       </button>
                     </div>
                   </>
@@ -568,7 +568,7 @@ function modelPrice(data: Data | undefined, ko: boolean) {
       ? l("Last provider check", "최근 제공자 확인")
       : l("Standard text rates · 2026-12-29", "표준 텍스트 요금 · 2026-12-29");
     return (
-      <span title={[source, extra].filter(Boolean).join(" · ")}>
+      <span data-tip={[source, extra].filter(Boolean).join(" · ")}>
         {[tokens, perRequest].filter(Boolean).join(" + ") ||
           l("Price unavailable", "가격 정보 없음")}
         {long ? "*" : ""}

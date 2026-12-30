@@ -82,7 +82,7 @@ export function DepartmentPanel({
                 {!p.assignment?.connected && (
                   <i
                     className="aiOffline"
-                    title={l("AI not connected", "AI 미연결")}
+                    data-tip={l("AI not connected", "AI 미연결")}
                   />
                 )}
                 {p.name}

@@ -1,0 +1,36 @@
+#office-tip {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  overflow: visible;
+  pointer-events: none;
+  max-width: min(284px, 90vw);
+  padding: 10px 13px;
+  border: 1px solid #775a88;
+  border-left: 4px solid var(--pf-gold);
+  border-radius: 6px;
+  background: #30233e;
+  color: #fff3dc;
+  font: 13px/1.45 "Segoe UI", "Malgun Gothic", sans-serif;
+  overflow-wrap: anywhere;
+  box-shadow: 0 4px 0 #150d2044;
+}
+#office-tip::before {
+  content: "✦";
+  color: var(--pf-gold);
+  margin-right: 7px;
+}
+#office-tip::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+  left: var(--arrow);
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+  border-top-color: #775a88;
+}
+#office-tip.below::after {
+  top: auto;
+  bottom: 100%;
+  border-color: transparent transparent #775a88;
+}

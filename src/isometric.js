@@ -1850,12 +1850,9 @@ export function paintOffice(C, floor, groups, executives, plan, options = {}) {
                 );
                 if (!top.every(inside)) continue;
                 const chairs = [];
-                const count = i === 12 ? Math.ceil(length / 2) : 1;
+                // One seat per place setting, only on the two long edges.
                 for (const side of [-1, 1])
-                  for (let j = 0; j < count; j++) {
-                    const offset = Math.round(
-                      (j * (length - 1)) / Math.max(1, count - 1),
-                    );
+                  for (let offset = 0; offset < length; offset++) {
                     const across = side < 0 ? -1 : depth;
                     chairs.push({
                       at: cell(

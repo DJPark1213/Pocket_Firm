@@ -364,7 +364,7 @@ export function Composer({
         )}
         <button
           disabled={blocked || locked}
-          title={l(
+          data-tip={l(
             "Attach local files · 10 MiB total",
             "파일 첨부 · 총 10 MiB",
           )}

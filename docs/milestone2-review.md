@@ -117,3 +117,13 @@ The owner can accept the company suggestion at hire, pick a fixed provider and m
 ### 2.3.4 refinement · Connection required
 
 [Readiness, model maximum and migration evidence](reviews/2.3.4-readiness.md) supersedes the editable token cap described above. Schema 12 retains old session snapshots. The debug build passed compilation. Native desktop review and live execution remain open.
+
+## Interface refinement after 2.3.4
+
+Applied the [UI standard](ui-standard.md). Cancel and the primary action share a row after form content. Key entry retains both verification and offline save alongside Cancel. Tooltip uses localized data-tip text and a shared gold-accent popover. Shared table layouts reserve one chair at each long-edge setting before checking paths and placing other furniture.
+
+Manual review of isolated Edge renders used simulated company data. English Add employee at 1320 × 820 and Korean Edit employee at 980 × 740 showed aligned actions at the end of the scrolling form. Add cancellation returned to the roster. Checked tooltip focus, hover and Escape. The overview showed 12 meeting chairs and six creative chairs. The filtered shared rooms test passed for seat counts, direction, access, doors and boards. Windows debug build passed. Native desktop review and unusual custom room shapes remain unverified.
+
+~~~powershell
+node --test --test-name-pattern="shared rooms" tests/motion.test.mjs
+~~~
