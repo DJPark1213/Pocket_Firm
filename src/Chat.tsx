@@ -270,7 +270,7 @@ export function Composer({
       requestAnimationFrame(() => editor.current?.focus());
     }
   }
-  return (
+  const composer = (
     <div className={chat.personal ? "composer employeeComposer" : "composer"}>
       {(draft.files.length > 0 || error || recording) && (
         <div className="chips">
@@ -345,15 +345,6 @@ export function Composer({
           </button>
         </footer>
       </dialog>
-      {blocked && (
-        <div className="aiWarning" role="alert">
-          <i className="aiOffline" />
-          {l(
-            "AI not connected. Connect a model in Edit employee before sending.",
-            "AI 미연결. 직원 수정에서 모델을 연결한 후 전송하세요.",
-          )}
-        </div>
-      )}
       <div className="composeRow">
         {!chat.personal && (
           <select
@@ -436,6 +427,20 @@ export function Composer({
         </button>
       </div>
     </div>
+  );
+  return (
+    <>
+      {blocked && (
+        <div className="aiWarning" role="alert">
+          <i className="aiOffline" />
+          {l(
+            "AI not connected. Connect a model in Edit employee before sending.",
+            "AI 미연결. 직원 수정에서 모델을 연결한 후 전송하세요.",
+          )}
+        </div>
+      )}
+      {composer}
+    </>
   );
 }
 function Material({ file, ko }: { file: Attachment; ko: boolean }) {

@@ -1125,7 +1125,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
         )}
       </main>
       {error && (
-        <div role="alert">
+        <div className="officeError" role="alert">
           {message}{" "}
           <button onClick={() => location.reload()}>
             {l("Reload", "다시 불러오기")}

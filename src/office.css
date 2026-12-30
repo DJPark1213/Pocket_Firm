@@ -184,7 +184,7 @@ aside button,
 aside input,
 aside select,
 article,
-[role="alert"] button {
+.officeError button {
   background: white;
   border: 1px solid #dfd4d7;
 }
@@ -260,7 +260,7 @@ footer {
   align-items: center;
   justify-content: center;
 }
-[role="alert"] {
+.officeError {
   position: fixed;
   bottom: 78px;
   right: 15px;
@@ -486,7 +486,19 @@ aside button.fire:hover {
   height: clamp(6px, 0.72cqw, 11px);
 }
 .aiWarning {
+  flex: none;
+  display: flex;
+  align-items: baseline;
+  width: min(100%, 1120px);
+  margin: 8px 0 0;
+  padding: 8px 10px;
+  border-radius: 8px;
   font-size: 13px;
-  padding: 4px 6px 8px;
-  line-height: 1.45;
+  line-height: 1.4;
+  color: #792536;
+  background: #ffe5df;
+  overflow-wrap: anywhere;
+}
+#root .aiWarning + .composer {
+  margin-top: 6px;
 }

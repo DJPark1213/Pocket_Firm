@@ -130,7 +130,7 @@ test("connection indicators, direct chat and assignment gate", async () => {
   try {
     const p = await browser.newPage();
     p.setDefaultTimeout(3500);
-    await p.setContent("<main></main>");
+    await p.setContent('<div id="root"><main></main></div>');
     const bundle = await build({
       stdin: {
         contents: `
@@ -139,13 +139,17 @@ test("connection indicators, direct chat and assignment gate", async () => {
       import Board from './src/Board';
       import Assignments from './src/Assignments';
       import './src/office.css';
+      import './src/shell.css';
       window.__TAURI_INTERNALS__={invoke:async()=>[]};
       const office={teams:[{id:1,theme:1,name:'Eng',slot:0}],language:'en',people:[{id:1,team:1,name:'Alex',seat:0,look:0},{id:2,team:1,name:'Jo',seat:1,look:1,assignment:{connected:true}}],notes:[],meetings:[],executives:[],former:[]};
-      function Fixture(){
+      function Fixture({connected=false}){
+        office.people[0].assignment={connected};
         const chat=useChat(office);
-        return <><Board office={office} page={0}/><Composer chat={chat.employee(1)}/><Composer chat={chat} thread={chat.choose}/><Assignments office={office}/></>
+        return <><section><Board office={office} page={0}/><Composer chat={chat} thread={chat.choose}/></section><aside className="thread"><Assignments office={office}/><Composer chat={chat.employee(1)}/></aside></>
       }
-      createRoot(document.querySelector('main')).render(<Fixture/>);
+      const root=createRoot(document.querySelector('main'));
+      window.reconnect=()=>root.render(<Fixture connected/>);
+      root.render(<Fixture/>);
     `,
         resolveDir: process.cwd(),
         loader: "tsx",
@@ -166,8 +170,31 @@ test("connection indicators, direct chat and assignment gate", async () => {
     await p.getByLabel("Recipient").selectOption("person:1");
     assert.ok(await p.getByLabel("Shared message").isDisabled());
     assert.equal(await p.locator(".aiWarning").count(), 2);
+    for (const width of [1440, 960]) {
+      await p.setViewportSize({ width, height: 800 });
+      const aligned = await p.locator(".aiWarning").evaluateAll((nodes) =>
+        nodes.every((node) => {
+          const box = node.getBoundingClientRect(),
+            composer = node.nextElementSibling.getBoundingClientRect();
+          return (
+            getComputedStyle(node).position === "static" &&
+            Math.abs(box.left - composer.left) < 1 &&
+            Math.abs(box.right - composer.right) < 1 &&
+            composer.top >= box.bottom &&
+            composer.top - box.bottom <= 10 &&
+            node.scrollWidth <= node.clientWidth
+          );
+        }),
+      );
+      assert.ok(
+        aligned,
+        "warnings should wrap directly above their own composer",
+      );
+    }
     await p.getByLabel("Recipient").selectOption("person:2");
     assert.ok(await p.getByLabel("Shared message").isEnabled());
+    assert.equal(await p.locator("section .aiWarning").count(), 0);
+    assert.equal(await p.locator("aside .aiWarning").count(), 1);
     await p.getByLabel("Objective").fill("Review");
     await p.locator(".assignments select").selectOption("1");
     assert.ok(await p.getByText("Save draft").isDisabled());
@@ -177,6 +204,9 @@ test("connection indicators, direct chat and assignment gate", async () => {
     );
     await p.locator(".assignments select").selectOption("2");
     assert.ok(await p.getByText("Save draft").isEnabled());
+    await p.evaluate(() => window.reconnect());
+    await p.locator("aside .aiWarning").waitFor({ state: "detached" });
+    assert.ok(await p.getByLabel("Message employee").isEnabled());
   } finally {
     await browser.close();
   }
