@@ -747,11 +747,9 @@ Revisit SBOM formats, scanners, publishers, rollout thresholds, model tooling, s
 | R · C | Compare adoption, integration and native alternatives on need, overlap, correctness, security, maintenance, performance, costs, packaging, portability, data control, replacement and license. Scale review to impact. | Now |
 | S · C | Introduce eight logical responsibilities incrementally as existing areas change. Avoid a service split or wholesale rewrite. | Direction now |
 
-## E7 — Implementation roadmap and review
+## E7 — Implementation roadmap and review · Owner selected C for all 15 decisions
 
 See [architectural reconciliation](architecture-reconciliation.md) for A1–E6 coverage, conflicts, evidence gaps, proposed increments and decision gates. Framework evaluation is a commitment to compare, not evidence of a completed benchmark.
-
-## E7 — Owner selected C for all 15 decisions
 
 A. Introduce module boundaries incrementally.
 B. Share execution infrastructure with distinct conversation and assignment origins.
@@ -770,3 +768,35 @@ N. Compare frameworks behind replaceable interfaces before adoption.
 O. Require targeted risk-based evidence and milestone regression gates.
 
 These decisions authorize planning direction only. Live calls and purchases require separate approval.
+
+### Milestone2.4 — Why employee conversation comes first
+
+E7 B, D, E and L–O apply here. The owner should be able to ask an employee a question, continue the conversation and inspect the cost without creating a project. For example, asking an engineer “What information would you need to compare two suppliers?” can produce a checklist. It gives no authority to open quotes, create an assignment or contact suppliers. A subsequent proposal belongs to 2.5.
+
+**Starting point.** The [desktop composer](../src/Chat.tsx) reaches the Tauri conversation command and [local chat storage](../src-tauri/src/chat.rs). Saved text alone gives no evidence of inference. Earlier work demonstrated [controlled supplier execution](reviews/2.3.6.md) with simulated transport. Its assignment requirement makes direct reuse incomplete. Creating a draft for every greeting would distort project history. A separate chatbot would duplicate accounting, stop and recovery controls. We chose one execution path with two explicit origins.
+
+| Increment | Technology and reason | Evidence required |
+| --- | --- | --- |
+| 2.4.1 · AC089 | Rust, rusqlite and [SQLite v13](../src-tauri/src/conversation.sql) keep text, speaker links and execution identity together locally. One employee thread per company, one active turn per thread. A stable client key distinguishes duplicate delivery from a deliberate repeat with a fresh key. | [Controlled review](reviews/2.4.1.md) covers upgrade, rollback, restart, isolation and duplicate writers. The internal helper remains disconnected from desktop sending. |
+| 2.4.2 · AC090 | Reuse the Rust connector contract, fixed employee model and shared integer micro-USD accounting. Keep role instructions short and include only authorized recent thread text. No separate classifier call for ordinary chat. | Simulate transport and fixture data. Exercise real request construction, authorization, reservation, parsing, one linked reply and settlement. Deny mismatches, duplicate dispatch, overspend and silent fallback. |
+| 2.4.3 · AC091 | React and TypeScript reuse the shared composer and employee sidebar. Tauri IPC keeps credential access and provider selection checks in Rust. Stream text only where supported. | Review English and Korean pending, blocked, streaming, failed and completed states. Show omitted context, unsupported materials and disconnection above the composer. Preserve profile and work navigation. |
+| 2.4.4 · AC092 | Persist attempt state in SQLite. Combine stop checks with restart reconciliation because a local cancellation cannot establish what the provider processed or billed. | Interrupt before and after dispatch, during streaming and on logout, company switch or disconnect. Preserve incomplete output and uncertain charges. No automatic resend. |
+| 2.4.5 · AC093 | Use the existing [Windows credential vault and WinHTTP transport](../src-tauri/src/provider_windows.rs) for approved hosted routes. Direct provider accounts and OpenRouter have separate credentials and billing evidence. | Owner tries non-sensitive text after controlled gates. Verify OpenAI and Anthropic separately, plus OpenRouter if offered live. Inspect actual model, response and usage or unresolved billing. Missing access leaves that route open. |
+
+**Required integration change for 2.4.2.** At the 2.4.1 checkpoint, [inference::execute](../src-tauri/src/inference.rs) requires a positive assignment ID and [accounting validation](../src-tauri/src/accounting.rs) joins a running assignment. Carry a typed assignment or conversation origin through both checks. Resolve the employee from the stored origin, verify company, turn, session, active employee and fixed profile, and retain the original assignment checks. Reject mismatched origins before reserving funds. Never invent an assignment ID or bypass validation. Test both paths.
+
+**Target flow for the controlled demonstration.** Labels indicate the intended 2.4.2 test boundary. Only AC089 has passed so far.
+
+```text
+Synthetic owner input and model metadata              SIMULATED
+  → thread, turn, role and bounded context           REAL
+  → session origin, access and budget checks         REAL
+  → fixed connector and request construction         REAL
+  → external provider transport and response         SIMULATED
+  → validation, linked reply and usage settlement    REAL
+  → desktop interaction / live billing               UNTESTED until later gates
+```
+
+The cumulative $25 development ceiling spans companies, routes, retries and milestones. Check remaining exposure before any approved trial. No automatic top-up. Legacy messages, files, recordings and personal assistant data stay outside model context by default. Role guidance supplies a working perspective. Verified skills, wider memory and autonomous actions have separate gates.
+
+**Deferred technology choices.** A bounded conversation can use native Rust and SQLite without adding a workflow server. Revisit LangGraph for complex branching before milestone4, Temporal for distributed recovery, and retrieval indexes when measured context gaps justify them. Evaluate Jev separately for typed decisions. No benchmark result or framework adoption follows from this plan.

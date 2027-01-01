@@ -49,6 +49,7 @@ fn v9_catalog_upgrade() {
     let file = dir.join("office.db");
     let db = Connection::open(&file).unwrap();
     db.execute_batch(include_str!("schema.sql")).unwrap();
+    db.execute_batch(include_str!("chat.sql")).unwrap();
     db.execute_batch(include_str!("runtime.sql")).unwrap();
     db.execute_batch("INSERT INTO provider_connections(alias,provider) VALUES('openai','openai');INSERT INTO model_profiles(connection_id,model) VALUES(1,'example');").unwrap();
     drop(db);
@@ -62,7 +63,7 @@ fn v9_catalog_upgrade() {
     assert_eq!(
         db.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
             .unwrap(),
-        12
+        13
     );
     drop(db);
     for entry in std::fs::read_dir(&dir).unwrap() {

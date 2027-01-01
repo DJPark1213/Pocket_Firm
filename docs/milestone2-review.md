@@ -135,3 +135,7 @@ node --test --test-name-pattern="shared rooms" tests/motion.test.mjs
 ## 2.3.6 · Integrated controlled execution
 
 [Function inventory, data flow, security review and PowerShell walkthrough](reviews/2.3.6.md). AC082 and AC088 passed offline. Eleven focused tests and the separate read-only inspector passed. Sixty-four starts produced one report and one attempt. Actual API spend was $0. The desktop app still exposes drafts only. Live calls, owner authorization and production execution remain separate gates.
+
+## 2.4.1 · Conversation storage and execution origins
+
+[AC089 backend review and terminal demonstration](reviews/2.4.1.md) · 13 focused tests passed. Dispatcher integration remains open for 2.4.2.

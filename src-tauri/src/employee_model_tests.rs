@@ -182,6 +182,7 @@ fn v10_upgrade() {
         let file = root.join("office.db");
         let db = Connection::open(&file).unwrap();
         db.execute_batch(include_str!("schema.sql")).unwrap();
+        db.execute_batch(include_str!("chat.sql")).unwrap();
         db.execute_batch(include_str!("runtime.sql")).unwrap();
         db.execute_batch(include_str!("providers.sql")).unwrap();
         seed(&db);

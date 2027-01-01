@@ -19,7 +19,7 @@ pub fn recover(db: &mut Connection) -> rusqlite::Result<()> {
     tx.execute_batch(
         "
  INSERT INTO execution_events(assignment_id,session_id,kind)
- SELECT assignment_id,id,'interrupted' FROM execution_sessions WHERE status='running';
+ SELECT assignment_id,id,'interrupted' FROM execution_sessions WHERE status='running' AND assignment_id IS NOT NULL;
  UPDATE execution_sessions SET status='interrupted',ended=unixepoch() WHERE status='running';
  UPDATE assignments SET status='interrupted' WHERE status='running';
  UPDATE api_attempts SET status='uncertain' WHERE status='dispatched';

@@ -85,10 +85,10 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
     let mut db = Connection::open(path)?;
     db.execute_batch("PRAGMA foreign_keys=ON;")?;
     let version: i64 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
-    if version > 12 {
+    if version > 13 {
         return Err(rusqlite::Error::InvalidQuery);
     }
-    if version < 12 {
+    if version < 13 {
         if existing {
             let mut backup =
                 path.with_extension(format!("before-layout-{}.db", std::process::id()));
@@ -101,7 +101,9 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
             }
             db.execute("VACUUM INTO ?1", [backup.to_string_lossy().as_ref()])?;
         }
-        let tx = db.transaction()?;
+        // Rebuild the sessions parent in isolation, then check all child references.
+        db.execute_batch("PRAGMA foreign_keys=OFF;")?;
+        let tx = db.transaction_with_behavior(rusqlite::TransactionBehavior::Immediate)?;
         if version == 0 {
             tx.execute_batch(include_str!("schema.sql"))?;
             tx.execute_batch(include_str!("layout.sql"))?;
@@ -156,7 +158,10 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
             tx.execute_batch(include_str!("employee_models.sql"))?;
         }
         // Preserve prior session snapshots. New runs use model metadata.
-        tx.execute_batch(include_str!("readiness.sql"))?;
+        if version < 12 {
+            tx.execute_batch(include_str!("readiness.sql"))?;
+        }
+        tx.execute_batch(include_str!("conversation.sql"))?;
         if furnished && version == 0 {
             for (slot, (name, theme)) in [
                 ("Engineering", 1),
@@ -178,7 +183,11 @@ pub fn open_with_defaults(path: &std::path::Path, furnished: bool) -> rusqlite::
                 )?;
             }
         }
+        if tx.prepare("PRAGMA foreign_key_check")?.exists([])? {
+            return Err(rusqlite::Error::InvalidQuery);
+        }
         tx.commit()?;
+        db.execute_batch("PRAGMA foreign_keys=ON;")?;
     }
     Ok(db)
 }
