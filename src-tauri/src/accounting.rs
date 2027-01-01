@@ -203,15 +203,32 @@ impl<'a> Ledger<'a> {
         let Backend::Hosted(p) = r.profile.backend else {
             return Err(Error::Invalid);
         };
+        let (assignment, thread, turn) = match r.origin {
+            inference::Origin::Assignment(id) => (Some(id), None, None),
+            inference::Origin::Conversation { thread, turn, current } => {
+                if !current() { return Err(Error::Invalid); }
+                (None, Some(thread), Some(turn))
+            }
+        };
         let valid:bool=tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM api_requests q
-            JOIN execution_sessions s ON s.id=q.session_id JOIN assignments a ON a.id=s.assignment_id
-            JOIN employee e ON e.id=a.employee_id JOIN model_profiles m ON m.id=s.profile_id
+            JOIN execution_sessions s ON s.id=q.session_id
+            JOIN employee e ON e.id=?1 AND e.retired=0
+            JOIN model_profiles m ON m.id=s.profile_id
             JOIN provider_connections c ON c.id=m.connection_id
-            WHERE q.id=? AND s.id=? AND a.id=? AND e.id=? AND e.retired=0 AND s.status='running'
-            AND a.status='running' AND c.id=? AND c.provider=? AND c.enabled=1 AND c.health='verified'
-            AND m.model=? AND m.effort=?)",
-            params![id,r.session,r.assignment,r.employee,r.profile.connection_id,p.name(),r.profile.model,r.profile.effort.unwrap_or("")],
+            WHERE q.id=?2 AND s.id=?3 AND s.status='running'
+            AND c.id=?4 AND c.provider=?5 AND c.enabled=1 AND c.health='verified'
+            AND m.model=?6 AND m.effort=?7 AND (
+              (s.assignment_id=?8 AND EXISTS(SELECT 1 FROM assignments a
+                WHERE a.id=s.assignment_id AND a.employee_id=e.id AND a.status='running'))
+              OR (s.thread_id=?9 AND s.turn_id=?10 AND q.purpose='employee_chat'
+                AND c.alias=c.provider AND c.vault_ref IS NOT NULL
+                AND EXISTS(SELECT 1 FROM conversation_threads h
+                  JOIN employee_models em ON em.employee_id=h.employee_id
+                  WHERE h.id=s.thread_id AND h.employee_id=e.id AND em.profile_id=s.profile_id))
+            ))",
+            params![r.employee,id,r.session,r.profile.connection_id,p.name(),r.profile.model,
+                r.profile.effort.unwrap_or(""),assignment,thread,turn],
             |row|row.get(0),
         )?;
         if !valid {

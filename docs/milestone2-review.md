@@ -139,3 +139,7 @@ node --test --test-name-pattern="shared rooms" tests/motion.test.mjs
 ## 2.4.1 · Conversation storage and execution origins
 
 [AC089 backend review and terminal demonstration](reviews/2.4.1.md) · 13 focused tests passed. Dispatcher integration remains open for 2.4.2.
+
+## 2.4.2 · Controlled employee conversation
+
+[AC090 implementation, security checks and terminal demo](reviews/2.4.2.md) · 43 focused checks passed. Synthetic transport only. Desktop integration remains open for 2.4.3.

@@ -1068,7 +1068,7 @@ E7 C reconciles architecture E4 L with B4, P1 and AC071. Keep individual owner a
 2. Validate initial hosted API connectors and R1–R5 on real hardware, including screen lock, crash recovery, isolation and cancellation. Evaluate Dot or Duet separately.
 3. Validate A1–A8 with measured workloads. Set routing benchmarks, precedence, funding and retry defaults. Test retrieval quality, SynapTrace migration, partial data and understanding accuracy against reviewed fixtures.
 4. Select isolation technologies, recovery factors, snapshot format, deletion guarantees, retention periods and supported source formats. Test offline recovery and host capacity. Validate D14–D15 against the HTML.
-5. Review milestone1–milestone5 for MVP readiness under the roadmap. Mobile, hosting and distributed execution remain deferred.
+5. Review the expanded [delivery sequence](delivery-register.md) through milestone10 for MVP readiness. Revisit each affected decision with the owner before implementation. Mobile, hosting and distributed execution remain deferred.
 
 ## Maintaining this specification
 

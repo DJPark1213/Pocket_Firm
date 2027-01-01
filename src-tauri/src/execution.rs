@@ -366,7 +366,7 @@ pub fn run(
     let result = (|| {
         let request = Request {
             employee: job.employee,
-            assignment: job.assignment,
+            origin: crate::inference::Origin::Assignment(job.assignment),
             session: s.id,
             attempt: 0,
             profile: connector.profile(),

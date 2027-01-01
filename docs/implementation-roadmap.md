@@ -48,28 +48,47 @@ For each change, identify the relevant trust boundaries in the flow diagram. Rep
 
 ## Release boundaries
 
-| Milestone | Result the owner can inspect | Depends on | Owner review |
-|---|---|---|---|
-| milestone1 | Interactive pixel office on Windows with saved local state | None | Accepted · 2026-12-29 |
-| milestone2 | Bilingual prototype with multiple live API connectors and a restartable assignment | milestone1 | First useful workflow |
-| milestone3 | Searchable decisions, evidence and deliverable revisions | milestone2 | Evidence packet |
-| milestone4 | Two employees working safely in parallel with independent verification | milestone3 | Isolation and quality |
-| milestone5 | Installable local MVP with bounded unattended work and recovery | milestone4 | Daily-use decision |
-| milestone6 | Customizable office, organization and employee experience | milestone5 | Evidence packet |
-| milestone7 | Project leadership, meetings, policy editing and simulation | milestone6 | Evidence packet |
-| milestone8 | Project import, full memory lifecycle and owner understanding | milestone7 | Evidence packet |
-| milestone9 | Advanced workstation controls and approved integrations | milestone8 | Evidence packet |
-| milestone10 | Sweyvi product, inventory, finance and correspondence workflow | milestone9 | Evidence packet |
-| milestone11 | Windows release candidate and whole-product regression | milestone10 | Release decision |
+The owner selected expansion with no fixed milestone count. This working sequence has **20 independently reviewable milestones**, including 10 through daily-use MVP. Decision references use the current sequence. Use ReviewPackage in the decision matrix for current numbering. Each milestone below can be accepted, revised or blocked separately. The exact split is revisable during owner review. One milestone is accepted. Controlled submilestones do not count as accepted releases.
 
-milestone1–milestone5 form the first usable release. milestone6–milestone11 extend it. One milestone is accepted out of five for the MVP and eleven overall. [milestone2.1 through 2.2.1](milestone2-review.md) cover runtime storage, provider settings and local owner login. The adaptive company overview and 20 department themes are approved. The internal connector contract and manual key checks shipped in 2.3.1. The internal OpenRouter connector passed controlled tests in 2.3.2. Five direct text adapters passed controlled checks in 2.3.3. Employee selection, connection gates, red dots and model maximum handling passed controlled checks in 2.3.4. See [the readiness refinement](reviews/2.3.4-readiness.md). The [2.3.5 accounting review](reviews/2.3.5.md) passed controlled reservation, failure and recovery checks. The [2.3.6 integrated supplier comparison](reviews/2.3.6.md) passed controlled backend review, including role-specific request assembly and read-only restart inspection. Desktop execution and authorized live checks remain open. Live provider authentication is unverified. The guided office tour and Settings replay (U1, AC031) remain open for a later milestone2 increment once the controls they explain are available. Rulebook and Security controls will ship alongside their planned functionality. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
+Use the [delivery register](delivery-register.md) for dependencies and demonstrations, [decision matrix](decision-traceability.csv) for individual choices, [technology evaluations](technology-evaluations.md) for comparisons and [implementation gaps](implementation-gaps.md) for blockers. Reopen relevant decisions one at a time with the owner before implementing each package. Preserve prior reasoning and record revisions. This review takes precedence over earlier automatic progression wording.
+
+| Milestone | Independently demonstrated result | Depends on |
+|---|---|---|
+| 1 | Local bilingual office accepted | — |
+| 2 | Employee conversations, authorized supplier comparison and guided setup | 1 |
+| 3 | Searchable decisions and versioned evidence | 2 |
+| 4 | Bounded context, initial specialization and learning candidates | 3 |
+| 5 | Interactive hierarchy and safe branch transfers | 4 |
+| 6 | Delegation, human actions and durable scheduling | 5 |
+| 7 | Isolated parallel coding and non-code coordination | 6 |
+| 8 | Independent verification and owner review of parallel results | 7 |
+| 9 | Bounded unattended execution and incident recovery | 8 |
+| 10 | Installable, restorable daily-use MVP | 9 |
+| 11 | Custom office, workforce, qualifications and handover | 10 |
+| 12 | Managed projects, meetings and archival | 11 |
+| 13 | Editable governance, permissions and simulation | 12 |
+| 14 | Knowledge ingestion, correction and forgetting | 13 |
+| 15 | Academy and evidence-based owner understanding | 14 |
+| 16 | Workstations and external tool integration | 15 |
+| 17 | Personal assistant and owner handover | 16 |
+| 18 | Sweyvi engineering, supply and inventory | 17 |
+| 19 | Finance and controlled correspondence | 18 |
+| 20 | Production release and recovery rehearsal | 19 |
+
+Run product, infrastructure and verification work together for each capability. The MVP must support both a supplier decision and a software change. Defer optional automation or sophisticated hosting if necessary. Never defer the security, cost or failure checks required by enabled paths.
+
+### Current implementation baseline
+
+[2.4.1](reviews/2.4.1.md) shipped to the milestone branch at c7d375c. [2.4.2](reviews/2.4.2.md) has controlled evidence in the working tree. The next checkpoint is [2.4.3 owner review](delivery-register.md#first-owner-agenda--243). No live route is authorized by this plan.
+
+[milestone2.1 through 2.2.1](milestone2-review.md) cover runtime storage, provider settings and local owner login. The adaptive company overview and 20 department themes are approved. The internal connector contract and manual key checks shipped in 2.3.1. The internal OpenRouter connector passed controlled tests in 2.3.2. Five direct text adapters passed controlled checks in 2.3.3. Employee selection, connection gates, red dots and model maximum handling passed controlled checks in 2.3.4. See [the readiness refinement](reviews/2.3.4-readiness.md). The [2.3.5 accounting review](reviews/2.3.5.md) passed controlled reservation, failure and recovery checks. The [2.3.6 integrated supplier comparison](reviews/2.3.6.md) passed controlled backend review, including role-specific request assembly and read-only restart inspection. Desktop execution and authorized live checks remain open. Live provider authentication is unverified. The guided office tour and Settings replay (U1, AC031) remain open for a later milestone2 increment once the controls they explain are available. Rulebook and Security controls will ship alongside their planned functionality. Dependencies express delivery order. Independent technical experiments may run earlier after implementation is authorized. No dependent release passes a failed prerequisite.
 
 ## Architecture references to evaluate
 
 These are research references. No dependency or deployment change is approved. Keep the existing Rust and SQLite implementation as the baseline.
 
-- **Company Database · milestones 3, 8 and 10.** Evaluate [NVIDIA Auto Ontology](https://github.com/NVIDIA/auto-ontology) for shared definitions, aliases, relationships and reviewed calculations. Start with a local example distinguishing quoted, ordered and received quantities. Trace the answer to authorized evidence, preserve conflicting definitions for review and measure indexing cost and retrieval accuracy. Revisit the full service only if it adds enough value to justify its operational footprint.
-- **Work execution · milestones 2, 4 and 7.** Consult [LangGraph](https://github.com/langchain-ai/langgraph) for thread-scoped checkpoints, conditional transitions, parallel work and [approval interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts). Keep project milestones, acceptance criteria, deliverables and verification in Pocket Firm. Link many execution attempts to one task. Demonstrate that a restart during approval cannot repeat a paid call or external action, and that a completed run without verified evidence earns no milestone credit.
+- **Company Database · milestones 3, 14 and 18.** Evaluate [NVIDIA Auto Ontology](https://github.com/NVIDIA/auto-ontology) for shared definitions, aliases, relationships and reviewed calculations. Start with a local example distinguishing quoted, ordered and received quantities. Trace the answer to authorized evidence, preserve conflicting definitions for review and measure indexing cost and retrieval accuracy. Revisit the full service only if it adds enough value to justify its operational footprint.
+- **Work execution · milestones 2, 6 and 12.** Consult [LangGraph](https://github.com/langchain-ai/langgraph) for thread-scoped checkpoints, conditional transitions, parallel work and [approval interrupts](https://docs.langchain.com/oss/python/langgraph/interrupts). Keep project milestones, acceptance criteria, deliverables and verification in Pocket Firm. Link many execution attempts to one task. Demonstrate that a restart during approval cannot repeat a paid call or external action, and that a completed run without verified evidence earns no milestone credit.
 
 ## Employee specialization within existing milestones
 
@@ -79,10 +98,10 @@ Planned work under [M1](product-spec.md#m1--create-and-customize), K1–K3, E8 a
 |---|---|
 | milestone2 · Controlled execution and report generation | When assembling requests, carry the saved department and role into the shared runtime. Resolve built-in guidance only for supported roles in the workflow. With the same model and supplier files, have Procurement prepare a comparison and QA check the evidence and missing terms. Inspect outgoing controlled requests separately from evaluating actual model quality. No per-hire inference. |
 | milestone3 · Company knowledge | Supply authorized project evidence with source references. Show that a new employee identifies missing company information and cannot infer access from a title. |
-| milestone4 · Parallel work and verification | Use one harness for producing and reviewing work. Test independent review, isolation and unchanged budgets and permissions across strategies. |
-| milestone6 · Employee customization and skills | Deliver Advanced overrides and reset, local custom-role matching, approved optional generation and reviewed starter collections. Compare guidance against Vanilla on representative tasks when introducing or materially revising a template. Record quality, revisions, latency and cost. Avoid a benchmark on every hire. |
-| milestone7 · Project leadership | Add lead guidance and optional orchestration skills to managed assignments. Demonstrate a direct task, an authorized split and a denied delegation. Enforce authority in the runtime. |
-| milestones8–9 · Learning and integrations | Apply the existing significance filter to capability gaps. Reuse internal skills first. With authorized external access, propose and inspect candidates before activation. Preserve qualifications and permissions separately. |
+| milestones 6–8 · Parallel work and verification | Use one harness for producing and reviewing work. Test independent review, isolation and unchanged budgets and permissions across strategies. |
+| milestone11 · Employee customization and skills | Deliver Advanced overrides and reset, local custom-role matching, approved optional generation and reviewed starter collections. Compare guidance against Vanilla on representative tasks when introducing or materially revising a template. Record quality, revisions, latency and cost. Avoid a benchmark on every hire. |
+| milestone12 · Project leadership | Add lead guidance and optional orchestration skills to managed assignments. Demonstrate a direct task, an authorized split and a denied delegation. Enforce authority in the runtime. |
+| milestones 14–16 · Learning and integrations | Apply the existing significance filter to capability gaps. Reuse internal skills first. With authorized external access, propose and inspect candidates before activation. Preserve qualifications and permissions separately. |
 
 ## First usable release
 
@@ -109,15 +128,19 @@ The [E7 reconciliation](architecture-reconciliation.md) maps A1–E6 to delivery
 - Search the decision offline from the office, inspect the original instruction and rejected option, and trace the change through one trajectory. Confirm no model calls during ordinary navigation. Revoke access and repeat search, suggestions and context inspection without leaking protected metadata.
 - Deliver a changed-section comparison, a source-to-result trace, a denied-access check and a saved acceptance against the exact file version.
 
-### milestone4 · Demonstrate parallel work without interference
+### milestone4 · Context and employee skills
 
-E7 prerequisite for lead redistribution · demonstrate the [interactive reporting tree](architecture-reconciliation.md#organization-checkpoint) and reviewed transfers under H1 and O8. AC095.
+Reconstruct a long conversation from authorized evidence, compare role guidance against the same task without it and verify that imported skills stay inactive until reviewed. See [4.1 and 4.2](delivery-register.md).
+
+### milestones 5–8 · Demonstrate parallel work without interference
+
+Milestone5 prerequisite for lead redistribution · demonstrate the [interactive reporting tree](architecture-reconciliation.md#organization-checkpoint) and reviewed transfers under H1 and O8. AC095.
 
 - Assign two registered employees independent tasks in separate browser contexts and background terminals against a controlled local site and disposable Git repository. Confirm distinct accounts, process ownership, worktrees, ports and downloads. Test competing writes and a denied out-of-scope operation. No personal desktop handover.
 - Type and copy text on the host throughout the run. Verify no focus theft, keystroke injection or clipboard changes. Stop one session and check the other continues. Show the actual changes and test output. Introduce a failing check, reject completion, repair and have a different employee or owner verify the exact build independently.
 - Supply runtime events, isolation checks, merge diff, resource measurements and failure/recovery evidence. A shared terminal, screenshots alone or the author's unsupported assurance cannot pass.
 
-### milestone5 · Decide whether to use it daily
+### milestones 9–10 · Decide whether to use it daily
 
 - Install on a clean Windows environment. Decline optional dependencies. Complete enabled flows in English and Korean. Schedule an authorized local task, close the office and lock the screen. On return inspect completed work, costs and missed steps. Queue an outgoing draft and a purchase without sending or committing funds.
 - Interrupt a task, restart and verify safe resumption, preservation of paused work and reconciliation of uncertain effects. Trigger a budget boundary and confirm no unauthorized expenditure. Demonstrate working stop controls and truthful failure reporting.
@@ -128,26 +151,26 @@ E7 prerequisite for lead redistribution · demonstrate the [interactive reportin
 
 | ID | Required demonstration and evidence |
 |---|---|
-| milestone6 | Build a nested Engineering organization from an editable template, share a lab, transfer an employee, expand a floor and undo changes. Show the appearance comparison, preserved reporting and access, skill validation, reserve and independent handover. |
-| milestone7 | Run direct and managed assignments, resolve a dependency in a meeting, intervene and stop work. Simulate a conflicting rule against history, test an expiring exception and verify escalation, time boundaries and protected owner recovery. Supply the decision trace and denied-action tests. |
-| milestone8 | Import authorized copies of overlapping conversation and SynapTrace history twice. Show deduplication, one accepted proposal, uncertainty, a corrected gap, affected documents, suppression after restore, memory costs and the offline handover report. |
-| milestone9 | Test supported native, MCP and graphical controls in isolated workspaces. Show takeover, failed cleanup quarantine, denied access and expiration of each personal handover. Record device and application compatibility. Validate an optional assistant separately or mark it unavailable. |
-| milestone10 | Reconcile meeting notes, a Git change and a physical measurement. Receive a partial shipment, calculate currency-aware margins and prepare a quote, purchase and follow-up. Verify separate approval boundaries and duplicate prevention using a controlled destination and transaction sandbox. No live purchases or real banking required. |
-| milestone11 | Produce a clean installer, update and recovery rehearsal. Run the full applicable scenario register on the exact release build. Report all omissions, cost, performance and known issues. Confirm no regression against approved office baselines or financial, communication, isolation and recovery controls. |
+| milestone11 | Build a nested Engineering organization from an editable template, share a lab, transfer an employee, expand a floor and undo changes. Show the appearance comparison, preserved reporting and access, skill validation, reserve and independent handover. |
+| milestones 12–13 | Run direct and managed assignments, resolve a dependency in a meeting, intervene and stop work. Simulate a conflicting rule against history, test an expiring exception and verify escalation, time boundaries and protected owner recovery. Supply the decision trace and denied-action tests. |
+| milestones 14–15 | Import authorized copies of overlapping conversation and SynapTrace history twice. Show deduplication, one accepted proposal, uncertainty, a corrected gap, affected documents, suppression after restore, memory costs and the offline handover report. |
+| milestones 16–17 | Test supported native, MCP and graphical controls in isolated workspaces. Show takeover, failed cleanup quarantine, denied access and expiration of each personal handover. Record device and application compatibility. Validate an optional assistant separately or mark it unavailable. |
+| milestones 18–19 | Reconcile meeting notes, a Git change and a physical measurement. Receive a partial shipment, calculate currency-aware margins and prepare a quote, purchase and follow-up. Verify separate approval boundaries and duplicate prevention using a controlled destination and transaction sandbox. No live purchases or real banking required. |
+| milestone20 | Produce a clean installer, update and recovery rehearsal. Run the full applicable scenario register on the exact release build. Report all omissions, cost, performance and known issues. Confirm no regression against approved office baselines or financial, communication, isolation and recovery controls. |
 
 ## Work packages and owner checkpoints
 
-Each row lists three separately testable packages, read left to right. Attach a short demonstration, exact commit, tests, remaining issues and next package after each. Continue verified intermediate work automatically. Reserve owner decisions for the five stops below. Split reviews into individual demos so the owner can request changes to one outcome without reopening unrelated work.
+These historical groups summarize the detailed register. Attach a short demonstration, exact commit, tests, remaining issues and next package after each. Review each applicable design choice with the owner before the next package. The five stops below group release decisions separately. Split reviews into individual demos so the owner can request changes to one outcome without reopening unrelated work.
 
 | Stop | Packages | Decision |
 |---|---|---|
 | 1 · milestone1 | A. Windows shell and SQLite restart. B. Pixel office and navigation. C. Employee interaction and bilingual layout. | Owner accepted visual direction and local behavior on 2026-12-29. |
 | 2 · milestone2 | A. Shared connector contract and controlled tests for both providers. B. Bounded live comparisons. C. Report, cost, restart and tutorial. | Authorize expanding controlled use beyond the trial. |
-| 3 · milestone3–milestone4 | A. Search and revise a source. B. Isolate concurrent execution. C. Independently challenge and verify delivery. | Approve parallel work. |
-| 4 · milestone5 | A. Clean installation. B. Away, stop and restart. C. Offline restore and export. | Decide whether to adopt the MVP for daily work. |
-| 5 · milestone6–milestone11 | Give each milestone its own demo and evidence packet. Split each into build, negative checks and verified demonstration. | Review accumulated results and decide on release at milestone11. |
+| 3 · milestones 3–8 | A. Search and revise a source. B. Isolate concurrent execution. C. Independently challenge and verify delivery. | Approve parallel work. |
+| 4 · milestone10 | A. Clean installation. B. Away, stop and restart. C. Offline restore and export. | Decide whether to adopt the MVP for daily work. |
+| 5 · milestones 11–20 | Give each milestone its own demo and evidence packet. Split each into build, negative checks and verified demonstration. | Review accumulated results and decide on release at milestone20. |
 
-milestone6–milestone10 have interim evidence reviews without routine blocking sign-off. Stop earlier for new authority, spending, sensitive data exposure, changed scope or a consequential unresolved risk. Keep personal handovers, purchase and communication approvals separate. Only explicitly optional items can move to a follow-up with a recorded reason and target.
+Milestones 11–19 have interim evidence reviews without routine blocking sign-off. Stop earlier for new authority, spending, sensitive data exposure, changed scope or a consequential unresolved risk. Keep personal handovers, purchase and communication approvals separate. Only explicitly optional items can move to a follow-up with a recorded reason and target.
 
 ## Branches and testing
 
@@ -161,14 +184,14 @@ The owner approved a cumulative **$25 USD** development testing ceiling across a
 
 ## Coverage and review rules
 
-Use the [acceptance scenarios](product-spec.md#acceptance-scenarios) as the regression register. The [review checklist](acceptance-register.csv) assigns each existing scenario to its first full review. M1–M5 in the specification designate employee requirements. Record the exact build, evidence path and reviewer when running each case. Add new cases with fresh IDs as scope changes. Split multi-part scenarios into observable checks. Earlier milestones must enforce every safeguard relevant to what they enable. For example, milestone2 needs the budget gate even though wider financial workflows arrive in milestone10. Keep later capabilities disabled until verified.
+Use the [acceptance scenarios](product-spec.md#acceptance-scenarios) as the regression register. The [review checklist](acceptance-register.csv) assigns each existing scenario to its first full review. M1–M5 in the specification designate employee requirements. Record the exact build, evidence path and reviewer when running each case. Add new cases with fresh IDs as scope changes. Split multi-part scenarios into observable checks. Earlier milestones must enforce every safeguard relevant to what they enable. For example, milestone2 needs the budget gate even though wider financial workflows arrive in milestone19. Keep later capabilities disabled until verified.
 
 - **Before work** freeze scope, prerequisite build, required and optional checks, reviewer, any measured thresholds, preservation constraints and permitted spending. Run feasibility checks before depending on platform-specific behavior. Preserve baselines when requirements change.
 - **At submission** provide a launchable build or artifact, exact commit and build identifier, reproduction steps, expected and observed results, evidence links, bilingual screenshots where relevant, known defects, cost, changes since last review and recovery instructions. Keep credentials, private conversations and test copies out of the repository.
 - **At verification** run deterministic checks first and require independent inspection of consequential outcomes. Clearly label live, controlled and simulated evidence. Record pass, fail, blocked or untested for each check. Missing evidence leaves the check open. A failing or blocked mandatory check prevents acceptance.
-- **At owner checkpoints** offer Accept, Accept with optional follow-up, Request revision, Reject or Defer. Pause dependent work until the owner releases the checkpoint. Intermediate packages may advance after documented verification if all required checks pass. Any unresolved consequential issue still escalates. Milestone approval never grants permission to spend beyond a cap, send, purchase or publish.
+- **At owner checkpoints** offer Accept, Accept with optional follow-up, Request revision, Reject or Defer. Pause dependent work until the owner releases the checkpoint. After verification advance to the next decision review. Any unresolved consequential issue still escalates. Milestone approval never grants permission to spend beyond a cap, send, purchase or publish.
 - **On revision** record the failing criterion, expected change and what must remain unchanged. Retest the fix and affected dependencies on the replacement build. Reopen prior acceptance if a regression invalidates it. Keep the previous recoverable build.
-- **Progress** report accepted milestones out of five for the MVP and out of eleven overall. These counts express scope, not elapsed effort. Use E7 weights only when defined before work. Record actual effort at milestone1 and milestone2 before forecasting dates.
+- **Progress** report accepted milestones out of ten through milestone10 and twenty overall. These counts express scope, not elapsed effort. Use E7 weights only when defined before work. Record actual effort at milestone1 and milestone2 before forecasting dates.
 
 Mobile delivery, hosted coordination, distributed execution and broader platform support remain future work. Keep platform boundaries testable. Local model support follows hosted API validation. No roadmap item authorizes implementation or paid usage by itself.
 

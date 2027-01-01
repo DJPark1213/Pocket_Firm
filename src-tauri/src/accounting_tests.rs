@@ -71,7 +71,7 @@ fn profile(p: Provider) -> Profile<'static> {
 fn request(p: Provider, stop: &AtomicBool) -> Request<'_> {
     Request {
         employee: 42,
-        assignment: 1,
+        origin: crate::inference::Origin::Assignment(1),
         session: 1,
         attempt: 0,
         profile: profile(p),
@@ -556,3 +556,6 @@ fn invalid_receipt_and_retry_budget() {
     );
     println!("PASS negative receipt held and retry rejected one micro-USD above shared remainder");
 }
+
+#[path = "conversation_tests.rs"]
+mod conversation;

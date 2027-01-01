@@ -205,3 +205,5 @@ mod tests {
         );
     }
 }
+#[allow(dead_code)] // Internal only until desktop integration.
+pub(crate) mod dispatch;

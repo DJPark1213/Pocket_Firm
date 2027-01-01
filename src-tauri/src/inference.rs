@@ -24,6 +24,7 @@ pub enum Format {
     Text,
     Json,
 }
+#[derive(Clone, Copy)]
 pub enum Role {
     System,
     User,
@@ -33,9 +34,14 @@ pub struct Message<'a> {
     pub role: Role,
     pub text: &'a str,
 }
+#[derive(Clone, Copy)]
+pub enum Origin<'a> {
+    Assignment(i64),
+    Conversation { thread: &'a str, turn: i64, current: &'a dyn Fn() -> bool },
+}
 pub struct Request<'a> {
     pub employee: i64,
-    pub assignment: i64,
+    pub origin: Origin<'a>,
     pub session: i64,
     pub attempt: i64,
     pub profile: Profile<'a>,
@@ -117,7 +123,11 @@ pub fn execute(
         || request.messages.is_empty()
         || [
             request.employee,
-            request.assignment,
+            match request.origin {
+                Origin::Assignment(id) => id,
+                Origin::Conversation { thread, turn, current } if !thread.is_empty() && current() => turn,
+                _ => return Err(Failure::Invalid),
+            },
             request.session,
             request.attempt,
             request.profile.connection_id,
@@ -188,7 +198,7 @@ mod tests {
             let cancel = AtomicBool::new(false);
             let mut req = Request {
                 employee: 1,
-                assignment: 1,
+                origin: Origin::Assignment(1),
                 session: 1,
                 attempt: 1,
                 profile: c.profile(),

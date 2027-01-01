@@ -4,7 +4,7 @@ This working amendment connects [A1–E6](architecture-decisions.md) to the [pro
 
 ## Current baseline
 
-Milestone1 is accepted. Milestone2 is open through controlled 2.3.6. Six milestone2 register rows pass and six remain open before the additional proposed E7 checks. A passing controlled case does not verify live access. This is a source and document review, without a live database inspection, runtime benchmark or provider test.
+Milestone1 is accepted. Milestone2 has controlled evidence through 2.4.2. See the [delivery register](delivery-register.md) for the current sequence. A passing controlled case does not verify live access. This is a source and document review, without a live database inspection, runtime benchmark or provider test.
 
 | Observed path | Existing boundary | Consequence |
 | --- | --- | --- |
@@ -38,28 +38,28 @@ Each row maps architecture decisions to the earliest relevant work and a later d
 
 | Decisions | Carry into the first enabled path | Later proof or revisit |
 | --- | --- | --- |
-| A1 identity | 2.4 binds company, actor, employee and thread. | 4 isolates concurrent sessions. 9 replaces a single assistant without transferring private context. |
-| A2 roles, skills and hooks | 2.4 uses compact role instructions only. | 3 compares reviewed guidance with vanilla on identical tasks. 4 enforces bounded hooks. 6–7 add customization and owner review. |
-| A3 planning, A4 autonomy | 2 separates discussion, capped planning and execution. A trigger carries no grant. | 4 demonstrates lead distribution, bounded persistence and stop. 5 exercises away mode. 7 adds editable policies. |
-| A5 context and cards | 2.4 uses thread-scoped context, visible omissions and distinct proposal state. | 3 restores originals after compaction. 4 validates action cards, links and approval changes. |
-| B1 delegation, B2 protocols | Preserve actual origin and typed internal messages. | 4 checks temporary inherited rights and parent budgets. 9 evaluates MCP. A2A waits for an external agent. |
-| B3 graphs, B4 scheduling | 2 keeps business work separate from attempts. | Before 4 compare native and LangGraph. Demonstrate independent parallel work, human wait nodes, fairness and bounded children. |
-| B5 recovery | 2.4 uses operation and attempt identities, durable reservations and reconciliation. E7 D confirms B5. | 4–5 recover worker loss, partial success and cancellation without repeating effects. |
-| C1 workspaces, C2 isolation, C3 reservations | 2 restricts the report to named files and output. No general computer control. | 4 tests isolated workers, stale writes, owner edits, revocation and cleanup. 9 tests real applications. |
-| C4 code, C5 other resources | Keep accepted versions distinct from drafts and effects. | 4 verifies combined changes and rejects stale merges. 9–10 verify native assets, external receipts and physical intervention. |
-| C6 verification | 2 separates measurable checks from judgment and gives the owner the actual deliverable. | 4 independently challenges results, requires qualified review, preserves valid later changes on recovery. |
+| A1 identity | 2.4 binds company, actor, employee and thread. | 7 isolates concurrent sessions. 17 replaces a single assistant without transferring private context. |
+| A2 roles, skills and hooks | 2.4 uses compact role instructions only. | 4 compares reviewed guidance with vanilla on identical tasks. 6 enforces bounded hooks. 11–13 add customization and owner review. |
+| A3 planning, A4 autonomy | 2 separates discussion, capped planning and execution. A trigger carries no grant. | 6 demonstrates lead distribution, bounded persistence and stop. 9 exercises away mode. 13 adds editable policies. |
+| A5 context and cards | 2.4 uses thread-scoped context, visible omissions and distinct proposal state. | 4 restores originals after compaction. 6 validates action cards, links and approval changes. |
+| B1 delegation, B2 protocols | Preserve actual origin and typed internal messages. | 6 checks temporary inherited rights and parent budgets. 16 evaluates MCP. A2A waits for an external agent. |
+| B3 graphs, B4 scheduling | 2 keeps business work separate from attempts. | Before 6 compare native and LangGraph. Demonstrate independent parallel work, human wait nodes, fairness and bounded children. |
+| B5 recovery | 2.4 uses operation and attempt identities, durable reservations and reconciliation. E7 D confirms B5. | 6–9 recover worker loss, partial success and cancellation without repeating effects. |
+| C1 workspaces, C2 isolation, C3 reservations | 2 restricts the report to named files and output. No general computer control. | 7 tests isolated workers, stale writes, owner edits, revocation and cleanup. 16 tests real applications. |
+| C4 code, C5 other resources | Keep accepted versions distinct from drafts and effects. | 7 verifies combined changes and rejects stale merges. 16–19 verify native assets, external receipts and physical intervention. |
+| C6 verification | 2 separates measurable checks from judgment and gives the owner the actual deliverable. | 8 independently challenges results, requires qualified review, preserves valid later changes on recovery. |
 | D1 gateway, D2 hosting | 2.4 uses fixed hosted assignments from the owner's computer with one local authority. | Benchmark user-managed local endpoints on this machine before wider deployment. No automatic local or cloud substitution. |
-| D3 optimization | Stable authorized prefixes, bounded output and no unnecessary interpretation call. | 3–8 measure incremental retrieval, cache isolation and Jev decision quality in English and Korean. |
-| D4 finance, D5 inspection | 2.4 attributes attempts, usage, uncertainty, route and stop to the originating turn. | 2 demonstrates controlled funding states. 4–5 handle shared limits and recovery. 10 demonstrates financial workflows. |
-| E1 authority, E2 content | Verify origin and separate trusted instructions from evidence. Preserve source links. | 3–8 test poisoned or conflicting material, scoped promotion, correction and independent confirmation. |
-| E3 agency, E4 flow | Restrict 2.4 to authorized inference. Validate actual destination, never dispatch model-proposed tools. | 4–5 test revocation, descendant containment and disclosure checks. 9–10 test external outcomes and unresolved copies. |
-| E5 supply chain | Apply targeted dependency review when relevant. | 3 imports inactive originals. 4–9 verify hooks, updates, MCP changes and isolation. 11 checks signed release and recovery. |
+| D3 optimization | Stable authorized prefixes, bounded output and no unnecessary interpretation call. | 3–14 measure incremental retrieval, cache isolation and Jev decision quality in English and Korean. |
+| D4 finance, D5 inspection | 2.4 attributes attempts, usage, uncertainty, route and stop to the originating turn. | 2 demonstrates controlled funding states. 6–9 handle shared limits and recovery. 19 demonstrates financial workflows. |
+| E1 authority, E2 content | Verify origin and separate trusted instructions from evidence. Preserve source links. | 3–14 test poisoned or conflicting material, scoped promotion, correction and independent confirmation. |
+| E3 agency, E4 flow | Restrict 2.4 to authorized inference. Validate actual destination, never dispatch model-proposed tools. | 5–9 test revocation, descendant containment and disclosure checks. 16–19 test external outcomes and unresolved copies. |
+| E5 supply chain | Apply targeted dependency review when relevant. | 4 imports inactive originals. 6–16 verify hooks, updates, MCP changes and isolation. 20 checks signed release and recovery. |
 | E6 consolidation | Native modular core, typed boundaries, one ledger and local event history. | Compare optional dependencies before adoption. Keep the core usable without extra servers. |
 
 ## Requirements that need reconciliation
 
 1. **External communication.** Product B4 and P1 and AC071 require owner approval per outgoing communication. Architecture E4 L allows scoped standing disclosures. Proposed interpretation permits preparing recurring drafts and validating fields under standing policy. Sending still requires the exact approved recipient, content and attachments. Any unattended sending exception needs an explicit B4, P1 and AC071 revision. Approval for model processing is a separate purpose.
-2. **Milestone numbering.** Earlier discussion mentioned full memory in milestone6. Preserve the roadmap's milestone3 evidence foundation, milestone6 organizational and skill experience and milestone8 full memory lifecycle. Basic access checks and corrections precede every dependent operation. Academy starts with evidence-linked learning candidates in 3, full owner understanding in 8.
+2. **Milestone numbering.** Use milestone3 for evidence, milestone11 for employee customization and milestone14 for full memory lifecycle. Basic access checks and corrections precede every dependent operation. Academy starts with evidence-linked learning candidates in 3, full owner understanding in 15.
 3. **Providers.** Distinguish five direct adapters, one aggregated route, model families and the separate Jev decision service. The two initial direct live demonstrations remain OpenAI and Anthropic. Verify OpenRouter separately if offered live. Mark other unverified routes unavailable until individually proven. No weakening of AC081 for advertised initial connectors.
 4. **Scope of approval.** The standing $25 cumulative development ceiling and account recharge policies are independent. No provider purchase, new installation, recharge or live test follows from choosing a plan. E5 keeps owner review for behavioral hook changes even if Settings later exposes stricter controls.
 5. **B5 status.** The recorded request for all C preceded presentation of its eight defaults. E7 D confirms all eight. Existing no-replay, stop and pending-billing safeguards remain mandatory independently.
@@ -73,7 +73,7 @@ Owner types → existing composer → authenticated company command → stable t
 | 2.4.1 Storage and origin | 2.3.6 | Introduce durable threads, turns, speaker/origin, client request identity and run linkage. Prefer a session with exactly one assignment or conversation origin. Verify schema upgrade, rollback rehearsal, cross-company denial, retired history and duplicate submits. No external traffic. AC089. |
 | 2.4.2 Controlled round trip | 2.4.1 | Reuse the active identity, current fixed profile, bounded role and authorized recent text, policy, shared reservation and provider contract. Simulate only transport and fixtures. Persist one linked reply, usage and outcome. Concurrent sends cannot overspend. AC090. |
 | 2.4.3 Desktop conversation | 2.4.2 | Keep existing composer and profile/work layout. Show pending, streaming where supported, finished, blocked and failed states in English and Korean. Keep disconnect notices above composer. Local-only material and unsupported routes must be visible before sending. AC091. |
-| 2.4.4 Stop and recovery | 2.4.2–3 | Interrupt before and after dispatch, during streaming and after provider completion. Handle late replies, logout, company switch, disconnect, missing usage and restart. Never resend automatically or present partial output as complete. AC092 and relevant AC022/062. |
+| 2.4.4 Stop and recovery | 2.4.2 and 2.4.3 | Interrupt before and after dispatch, during streaming and after provider completion. Handle late replies, logout, company switch, disconnect, missing usage and restart. Never resend automatically or present partial output as complete. AC092 and relevant AC022/062. |
 | 2.4.5 Owner trial | All controlled checks above | Show read-only evidence and let the owner try actual conversation. Identify provider, authorized non-sensitive text, maximum and remaining cumulative allowance first. Run only approved live routes, identify actual response and reconcile usage. AC093. A blocked live trial remains open. |
 
 Use one in-flight turn per thread initially. Keep histories viewable while blocked. No implicit backfill of old messages into a model. Show what was omitted. Never claim attachment comprehension or voice transcription without a supported, approved path. Apply existing eligibility checks before a send and revalidate before dispatch. If storage fails after dispatch, preserve uncertain exposure for reconciliation.
@@ -87,7 +87,7 @@ Use one in-flight turn per thread initially. Keep histories viewable while block
 | 2.7 Funding and setup | Existing accounting, before live acceptance | Validate pooled eligibility separately from funding, owner opt-in, caps, uncertain balances and provider confirmation through controlled cases. Check budget and stop gates before any earlier paid trial. AC094. |
 | 2.8 Tour and acceptance | Stable 2.4–2.7 controls | Spotlight the real office, replay from Settings, review Korean and English flows, complete authorized supplier trials per initial connector and record owner disposition. AC031 and AC081. A chat-only trial cannot substitute for a report. |
 
-Keep the [milestone3–11 demonstrations](implementation-roadmap.md#first-usable-release), prerequisite chain and owner checkpoints. Milestone5 is the MVP daily-use decision. Milestone11 remains the release regression gate.
+The [current sequence](delivery-register.md) defines the package dependencies. Milestone10 is the MVP daily-use decision. Milestone20 is the release regression gate.
 
 ## Framework evaluation and evidence
 
@@ -101,4 +101,4 @@ Apply [review levels A–C](implementation-roadmap.md#review-levels) to each rel
 
 ## Organization checkpoint
 
-H1 and O8 require a visual reporting tree independent of office geometry. Approved timing is a read-only tree with confirmed relationships before delegation, followed by reviewed editing in milestone4 before leads can redistribute work. Keep advanced templates and overlays in 6–7. Never infer a manager from a title or seat. Surface unresolved legacy reporting links for owner confirmation. Preserve employee IDs and historical attribution across transfers. Revalidate active assignments and revoke obsolete grants before resuming affected actions. Reject stale previews. AC095 covers the first editable release.
+H1 and O8 require a visual reporting tree independent of office geometry. Approved timing is a read-only tree with confirmed relationships before delegation, followed by reviewed editing in milestone5 before leads can redistribute work. Keep advanced templates and overlays in 11–13. Never infer a manager from a title or seat. Surface unresolved legacy reporting links for owner confirmation. Preserve employee IDs and historical attribution across transfers. Revalidate active assignments and revoke obsolete grants before resuming affected actions. Reject stale previews. AC095 covers the first editable release.

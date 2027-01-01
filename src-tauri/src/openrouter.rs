@@ -168,7 +168,7 @@ mod tests {
         Request {
             profile: gateway(stream).profile,
             employee: 1,
-            assignment: 2,
+            origin: crate::inference::Origin::Assignment(2),
             session: 3,
             attempt: 4,
             messages: &[Message {

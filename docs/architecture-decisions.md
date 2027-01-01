@@ -21,12 +21,12 @@ Review these choices again before the indicated work. A–C are architecture dec
 | Decision | Reason and behavior | Revisit |
 | --- | --- | --- |
 | A1a · C · Persistent identity | Preserve employee records and experience while releasing idle workers. | Before 2.4 conversation schema |
-| A1b · C · Bounded parallel sessions | Separate thread, run, parent and workspace. Visible sessions share the employee’s model, authority ceiling and aggregate budget. No hidden or temporary employees. Require a different eligible reviewer for independent acceptance. | Before 2.4 attribution and milestone4 concurrency |
-| A1c · C · Delegated representative | Keep direct owner access. One optional Dot or Duet represents the owner within scope. Record the actual actor and delegation separately. Pocket Firm orchestrates and enforces approvals. Financial and restricted actions require the owner. | Before 2.4 attribution, B1 and milestone9 |
-| A1d · C · Independent operation | Continue authorized work during disconnects. Hold assistant-dependent steps, retain owner review and reconcile pending actions on reconnect to avoid duplicates. | Before milestones 5 and 9 |
-| A1e · C · Controlled retrieval | Keep personal and company memory separate. Share only permitted availability and scoped company context. Withhold sensitive information if the connector cannot enforce separation. | Before milestone3 memory and milestone9 integration |
+| A1b · C · Bounded parallel sessions | Separate thread, run, parent and workspace. Visible sessions share the employee’s model, authority ceiling and aggregate budget. No hidden or temporary employees. Require a different eligible reviewer for independent acceptance. | Before 2.4 attribution and milestone7 concurrency |
+| A1c · C · Delegated representative | Keep direct owner access. One optional Dot or Duet represents the owner within scope. Record the actual actor and delegation separately. Pocket Firm orchestrates and enforces approvals. Financial and restricted actions require the owner. | Before 2.4 attribution, B1 and milestone17 |
+| A1d · C · Independent operation | Continue authorized work during disconnects. Hold assistant-dependent steps, retain owner review and reconcile pending actions on reconnect to avoid duplicates. | Before milestones 9 and 17 |
+| A1e · C · Controlled retrieval | Keep personal and company memory separate. Share only permitted availability and scoped company context. Withhold sensitive information if the connector cannot enforce separation. | Before milestone3 memory and milestone17 integration |
 
-Defer numeric concurrency limits to B4 and connector selection to milestone9.
+Defer numeric concurrency limits to B4 and connector selection to milestone17.
 
 ## A2 — All three groups recorded
 
@@ -39,9 +39,9 @@ Decided now. Review before milestone2.4. Establish the configuration, lightweigh
 | ID | Decision and purpose |
 | --- | --- |
 | A · C | Share a modular runtime. Compose professional strategies by task to avoid duplicating enforcement. |
-| B · C | The database governs employee records. Portable definitions describe professional configuration. Validate imports and keep credentials, grants, private history and live state separate. Revisit formats before milestone6. |
+| B · C | The database governs employee records. Portable definitions describe professional configuration. Validate imports and keep credentials, grants, private history and live state separate. Revisit formats before milestone11. |
 | C · C | Layer company, department, role, specialization, individual and task guidance to distinguish new employees immediately. |
-| E · C | Leads retain professional expertise and gain orchestration guidance. Runtime permissions govern delegation. Revisit execution before milestones4 and 7. |
+| E · C | Leads retain professional expertise and gain orchestration guidance. Runtime permissions govern delegation. Revisit execution before milestones 6 and 12. |
 | F · C | Build context deterministically first, expanding selectively within authorization and token limits. Revisit retrieval before milestone3. |
 | J · Yes | Preserve a lightweight vanilla baseline with essential identity, responsibilities and mandatory controls for comparison. |
 
@@ -49,10 +49,10 @@ Provisional directions. Reopen before implementing each feature.
 
 | ID | Direction and purpose | Revisit |
 | --- | --- | --- |
-| D · C | Curate starter packages centrally. Review external additions and obtain permission for optional AI generation. Avoid silent downloads and spending. | Milestone6 |
+| D · C | Curate starter packages centrally. Review external additions and obtain permission for optional AI generation. Avoid silent downloads and spending. | Milestone11 |
 | G · C | Expandable context inspector for authorized sources, usage and omissions. Avoid revealing restricted records or private reasoning. | Before 2.4 message details and milestone3 retrieval |
-| H · C | Optional, recommended, required and experimental guidance. Approved policy supplies mandatory requirements. Preserve K2 task modes separately. | Milestone6 |
-| I · C | Discover and temporarily use authorized shared skills without inheriting credentials, permissions or permanent qualifications. | Milestone6 |
+| H · C | Optional, recommended, required and experimental guidance. Approved policy supplies mandatory requirements. Preserve K2 task modes separately. | Milestone11 |
+| I · C | Discover and temporarily use authorized shared skills without inheriting credentials, permissions or permanent qualifications. | Milestone11 |
 
 ### Group 2 — Owner selected C for A and C–M, custom B
 
@@ -61,7 +61,7 @@ Foundational decisions. Review before milestone2.4. Establish lifecycle events, 
 | ID | Decision and purpose |
 | --- | --- |
 | A · C | Event-driven hooks. Block failed protected checks, hold completion for unmet required procedures, warn on optional failures and recover observational failures. |
-| B · Owner amendment | Every employee may create hook drafts. Only the owner reviews and approves a draft before activation. Department heads and the assistant cannot substitute for the owner. Revisit review UI before milestone7. |
+| B · Owner amendment | Every employee may create hook drafts. Only the owner reviews and approves a draft before activation. Department heads and the assistant cannot substitute for the owner. Revisit review UI before milestone13. |
 | D · C | Distinguish experiences, verified facts, conditional instincts, reusable skills and authorized rules. Learning cannot grant authority. Revisit storage in milestone3. |
 | J · C | Attribute learning and evaluation to a central allocation within the company budget and to contributing work. Pause discretionary learning at the limit. |
 | K · C | Combine professional instructions with bounded runtime preferences. Personality cannot override permissions, task requirements or budgets. |
@@ -70,14 +70,14 @@ Directions to reconsider before implementation
 
 | ID | Direction and purpose | Revisit |
 | --- | --- | --- |
-| C · C | Detect recursive hooks, deduplicate actions, bound resources, log outcomes and suspend malfunctioning optional hooks. | Milestone4 |
-| E · C | Observe ordinary outcomes and filter significance before paying for investigation. | Milestone3 |
-| F · C | Promote useful learning across individual, project, department and company scopes with evidence and access restrictions. | Milestones3–6 |
-| G · C | Reconsider empirical lessons when circumstances or evidence change. Preserve protected instructions. | Milestone3 |
-| H · C | Compare passive results first. Evaluate uncertain cases against comparable vanilla and previous versions without repeating live effects. | Milestone6 |
-| I · C | Allow reversible, verified low-risk improvements within policy. Escalate consequential changes. Hook drafts still require B. | Milestone6 |
-| L · C | Consider complementary styles after competence, authority, capacity and cost. | Milestones4–7 |
-| M · C | Resolve disagreements with evidence, bounded checks and accountable decisions. Preserve dissent and escalate consequential unresolved issues. | Milestone7 |
+| C · C | Detect recursive hooks, deduplicate actions, bound resources, log outcomes and suspend malfunctioning optional hooks. | Milestone6 |
+| E · C | Observe ordinary outcomes and filter significance before paying for investigation. | Milestone4 |
+| F · C | Promote useful learning across individual, project, department and company scopes with evidence and access restrictions. | Milestones 4–11 |
+| G · C | Reconsider empirical lessons when circumstances or evidence change. Preserve protected instructions. | Milestone4 |
+| H · C | Compare passive results first. Evaluate uncertain cases against comparable vanilla and previous versions without repeating live effects. | Milestone11 |
+| I · C | Allow reversible, verified low-risk improvements within policy. Escalate consequential changes. Hook drafts still require B. | Milestone11 |
+| L · C | Consider complementary styles after competence, authority, capacity and cost. | Milestones 6–12 |
+| M · C | Resolve disagreements with evidence, bounded checks and accountable decisions. Preserve dissent and escalate consequential unresolved issues. | Milestone12 |
 
 ### Group 3 — Owner selected C for A–K and A for L
 
@@ -97,15 +97,15 @@ Provisional directions
 
 | ID | Direction and purpose | Revisit |
 | --- | --- | --- |
-| B · C | Activate updates by risk and session boundaries. Immediately revalidate affected actions on security restrictions. | Milestones4–6 |
-| D · C | Selectively convert professional definitions, skills, workflows, hooks, rules, integrations and knowledge into reviewed native records. | Milestone6 |
-| F · C | Track upstream provenance, authorized checks, differences and local overrides. Support rollback and detachment. | Milestone6 |
+| B · C | Activate updates by risk and session boundaries. Immediately revalidate affected actions on security restrictions. | Milestones 6–11 |
+| D · C | Selectively convert professional definitions, skills, workflows, hooks, rules, integrations and knowledge into reviewed native records. | Milestone11 |
+| F · C | Track upstream provenance, authorized checks, differences and local overrides. Support rollback and detachment. | Milestone11 |
 | H · C | Tier retention of run metadata, evidence and temporary details. Exclude credentials and retain disputed evidence for review. | Milestone3 |
-| I · C | Target regression checks to impact and cost, expanding coverage for shared runtime changes. | Milestones4–6 |
+| I · C | Target regression checks to impact and cost, expanding coverage for shared runtime changes. | Milestones 6–11 |
 
 ## A3 — Adaptive planning, owner selected C for A–K
 
-Foundational decisions. Preserve these boundaries in milestone2.4 and revisit before implementing project execution in milestone4.
+Foundational decisions. Preserve these boundaries in milestone2.4 and revisit before implementing project execution in milestone6.
 
 | ID | Decision and purpose |
 | --- | --- |
@@ -121,14 +121,14 @@ Provisional directions to reconsider before implementation
 
 | ID | Direction and purpose | Revisit |
 | --- | --- | --- |
-| E · C | Maintain stable objectives, acceptance criteria and roadmap. Detail near-term work progressively unless the owner requests full detail. | Milestone4 |
-| F · C | Retrieve known facts, record reversible assumptions and bound investigations by time, cost and evidence. Ask about missing business preferences, require financial approval and pause affected safety-critical work. | Milestone4 |
-| G · C | Run deterministic checks first, then selective independent review for consequential or uncertain questions. Bound revision loops. | Milestone4 |
-| I · C | Present expandable, versioned plans in conversations with comments, comparisons, revisions, partial approval and pause. Plan approval grants no separate authorization for restricted actions, purchases or external commitments. | Milestones4–7 |
+| E · C | Maintain stable objectives, acceptance criteria and roadmap. Detail near-term work progressively unless the owner requests full detail. | Milestone6 |
+| F · C | Retrieve known facts, record reversible assumptions and bound investigations by time, cost and evidence. Ask about missing business preferences, require financial approval and pause affected safety-critical work. | Milestone6 |
+| G · C | Run deterministic checks first, then selective independent review for consequential or uncertain questions. Bound revision loops. | Milestone6 |
+| I · C | Present expandable, versioned plans in conversations with comments, comparisons, revisions, partial approval and pause. Plan approval grants no separate authorization for restricted actions, purchases or external commitments. | Milestones 6–12 |
 
 ## A4 — Agentic loops, autonomy, intervention and termination
 
-Owner responses A–O and H1–H2 recorded. Revisit foundational choices before milestone2.4 and operational details before milestones4–5.
+Owner responses A–O and H1–H2 recorded. Revisit foundational choices before milestone2.4 and operational details before milestones 6–9.
 
 | ID | Decision and purpose |
 | --- | --- |
@@ -137,13 +137,13 @@ Owner responses A–O and H1–H2 recorded. Revisit foundational choices before 
 | C · C | Inherit defaults across company, department, employee, project and task. Respect hard ceilings and action-level authorization. |
 | D · C | The runtime controls state, authorization, execution, accounting and stopping. Models propose actions. |
 | E · C | Use deterministic transitions and checks where possible. Call models selectively for judgment and generation. |
-| F · A with Settings override | Idle employees wait for assignments by default. Team leads manage initiative and assignment. Settings can enable C, bounded initiative tied to approved objectives. No continuous idle inference. Revisit before milestones4–5. |
-| G · C | Classify discoveries during assigned work by necessity and impact. Handle necessary authorized fixes, propose unrelated work and escalate consequential findings. Revisit before milestone4. |
+| F · A with Settings override | Idle employees wait for assignments by default. Team leads manage initiative and assignment. Settings can enable C, bounded initiative tied to approved objectives. No continuous idle inference. Revisit before milestones 6–9. |
+| G · C | Classify discoveries during assigned work by necessity and impact. Handle necessary authorized fixes, propose unrelated work and escalate consequential findings. Revisit before milestone6. |
 | H · C with three approval modes | Keep consequence-based escalation. Offer Supervised, Balanced and Autonomous approval preferences separately from autonomy and permissions. Greater autonomy respects existing grants and explicit standing authorizations. |
 | H1 · B | Default to Balanced company-wide. Allow authorized reversible work automatically. Require approval for irreversible, consequential or difficult-to-recover actions. |
 | H2 · C | Allow approval of a clearly scoped batch of related operations. Changes outside the batch require reassessment. Protected actions require separate owner approval. |
 | I · C | Pause only dependent work. Release idle resources and revalidate approvals, conditions, dependencies and budget on resume. Silence grants no approval. |
-| J · C | The optional personal assistant coordinates decisions and handles authorized routine matters. Preserve direct owner access and reserve owner-only approvals. Revisit before milestones5 and 9. |
+| J · C | The optional personal assistant coordinates decisions and handles authorized routine matters. Preserve direct owner access and reserve owner-only approvals. Revisit before milestones 9 and 17. |
 | K · C | Configure persistence according to progress. Prefer approaches that produce new evidence and bound retries by authorized resources. |
 | L · C | Detect repeated errors, oscillation, circular delegation and stalls deterministically. Investigate selectively when justified. |
 | M · C | Distinguish model response, session end, task submission, verification and acceptance. Require evidence for completion. |
@@ -184,27 +184,27 @@ Owner selected C for all 16. The numbered decisions above cover A, E and L. Revi
 | H · C | Resolve multiple intentions into linked, separately authorized operations. Report partial outcomes. | Now |
 | I · C | Allow multiple independent background assignments per continuous conversation with separate state, cost and cancellation. | Now |
 | J · C | Record versioned revisions, preserve prior evidence and costs, and revalidate affected approvals. | Now |
-| K · C | Use conversational scheduling, known preferences and selective clarification. Identify proposed defaults and schedule deterministic triggers. | Milestones4–5 |
+| K · C | Use conversational scheduling, known preferences and selective clarification. Identify proposed defaults and schedule deterministic triggers. | Milestones 6–9 |
 | M · C | Use inline cards, nonblocking notifications and expanded reviews according to consequence and attention needed. | 2.4 onward |
 | N · C | Attach useful internal and external references to relevant claims, options, messages and cards. Preserve provenance and recheck access. | Now |
 | O · C | Support button and natural-language responses. Preserve explicit protected confirmations. | Now |
 | P · C | Persist synchronized card records with versioned history. Prevent duplicate effects across views. | Now |
 | Q · C | Compact resolved cards into expandable history and update active cards in place. | 2.4 onward |
 | R · C | Budget model calls adaptively and record their purpose and cost separately from deterministic operations. | Now |
-| S · C | Make memories inspectable and correctable. Confirm selectively without inferring new permissions. | Milestone3 |
+| S · C | Make memories inspectable and correctable. Confirm selectively without inferring new permissions. | Milestone4 |
 
 ### A5 continuity follow-up — Owner selected C for all six
 
-These local A–F labels refer to the continuity discussion. They settle A5.C and the summary strategy in A5.D. Review foundational decisions before milestone2.4 and provisional directions before milestone3.
+These local A–F labels refer to the continuity discussion. They settle A5.C and the summary strategy in A5.D. Review foundational decisions before milestone2.4 and provisional directions before milestone4.
 
 | ID | Decision and purpose | Timing |
 | --- | --- | --- |
 | Continuity A · C | Keep one visible conversation across internal context rebuilds, with optional topic boundaries. Reaching a model limit does not delete history or require a new chat. | Now |
-| Continuity B · C | Preserve original owner conversations long-term by default. Configure retention for routine employee activity and large artifacts under D4, respecting deletion and evidence availability. | Milestone3 |
+| Continuity B · C | Preserve original owner conversations long-term by default. Configure retention for routine employee activity and large artifacts under D4, respecting deletion and evidence availability. | Milestone4 |
 | Continuity C · C | Preserve decisions as structured, versioned records linked to original evidence and amendments. Confirm selectively so compression cannot silently change authority or meaning. | Now |
-| Continuity D · C | Consolidate meaningful topics incrementally with links to originals. Reprocess changed evidence without repeatedly summarizing the entire thread. | Milestone3 |
-| Continuity E · C | Rebuild automatically with a subtle expandable indicator, optional context inspection and access to retained earlier messages. | Milestone3 |
-| Continuity F · C | Support optional pinning, decision marking, correction, rebuilding, retrieving earlier topics, continuing from earlier points, branching and fresh perspectives. | Milestone3 |
+| Continuity D · C | Consolidate meaningful topics incrementally with links to originals. Reprocess changed evidence without repeatedly summarizing the entire thread. | Milestone4 |
+| Continuity E · C | Rebuild automatically with a subtle expandable indicator, optional context inspection and access to retained earlier messages. | Milestone4 |
+| Continuity F · C | Support optional pinning, decision marking, correction, rebuilding, retrieving earlier topics, continuing from earlier points, branching and fresh perspectives. | Milestone4 |
 
 ### A5.B–K — Remaining review
 
@@ -214,10 +214,10 @@ A5.C settled above. The owner selected C, C, B, C, C, C through E2.
 | --- | --- | --- |
 | B1 · C | Adapt input allocation to task, risk, model, price, required evidence, output reserve and available budget. | Now |
 | B2 · C | Deduplicate, trim optional content, excerpt and retrieve progressively before authorized expansion. Preserve essential constraints and pause if they cannot fit. | Now |
-| D1 · B | Compress conversation context only when approaching the model context limit. This revises the earlier event-driven timing. Keep incremental topic summaries as the method. Continue recording explicit decisions and execution events independently. | Milestone3 |
-| D2 · C | Use a configurable authorized memory model with escalation by importance. Attribute costs and queue processing when unavailable. | Milestone3 |
+| D1 · B | Compress conversation context only when approaching the model context limit. This revises the earlier event-driven timing. Keep incremental topic summaries as the method. Continue recording explicit decisions and execution events independently. | Milestone4 |
+| D2 · C | Use a configurable authorized memory model with escalation by importance. Attribute costs and queue processing when unavailable. | Milestone4 |
 | E1 · C | Filter by access first, then use identifiers, relationships, text and metadata before selective semantic search and reranking. | Now |
-| E2 · C | Bound independent retrieval by relevance, permission, time, cost and evidence sufficiency. | Milestones3–4 |
+| E2 · C | Bound independent retrieval by relevance, permission, time, cost and evidence sufficiency. | Milestones 3–7 |
 
 ### A5.F — Owner selected C for all five
 
@@ -227,7 +227,7 @@ Reuse authoritative records to avoid redundant context transfers and repeated AI
 | --- | --- | --- |
 | F1 · C | Each employee constructs a temporary, permission-filtered model context from shared company knowledge. Avoid copying whole conversations or model contexts. | Now |
 | F2 · C | Keep assignments lightweight. Link requirements, decisions, evidence and dependencies. Retrieve additional material progressively without mandatory AI handoff summaries. | Now |
-| F3 · C | Consult existing authorized information first. Communicate directly when missing evidence, coordination or professional judgment warrants it. | Milestone4 |
+| F3 · C | Consult existing authorized information first. Communicate directly when missing evidence, coordination or professional judgment warrants it. | Milestone6 |
 | F4 · C | Track dependencies, invalidate affected context and notify or interrupt only affected assignments according to significance. | Now |
 | F5 · C | Capture execution evidence and structured outcomes automatically. Promote findings selectively based on reliability, relevance, confidentiality and future use. | Milestone3 |
 
@@ -236,13 +236,13 @@ Reuse authoritative records to avoid redundant context transfers and repeated AI
 | ID | Decision and purpose | Timing |
 | --- | --- | --- |
 | G1 · C | Rebuild sessions from structured checkpoints and referenced records. Revalidate changed versions, permissions, budgets, dependencies and uncertain external outcomes before resuming. | Now |
-| G2 · C | Record lightweight execution events and checkpoint meaningful boundaries. Persist intent before consequential actions and reconcile uncertain results before retry. | Milestones4–5 |
+| G2 · C | Record lightweight execution events and checkpoint meaningful boundaries. Persist intent before consequential actions and reconcile uncertain results before retry. | Milestones 6–9 |
 | H1 · C | Support separate configuration, index, retrieval, summary, tool-result and inference caches. Distinguish local processing savings from reported provider savings. | Now |
 | H2 · C | Invalidate by dependencies and expiry. Rebuild affected context on changes or revocation. Never use cached authorization in place of current checks. | Now |
 | I1 · C | Track confirmed, assumed, unknown, conflicting, outdated, unavailable and restricted information. Investigate within limits and pause dependent work for consequential gaps. | Now |
-| I2 · C | Centrally filter significant gaps. Distinguish execution blockers from owner understanding. Require appropriate resolution evidence and reconsider changed circumstances. | Milestone3 |
+| I2 · C | Centrally filter significant gaps. Distinguish execution blockers from owner understanding. Require appropriate resolution evidence and reconsider changed circumstances. | Milestone4 |
 | J · C | Show context progressively from usage and source counts to authorized excerpts, versions, selection reasons and truncation. Protect credentials and private reasoning. | Milestones2.4–3 |
-| K · C | Recommend Standard, Independent or Comparative investigation within owner and managerial controls. Preserve essential facts, mandatory constraints, budgets and independent reviewer eligibility. | Milestones3–4 |
+| K · C | Recommend Standard, Independent or Comparative investigation within owner and managerial controls. Preserve essential facts, mandatory constraints, budgets and independent reviewer eligibility. | Milestones 3–7 |
 
 Chapter A review complete. Foundational decisions guide design. Revisit provisional directions before implementing the associated features.
 
@@ -255,17 +255,17 @@ Owner chose C for A–D and F–L, with automatic delegation under D and conditi
 | A · C | Preserve hierarchical authority while allowing authorized direct professional collaboration to avoid unnecessary managerial relays. | Now |
 | B · C | Distinguish lookup, consultation, contribution, assignment, approval and reassignment by commitment, impact and required deliverables. | Now |
 | C · C | One accountable owner per work item. The lead retains responsibility for integration and each employee for their assigned outcome. | Now |
-| D · C amended | Automate bounded delegation within explicit onward authority, parent budget and scope. Detect cycles, duplicate work and excessive subdivision. The lead manages work distribution and reviews how it was organized after each project. | Now, tune limits in milestone4 |
+| D · C amended | Automate bounded delegation within explicit onward authority, parent budget and scope. Detect cycles, duplicate work and excessive subdivision. The lead manages work distribution and reviews how it was organized after each project. | Now, tune limits in milestone6 |
 | E · A amended | Permit temporary inheritance from the delegator only after independently validating the need against the assignment. Limit access to necessary delegable rights, resources and duration. Require applicable approvals, log use and revoke on expiry or loss of need. No credentials, owner-only powers or implicit onward authority transfer. | Now |
-| F · C | Leads manage authorized workloads and event-driven assignment within existing priorities, authority and resources. | Milestone4 |
-| G · C | Request outcomes across departments. The receiving department controls staffing and capacity. | Milestones4–7 |
-| H · C | Project leads own project outcomes and priorities. Department heads manage professional standards and staff allocation. | Milestone7 |
-| I · C | Check capability and availability. Allow explicit objections with reasons and alternatives. | Milestone4 |
-| J · C | Check staff, skills, assistance, learning and reassignment before requesting a justified hire. | Milestones4–6 |
+| F · C | Leads manage authorized workloads and event-driven assignment within existing priorities, authority and resources. | Milestone6 |
+| G · C | Request outcomes across departments. The receiving department controls staffing and capacity. | Milestones 6–12 |
+| H · C | Project leads own project outcomes and priorities. Department heads manage professional standards and staff allocation. | Milestone12 |
+| I · C | Check capability and availability. Allow explicit objections with reasons and alternatives. | Milestone6 |
+| J · C | Check staff, skills, assistance, learning and reassignment before requesting a justified hire. | Milestones 6–11 |
 | K · C | Route requests to the required authority, preserving actor identities and direct owner access. The optional assistant coordinates within its mandate. | Now |
 | L · C | Authorize execution and disclosure independently, including derived results. A request cannot bypass the recipient’s access restrictions. | Now |
 
-Working interpretation for review before milestone4 — the lead uses the project closeout to evaluate delegation and improve future assignments within existing limits. The review cannot expand authority or carry temporary grants forward.
+Working interpretation for review before milestone6 — the lead uses the project closeout to evaluate delegation and improve future assignments within existing limits. The review cannot expand authority or carry temporary grants forward.
 
 ## B2 — Owner selected C for all 14 decisions
 
@@ -275,16 +275,16 @@ Internal communication is native. No internal A2A layer or employee network serv
 | --- | --- | --- |
 | A · C | Use native identities, messages, work records and artifact references that external adapters can map when needed. | Now |
 | B · C | Coordinate routine work through structured events. Use natural language for professional dialogue and judgment. | Now |
-| C · C | Consult authorized state and knowledge before targeted consultation or group discussion. | Milestone4 |
+| C · C | Consult authorized state and knowledge before targeted consultation or group discussion. | Milestone6 |
 | D · C | Default to asynchronous communication. Allow live collaboration when useful and release idle workers during waits. | Now |
 | E · C | Persist delivery and processing states, unique IDs and request links. Prevent duplicate effects and reconcile uncertain outcomes. | Now |
 | F · C | Bound consultation by purpose, cost, participants, progress and stopping conditions. Detect circular or redundant exchanges. | Now |
-| G · C | Keep managed communication inspectable by the owner with progressive detail. Distinguish messages from system events and private reasoning. | Milestones4–7 |
-| H · C | Offer optional external A2A collaboration through a gateway. Verify results without automatically hiring or granting access. | Milestone9 |
+| G · C | Keep managed communication inspectable by the owner with progressive detail. Distinguish messages from system events and private reasoning. | Milestones 6–12 |
+| H · C | Offer optional external A2A collaboration through a gateway. Verify results without automatically hiring or granting access. | Milestone16 |
 | I · C | Disable unsolicited inbound requests by default. Authenticate and scope opt-in external requests through company policy. Preserve caller identity. | Now |
 | J · C | Normalize native tools, direct APIs and MCP through one Tool Registry and enforce the same checks. | Now |
-| K · C | Employees may propose integrations. Require independent evaluation and owner approval before activation. | Milestone9 |
-| L · C | Prefer native components. Permit isolated approved specialized viewers, retaining trusted native approval controls. | Milestone9 |
+| K · C | Employees may propose integrations. Require independent evaluation and owner approval before activation. | Milestone16 |
+| L · C | Prefer native components. Permit isolated approved specialized viewers, retaining trusted native approval controls. | Milestone16 |
 | M · C | Connect one optional personal assistant through a dedicated adapter using supported authorized interfaces. Preserve privacy and independent company operation. | Now |
 | N · C | Attribute communication and measurable external costs to originating work within its budget. Avoid charging the same call twice. | Now |
 
@@ -298,13 +298,13 @@ Owner selected A for simple work and C for complex work under A, then C for B–
 | B · C | Represent work independently of its assigned participants so reassignment preserves evidence and accountability. | Now |
 | C · C | Use standard extensible types for work, investigation, decision, approval, owner action, verification, wait, integration, external action, milestone and recovery. | Now |
 | D · C | Resolve dependencies on events, queue newly eligible work and leave unrelated work running without AI polling. | Now |
-| E · C | Set completion conditions during planning, including all, any, minimum count, conditional, weighted or deadline-based results. Preserve mandatory checks. | Milestone4 |
+| E · C | Set completion conditions during planning, including all, any, minimum count, conditional, weighted or deadline-based results. Preserve mandatory checks. | Milestone6 |
 | F · C | Version changes and record their reason, author and impact. Permit bounded adjustments and escalate material scope, cost or deadline changes. | Now |
 | G · C | Revalidate affected downstream results selectively. Keep accepted history and reopen incompatible work. | Now |
 | H · C | Keep native company database records authoritative across runtime adapters, visual views and living documents. | Now |
 | I · C | Detect stale writes using revisions and scoped ownership. Merge compatible edits and reconcile conflicting changes explicitly. | Now |
-| J · C amended | Manage plans conversationally and through an optional visual execution map. Prompt the owner to create a dedicated owner-action node for required human work. See below. | Milestones4–7 |
-| K · C | Reuse reviewed workflow templates after adapting to current conditions. Exclude old grants, approvals, credentials, private conversations, stale prices and execution state. | Milestones5–6 |
+| J · C amended | Manage plans conversationally and through an optional visual execution map. Prompt the owner to create a dedicated owner-action node for required human work. See below. | Milestones 6–12 |
+| K · C | Reuse reviewed workflow templates after adapting to current conditions. Exclude old grants, approvals, credentials, private conversations, stale prices and execution state. | Milestones 9–11 |
 | L · C | Retain native authority and compare native execution with LangGraph on representative workloads before selecting a dependency. | E6 |
 
 ### B3.J — Owner actions
@@ -322,16 +322,16 @@ Establish the runtime boundaries now. Implement AI request scheduling first. Rev
 | C · C | Centralize scheduling with logical queues for readiness, priority and resource requirements. Use deterministic routing for routine decisions. | Now |
 | D · C | Reserve owner responsiveness and emergency control. Weigh consequences, commitments, dependencies, wait time, fairness and interruption cost. | Now |
 | E · C | Keep interactive conversation separate from active work. Status questions leave execution running. Validate explicit interventions. | Milestones2.4–4 |
-| F · C | Use weighted departmental fairness, minimum service opportunities and temporary borrowing of idle capacity within spending limits. | Milestone4 |
-| G · C | Schedule against owner priorities and escalate consequential conflicts with alternatives and impact. | Milestones4–7 |
+| F · C | Use weighted departmental fairness, minimum service opportunities and temporary borrowing of idle capacity within spending limits. | Milestone6 |
+| G · C | Schedule against owner priorities and escalate consequential conflicts with alternatives and impact. | Milestones 6–12 |
 | H · C | Estimate resources using operation templates refined by measured usage. | Now |
-| I · C | Adapt to foreground demand and device pressure with configurable operating modes. Protect personal activity. | Milestones4–5 |
+| I · C | Adapt to foreground demand and device pressure with configurable operating modes. Protect personal activity. | Milestones 6–9 |
 | J · C | Schedule provider, account, model and shared upstream quotas under aggregate company limits. Reserve capacity and spend before dispatch. | Now |
 | K · C | Queue temporary capacity failures and show their cause. Block invalid configurations, reconcile uncertain charges and never silently switch models. | Now |
 | L · C | Bound intake, deduplicate triggers and consolidate compatible work while preserving objectives, approvals, verification and event references. | Now |
 | M · C | Declare interruption, cleanup, retry, exclusive resource and resume behavior per operation. Interrupt safely and reconcile external effects. | Now |
-| N · C | Schedule dependency-aware owner check-ins and allow updates or rescheduling. Time alone never establishes completion. | Milestones4–5 |
-| O · C | Show queue, resources and attributed usage progressively in Operations. Keep technical detail off the main office view. | Milestones4–5 |
+| N · C | Schedule dependency-aware owner check-ins and allow updates or rescheduling. Time alone never establishes completion. | Milestones 6–9 |
+| O · C | Show queue, resources and attributed usage progressively in Operations. Keep technical detail off the main office view. | Milestones 6–9 |
 
 ## B5 — Durable execution, idempotency and recovery
 
@@ -344,9 +344,9 @@ The owner requested “all C” before the B5 choices were presented. Use the fo
 | C · Retry | Retry only transient, safe operations within time, attempt and spending limits. Honor provider delays. Require changed inputs or strategy for substantive failures. | Now |
 | D · Uncertain outcomes | Track delivery, completion and billing separately. Preserve unknown charges as pending. Check receipts or remote status before retrying. Escalate unresolved risk without silently repeating effects. | Now |
 | E · Cancellation | Stop further dispatch, retain partial output as incomplete, and reconcile late results without restarting cancelled work. | Now |
-| F · Worker loss | Use expiring worker claims and reject stale updates. Reconcile outstanding effects before reassignment. | Milestone4 |
-| G · Recovery | Revalidate grants, evidence and dependencies on restart. Resume safe steps from durable checkpoints. Hold obsolete schedules and uncertain operations for review. | Milestones4–5 |
-| H · Partial failure | Preserve verified work. Retry or repair only affected steps. Require appropriate authorization for compensating external actions. Surface unresolved cases in Operations. | Milestones4–5 |
+| F · Worker loss | Use expiring worker claims and reject stale updates. Reconcile outstanding effects before reassignment. | Milestone6 |
+| G · Recovery | Revalidate grants, evidence and dependencies on restart. Resume safe steps from durable checkpoints. Hold obsolete schedules and uncertain operations for review. | Milestones 6–9 |
+| H · Partial failure | Preserve verified work. Retry or repair only affected steps. Require appropriate authorization for compensating external actions. Surface unresolved cases in Operations. | Milestones 6–9 |
 
 ## Academy — owner learning
 
@@ -362,14 +362,14 @@ Owner confirmed the name **Academy**. Proposed placement is Owner Learning in Ow
 | B · C | Persist employee profiles. Allocate workstations on demand, retaining dedicated environments only when justified. | Now |
 | C · C | Isolate by operation. Conversations can read authorized state, parallel writers get distinct workspaces and verification uses clean snapshots. | Now |
 | D · C | Register existing owner projects, record baselines and integrate reviewed changes from separate environments. | Now |
-| E · C | Support new, existing, repository, template, service, research and physical project origins. | Milestone4 |
+| E · C | Support new, existing, repository, template, service, research and physical project origins. | Milestone7 |
 | F · C | Share verified immutable resources and materialize only necessary writable files using suitable technology. | Now |
-| G · C | Share verified caches while isolating dependencies, configuration and writable build state. | Milestones4–6 |
-| H · C | Bound temporary employee scratch storage. Preserve useful work in authorized records and keep credentials separate. | Milestones3–4 |
+| G · C | Share verified caches while isolating dependencies, configuration and writable build state. | Milestones 6–11 |
+| H · C | Bound temporary employee scratch storage. Preserve useful work in authorized records and keep credentials separate. | Milestones 3–7 |
 | I · C | Manage provisioning, suspension, review, quarantine, recovery and cleanup. Protect unique unaccepted work. | Now |
-| J · C | Offer integrated inspection and explicit native application access. Distinguish original, draft, submitted and accepted versions. | Milestone4 |
+| J · C | Offer integrated inspection and explicit native application access. Distinguish original, draft, submitted and accepted versions. | Milestone7 |
 | K · C | Preserve both owner and employee edits. Revalidate affected work and pause conflicting integration. | Now |
-| L · C | Attribute external contributions, assess reliability and reconcile changes without requiring external contributors to register. | Milestones4–10 |
+| L · C | Attribute external contributions, assess reliability and reconcile changes without requiring external contributors to register. | Milestones 7–19 |
 
 ## C2 — Owner selected C for all 14 decisions
 
@@ -381,15 +381,15 @@ Establish isolation boundaries now. Revisit the deferred directions before imple
 | B · C | Prefer native integrations, approved APIs, MCP, CLI and structured automation before isolated visual control. Request human help when necessary. | Now |
 | C · C | Keep virtual input isolated. Physical desktop control requires explicit temporary owner permission per takeover, visible status, expiry and immediate owner interruption. No unattended personal desktop takeover. | Now |
 | D · C | Pool managed browsers with isolated contexts. Increase separation for sensitive services or untrusted browsing. Keep personal profiles inaccessible by default. | Now |
-| E · C | Persist approved authenticated sessions only by company service and authorized identity. Dispose of temporary sessions. | Milestones4–9 |
+| E · C | Persist approved authenticated sessions only by company service and authorized identity. Dispose of temporary sessions. | Milestones 7–16 |
 | F · C | Select terminal and code isolation by trust and capabilities, including executable dependencies and build scripts. | Now |
-| G · C | Allocate independent graphical workstations as needed, with one controller each and compatibility checks. | Milestones4–9 |
+| G · C | Allocate independent graphical workstations as needed, with one controller each and compatibility checks. | Milestones 7–16 |
 | H · C | Allow approved routine dependencies and verified updates within scope. Require owner authorization for new applications, plugins and unfamiliar executable trials. Separate host installation and privileged changes. | Now |
 | I · C | Apply purpose-based network profiles. Check destinations, disclosures, private network access and submissions independently. | Now |
 | J · C | Scope file access, control exports and inspect submitted artifacts. Restrict indirect paths, clipboard, drag-and-drop and temporary data. | Now |
 | K · C | Broker credentials centrally with scoped temporary access. Keep raw secrets out of model context and use trusted authentication interfaces. | Now |
-| L · C | Verify cleanup before reuse, dispose of risky environments and quarantine uncertain ones while preserving necessary evidence. | Milestones4–5 |
-| M · C | Offer on-demand observation and explicit takeover. Use lightweight activity events for routine office visibility. | Milestones4–9 |
+| L · C | Verify cleanup before reuse, dispose of risky environments and quarantine uncertain ones while preserving necessary evidence. | Milestones 6–9 |
+| M · C | Offer on-demand observation and explicit takeover. Use lightweight activity events for routine office visibility. | Milestones 7–16 |
 | N · C | Hold only affected operations when isolation is unavailable. Offer approved alternatives and continue independent work without reducing safeguards. | Now |
 
 ## C3 — Owner selected C for all 11 decisions
@@ -401,11 +401,11 @@ Establish isolation boundaries now. Revisit the deferred directions before imple
 | C · C | Declare likely affected resources during planning and update from observed changes. Escalate meaningful overlaps early. | Now |
 | D · C | Use renewable leases with ownership generations checked at commit. Reject stale writes and reconcile unfinished effects before reuse. | Now |
 | E · C | Order or group acquisitions, release unnecessary holds and detect wait cycles. Preserve work and confirm safe release before rescheduling. | Now |
-| F · C | Track critical contracts, affected consumers and compatibility. Coordinate migrations and verify downstream behavior. | Milestone4 |
+| F · C | Track critical contracts, affected consumers and compatibility. Coordinate migrations and verify downstream behavior. | Milestone7 |
 | G · C | Monitor external changes with events and validate actual current versions before committing. Preserve owner edits even when events are missed. | Now |
-| H · C | Preempt only at safe boundaries after preserving work. Priority cannot override security or equipment safety. | Milestones4–5 |
-| I · C | Route technical, allocation and product conflicts to the relevant authority. Escalate material business trade-offs to the owner. | Milestones4–7 |
-| J · C | Make reservations, wait reasons, conflicts and resolutions inspectable in Operations. Notify by exception. | Milestone4 |
+| H · C | Preempt only at safe boundaries after preserving work. Priority cannot override security or equipment safety. | Milestones 6–9 |
+| I · C | Route technical, allocation and product conflicts to the relevant authority. Escalate material business trade-offs to the owner. | Milestones 6–12 |
+| J · C | Make reservations, wait reasons, conflicts and resolutions inspectable in Operations. Notify by exception. | Milestone7 |
 | K · C | Coordinate deterministically first. Use targeted AI judgment for unresolved semantic or business conflicts. | Now |
 
 ## C4 — Owner selected C for all 11 decisions
@@ -421,7 +421,7 @@ Establish isolation boundaries now. Revisit the deferred directions before imple
 | G · C | Check combined behavior and shared contracts with targeted tests. Bind evidence to source, target and combined versions. Recheck stale results and use AI selectively. | Now |
 | H · C | Automate verified low-risk merges within policy. Require qualified independent review for ordinary features and owner approval for sensitive or disputed changes. | Now |
 | I · C | Authorize checkpoints, commits, pushes, pull requests, merges and deployment separately. Respect standing grants and protect owner work. | Now |
-| J · C | Show dependencies, changes, checks, costs, intervention options and links to development tools in Operations. Notify by exception. | Milestone4 |
+| J · C | Show dependencies, changes, checks, costs, intervention options and links to development tools in Operations. Notify by exception. | Milestone7 |
 | K · C | Clean up disposable workspaces after checking dependents and recovery. Preserve unique changes, resumable work and evidence. Transfer orphaned work and quarantine suspicious environments. | Now |
 
 Defer Git libraries, naming, merge strategy, dependency depth, sync intervals, queue tuning, CI configuration, detection algorithms, reviewer models, retention, coordinated releases and visual design to implementation review.
@@ -453,12 +453,12 @@ Revisit adapters, collaboration APIs, ontology, synchronization, retention, prev
 | A | Derive criteria from the objective, requirements and standards. Classify each separately so one task can use both tracks. Protect agreed criteria from silent weakening. | Now |
 | B | Verify measurable criteria deterministically. Show actual results, distinguish real, simulated and untested behavior and avoid redundant model calls. | Now |
 | C | Send judgment-dependent criteria to the qualified lead. Inspect actual work against requirements before reading the author's rationale. Request revisions within authority. | Now |
-| D | Provide role-specific lead review skills with advanced customization. Evaluate their effectiveness over time. | Milestone3 |
+| D | Provide role-specific lead review skills with advanced customization. Evaluate their effectiveness over time. | Milestone4 |
 | E | Require another qualified reviewer for a contributing lead. A new session of the author cannot independently approve their work. Use diverse models selectively. | Now |
 | F | Escalate unresolved judgments, missing expertise, material disagreement, personal preferences, physical checks and mandatory approvals. Consequence determines authority independently of complexity. | Now |
-| G | Give each owner review card a direct way to experience the exact deliverable or scenario. Provide a safe preview or reproducible manual path when direct launch is unavailable. Identify limitations. Opening a review never approves an action. | Milestone4 |
-| H | Summarize completed work, evidence, remaining uncertainty, why the owner is needed, what to try, steps, expected results, recommendation and consequences. Support discussion, revision and explicit acceptance. | Milestone4 |
-| I | Preserve feedback with its scope. Propose reusable checks or skill improvements under existing approval controls. | Milestone6 |
+| G | Give each owner review card a direct way to experience the exact deliverable or scenario. Provide a safe preview or reproducible manual path when direct launch is unavailable. Identify limitations. Opening a review never approves an action. | Milestone8 |
+| H | Summarize completed work, evidence, remaining uncertainty, why the owner is needed, what to try, steps, expected results, recommendation and consequences. Support discussion, revision and explicit acceptance. | Milestone8 |
+| I | Preserve feedback with its scope. Propose reusable checks or skill improvements under existing approval controls. | Milestone11 |
 | J | Retain targeted tests, independent challenges, reserved verification budgets, bounded failure routing, partial acceptance with explicit gaps and event-driven revalidation. Contain affected work, preserve later valid changes and require appropriate recovery authority. | Now |
 
 Revisit skill content, interface details, models, thresholds, evidence retention, testing tools and resource-specific recovery procedures before their implementation milestones.
@@ -498,7 +498,7 @@ Start on the owner's current computer alone. It hosts the coordinator, authorita
 | E · C | Estimate hardware fit and offer controlled task benchmarks for quality, memory, speed, concurrency and measurable energy use. | Local integration |
 | F · C | Protect personal workloads with owner modes, hard ceilings and adaptive resource use without inspecting personal content. | Policy now |
 | G · C | Bound resident models by memory, demand and preferences. Avoid repeated reloads. | Principle now |
-| H · C | Support optional background coordination on an authorized host. Distinguish window close from quit. Disclose that work pauses without a coordinator. | Milestones4–5 |
+| H · C | Support optional background coordination on an authorized host. Distinguish window close from quit. Disclose that work pauses without a coordinator. | Milestones 6–9 |
 | I · C | Keep one authoritative owner-controlled local database. Allow explicit migration later without simultaneous writable masters. | Now |
 | J · C | Enroll additional workers explicitly with scoped capabilities, data, trust and resource limits. | After single-host validation |
 | K · C | Distribute independent jobs and endpoints first. Consider replication and then sharding only with measured need. | Direction now |
@@ -700,7 +700,7 @@ Revisit inspection libraries, provider profiles, privacy thresholds, recall APIs
 | --- | --- | --- |
 | A · C | Maintain a local inventory of components, versions, capabilities, dependencies, approvals and consumers. | Now |
 | B · C | Evaluate publisher, source, integrity and review history. Familiarity alone grants no execution authority. | Now |
-| C · C | Preserve complete Codex and Claude originals separately from adaptations. Inventory instructions, resources, executable content, dependencies and unsupported features. | Milestone3 |
+| C · C | Preserve complete Codex and Claude originals separately from adaptations. Inventory instructions, resources, executable content, dependencies and unsupported features. | Milestone4 |
 | D · C | Import inactive. Configure disabled, manual, suggested, adaptive or required use per employee or role after approval. Compare optional guidance with vanilla performance. | Now |
 | E · C | Support itemized bundle review and selective grouped activation. Explain disabled dependencies and resulting limitations. | Now |
 | F · C | Allow employee drafts and authorized isolated evaluation. Apply capability-based activation rules regardless of origin. | Now |
@@ -729,12 +729,12 @@ Revisit SBOM formats, scanners, publishers, rollout thresholds, model tooling, s
 | --- | --- | --- |
 | A · C | Keep a modular Rust/Tauri desktop core with SQLite and optional services. Extract only for measured needs. | Now |
 | B · C | Adapt BMAD planning, GSD Core increments and ECC skills, learning and hooks. Review selective imports under E5. | Now |
-| C · C | Use native bounded execution first. Compare LangGraph on representative workflows before committing to complex execution. | Before milestone4 graphs |
+| C · C | Use native bounded execution first. Compare LangGraph on representative workflows before committing to complex execution. | Before milestone6 graphs |
 | D · C | Start with durable local operations. Reassess Temporal before distributed recovery becomes substantial. | Before distribution |
 | E · C | Keep objectives, tasks, milestones, evidence and acceptance independent of replaceable runs. Completion alone earns no milestone credit. | Now |
 | F · C | Keep one native employee and execution contract. External adapters cannot create shadow identities or authority. | Now |
 | G · C | Use SQLite relationships and evaluate FTS5 in English and Korean. Add vector, graph or server storage only for measured deficiencies. | Now |
-| H · C | Build minimal business definitions and compare NVIDIA Auto Ontology on authorized quantities, aliases, revisions, cost and evidence. | Milestones3, 8 and 10 |
+| H · C | Build minimal business definitions and compare NVIDIA Auto Ontology on authorized quantities, aliases, revisions, cost and evidence. | Milestones 3, 14 and 18 |
 | I · C | Use a native authorization interface with narrow deterministic checks. Evaluate embedded Cedar first and OPA where warranted. | Before general policy engine |
 | J · C | Use typed internal messages, controlled MCP tools and optional A2A for independent external agents only. | Now |
 | K · C | Preserve portable Agent Skills originals and keep Pocket Firm authorization, customization and evaluation metadata separate. | Now |
@@ -760,7 +760,7 @@ F. Deliver capabilities with their safeguards.
 G. Use a dedicated Organization canvas and shared inspector.
 H. Show expandable departments and leads with employee zoom.
 I. Stage structural edits with preview, apply, cancel and authorized undo.
-J. Visualize before delegation and deliver interactive restructuring in milestone4.
+J. Visualize before delegation and deliver interactive restructuring in milestone5.
 K. Keep one accountable manager and scoped temporary project links.
 L. Adopt the five increments in the [reconciliation](architecture-reconciliation.md).
 M. Bound 2.4 to role-aware text conversations, accounting and cancellation.
@@ -783,9 +783,9 @@ E7 B, D, E and L–O apply here. The owner should be able to ask an employee a q
 | 2.4.4 · AC092 | Persist attempt state in SQLite. Combine stop checks with restart reconciliation because a local cancellation cannot establish what the provider processed or billed. | Interrupt before and after dispatch, during streaming and on logout, company switch or disconnect. Preserve incomplete output and uncertain charges. No automatic resend. |
 | 2.4.5 · AC093 | Use the existing [Windows credential vault and WinHTTP transport](../src-tauri/src/provider_windows.rs) for approved hosted routes. Direct provider accounts and OpenRouter have separate credentials and billing evidence. | Owner tries non-sensitive text after controlled gates. Verify OpenAI and Anthropic separately, plus OpenRouter if offered live. Inspect actual model, response and usage or unresolved billing. Missing access leaves that route open. |
 
-**Required integration change for 2.4.2.** At the 2.4.1 checkpoint, [inference::execute](../src-tauri/src/inference.rs) requires a positive assignment ID and [accounting validation](../src-tauri/src/accounting.rs) joins a running assignment. Carry a typed assignment or conversation origin through both checks. Resolve the employee from the stored origin, verify company, turn, session, active employee and fixed profile, and retain the original assignment checks. Reject mismatched origins before reserving funds. Never invent an assignment ID or bypass validation. Test both paths.
+**Integration rationale for 2.4.2.** At the 2.4.1 checkpoint, [inference::execute](../src-tauri/src/inference.rs) requires a positive assignment ID and [accounting validation](../src-tauri/src/accounting.rs) joins a running assignment. Carry a typed assignment or conversation origin through both checks. Resolve the employee from the stored origin, verify company, turn, session, active employee and fixed profile, and retain the original assignment checks. Reject mismatched origins before reserving funds. Never invent an assignment ID or bypass validation. Test both paths.
 
-**Target flow for the controlled demonstration.** Labels indicate the intended 2.4.2 test boundary. Only AC089 has passed so far.
+**Target flow for the controlled demonstration.** Labels indicate the intended 2.4.2 test boundary. AC089 and AC090 have passed. See the [2.4.2 controlled review](reviews/2.4.2.md).
 
 ```text
 Synthetic owner input and model metadata              SIMULATED
@@ -799,4 +799,22 @@ Synthetic owner input and model metadata              SIMULATED
 
 The cumulative $25 development ceiling spans companies, routes, retries and milestones. Check remaining exposure before any approved trial. No automatic top-up. Legacy messages, files, recordings and personal assistant data stay outside model context by default. Role guidance supplies a working perspective. Verified skills, wider memory and autonomous actions have separate gates.
 
-**Deferred technology choices.** A bounded conversation can use native Rust and SQLite without adding a workflow server. Revisit LangGraph for complex branching before milestone4, Temporal for distributed recovery, and retrieval indexes when measured context gaps justify them. Evaluate Jev separately for typed decisions. No benchmark result or framework adoption follows from this plan.
+**Deferred technology choices.** A bounded conversation can use native Rust and SQLite without adding a workflow server. Revisit LangGraph for complex branching before milestone6, Temporal for distributed recovery, and retrieval indexes when measured context gaps justify them. Evaluate Jev separately for typed decisions. No benchmark result or framework adoption follows from this plan.
+
+## Roadmap revision after 2.4.2 · Owner choices C, C, B, C, C, C, C
+
+| ID | Direction and rationale |
+|---|---|
+| A · C | Keep completed work and rebuild remaining delivery around approved architecture to avoid repeating verified work. |
+| B · C | Define demonstrable capabilities and dependencies now. Finalize detailed technical contracts immediately before implementation with current evidence. |
+| C · B | Expand into as many separate milestones as necessary. Preserve references to earlier work. The [roadmap](implementation-roadmap.md#release-boundaries) proposes 20 milestones. |
+| D · C with explicit owner review | Keep prior research and reopen each relevant decision with the owner individually before implementing it. Present rationale, alternatives and evidence. Record Keep, Revise, Defer or Reject and preserve superseded entries. A previous C is a baseline, never an automatic new answer. |
+| E · C | Link [individual decisions](decision-traceability.csv) to packages and cases so missing implementation and evidence remain visible. |
+| F · C | Review [technical gaps](implementation-gaps.md), resolve blockers before dependent features and schedule the rest. |
+| G · C | Prioritize practical general-purpose work. Use supplier comparison and an early parallel software change to validate different kinds of work. |
+
+Use the [owner review protocol](delivery-register.md) and [technology register](technology-evaluations.md). The expanded plan is open to revision. The next package has no recorded implementation approval.
+
+## Milestone numbering revision
+
+Use consecutive numbers 1–20 and a maximum of three numeric components. Use named review steps for smaller subdivisions. The interactive hierarchy is milestone5, daily-use MVP is milestone10 and release is milestone20. Earlier decision references now use current milestone numbers. Git history preserves prior wording. Use ReviewPackage in the [decision matrix](decision-traceability.csv) and the [delivery register](delivery-register.md) for current sequencing. Architecture IDs and acceptance IDs stay unchanged.

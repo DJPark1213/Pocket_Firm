@@ -42,7 +42,7 @@ fn request(i: usize, cancel: &AtomicBool) -> Request<'_> {
     let (p, _, model) = CASES[i];
     Request {
         employee: 1,
-        assignment: 2,
+        origin: crate::inference::Origin::Assignment(2),
         session: 3,
         attempt: 4,
         profile: Profile {
