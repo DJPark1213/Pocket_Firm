@@ -1,6 +1,8 @@
 # Pocket Firm product specification
 
-**Version 1.0 · Approved planning baseline · milestone1 awaiting visual review**
+**Version 1.0 · Approved planning baseline · milestone1 accepted · milestone2 in progress**
+
+The [architecture log](architecture-decisions.md) records subsequent decisions and provisional defaults. The [E7 review](architecture-reconciliation.md) records approved delivery changes. Architecture and specification identifiers are separate.
 
 ### Office design amendment · milestone1
 
@@ -163,6 +165,8 @@ Check for Pocket Firm updates automatically and notify the owner. Require explic
 Subdivision heads are optional. Where a post is unfilled, the nearest assigned manager up the hierarchy is accountable, ultimately the owner. Show that manager in the inspector. Project leads coordinate deliverables across temporary teams. Employees can serve several projects while retaining their primary department and manager. Recheck any requested project access independently.
 
 Give the owner an expandable, searchable hierarchy with zoom, drag-and-drop transfers of people or branches, vacant positions and an employee inspector. One primary department and accountable manager per employee below the owner. Secondary teams and cross-project assignments have separate scope and duration. Distinguish solid reporting lines from secondary links. Show the optional assistant beside the owner, outside the chain of command.
+
+Make Organization → Hierarchy an interactive family tree. Start at the owner, expand departments into leads and employees, pan the canvas and focus a search result by opening its ancestors. Select a portrait to inspect that employee in the existing right sidebar. Offer a manager picker alongside dragging. Stage changes until the owner or authorized lead reviews the impact and applies them. Closing a branch only changes the view.
 
 Support flat through nested structures with owner limits on depth, direct reports, team creation and management positions. Heads can adjust assignments and structure within these limits. Changes affecting other departments or expanding authority require higher approval. Reject cycles and orphaned reports. Titles and reporting lines confer no data access.
 
@@ -400,6 +404,10 @@ Separate activity, actual progress and verified completion. Show live employee s
 Check task-specific signals such as advancing frames, changed artifacts, tests or resolved research questions. Detect repeated errors, unchanged attempts, hangs, scope drift, circular discussion and expenditure without progress. Check normal duration and known waits first. Investigate ambiguity selectively. Render live state and template reports without model calls. Default to milestones and exceptions with optional scheduled briefings, live follow and on-demand analysis.
 
 ### E13 · Deliverables and revisions
+
+Classify each acceptance criterion separately. Show deterministic results for measurable checks. A qualified lead uses a role-specific review skill for judgment calls. Assign another qualified reviewer if the lead contributed. Escalate unresolved issues, owner preferences and required approvals with the lead's recommendation.
+
+Give each owner review card a primary action to try the exact revision and scenario under review. Open the relevant app state, file, prototype or isolated trial directly where possible. Otherwise provide reproducible steps or a physical inspection guide and explain any limits. Label live, simulated and unverified parts. Show what to check, how to check it, the expected result and what remains uncertain. Keep feedback and decisions linked to that revision. Opening or trying a deliverable never counts as acceptance or authorization for external effects.
 
 Inspect actual artifacts or observable external results through Operations, Review, employees and projects. Deliver directly into authorized existing workspaces. Support embedded previews, interactive tests, demonstrations and native application fallback. Identify test, staging or production and simulated data. Bind evidence to the exact version, environment and checks. Flag weakened tests, wrong builds, unverified claims and uncertain effects.
 
@@ -1051,6 +1059,8 @@ Establish visual fidelity early, defer optional animation detail and deliver usa
 **Agreed, Chapter 14.** The [implementation milestones and review plan](implementation-roadmap.md) defines the prototype, MVP, follow-on scope, evidence and review stops. Specification approval, implementation start and acceptance of a particular build are separate decisions.
 
 ## Open decisions
+
+E7 C reconciles architecture E4 L with B4, P1 and AC071. Keep individual owner approval for every outgoing business message until explicitly amended. Standing preparation of recurring drafts is permitted. Protected financial actions retain F2 controls. Proposed AC089–AC094 cover conversation storage, controlled inference, desktop interaction, interruption, live conversation and funding controls.
 
 **Implementation prerequisites and validation**
 

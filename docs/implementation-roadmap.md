@@ -94,6 +94,8 @@ Planned work under [M1](product-spec.md#m1--create-and-customize), K1–K3, E8 a
 
 ### milestone2 · Produce a real, reviewable report
 
+The [E7 reconciliation](architecture-reconciliation.md) maps A1–E6 to delivery gates. Under E7, split 2.4 into storage, controlled conversation, desktop interaction, recovery and authorized live evaluation. Follow with 2.5 assignment proposals, 2.6 supplier report, 2.7 funding controls and 2.8 tutorial and acceptance. Budget and authority checks precede every paid dispatch. AC089–AC094 supplement existing gates.
+
 - Add OpenRouter as the default shared billing option alongside the two direct connectors. Verify GPT, Claude, Gemini, Grok and Meta Llama capabilities individually. Evaluate TypeSafe Jev for typed decisions separately. Keep the direct connector acceptance runs.
 - In Settings, separate account recharge from model access to pooled credits. Test owner opt-in, exclusion during queued work, remaining-credit use, unconfirmed provider changes and purchase ceilings with controlled cases. Keep payments provider-managed. No automatic purchases are authorized for testing.
 - Build at least two direct API connectors concurrently against one R1 contract. The initial engineering pair is OpenAI and Anthropic, subject to owner account availability. Test each separately with an owner-selected fixed model, protected credentials and a shared development spending cap. No subscription, automatic paid fallback, external messages or unrestricted tools. Missing credentials or funding block the live check.
@@ -108,6 +110,8 @@ Planned work under [M1](product-spec.md#m1--create-and-customize), K1–K3, E8 a
 - Deliver a changed-section comparison, a source-to-result trace, a denied-access check and a saved acceptance against the exact file version.
 
 ### milestone4 · Demonstrate parallel work without interference
+
+E7 prerequisite for lead redistribution · demonstrate the [interactive reporting tree](architecture-reconciliation.md#organization-checkpoint) and reviewed transfers under H1 and O8. AC095.
 
 - Assign two registered employees independent tasks in separate browser contexts and background terminals against a controlled local site and disposable Git repository. Confirm distinct accounts, process ownership, worktrees, ports and downloads. Test competing writes and a denied out-of-scope operation. No personal desktop handover.
 - Type and copy text on the host throughout the run. Verify no focus theft, keystroke injection or clipboard changes. Stop one session and check the other continues. Show the actual changes and test output. Introduce a failing check, reject completion, repair and have a different employee or owner verify the exact build independently.

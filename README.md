@@ -8,6 +8,8 @@ Pocket Firm is a Windows desktop app for managing a local company in a pixel-art
 
 ## milestone2 · In progress
 
+See the [architecture decisions](docs/architecture-decisions.md) and [E7 delivery plan](docs/architecture-reconciliation.md) for the boundary between controlled evidence and upcoming live trials.
+
 **Company overview.** All 20 department presets have distinct floor colors, matching uniforms and decorative equipment. Narrow spaces favor wall rows. Larger rooms can combine window-facing desks and connected clusters. The overview shows up to four employees per department. Open the department to inspect the full roster.
 
 **2.1 — Local runtime foundation.** Open Menu → Operations → Assignments to save a draft for an existing employee, inspect its history or archive it. Drafts stay offline. [Review notes](docs/milestone2-review.md)
