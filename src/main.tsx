@@ -3,7 +3,7 @@ import Providers, { ConnectionAlert, EmployeeModel } from "./Providers";
 import { useViewport } from "./Viewport";
 import { Roles, roleLabel } from "./Roles";
 import { Tabs, Owner, Workspace, History } from "./Workspace";
-import { useChat, Composer, Thread } from "./Chat";
+import { useChat, Composer, Thread, ScenarioSelector } from "./Chat";
 
 import { DepartmentPanel } from "./DepartmentPanel";
 import { Planner, floorsOf } from "./Planner";
@@ -118,10 +118,18 @@ function Styles({
   );
 }
 import { Login, languages } from "./Login";
-function App({ lock, providers }: { lock: () => void; providers: boolean }) {
+function App({
+  lock,
+  providers,
+  review = false,
+}: {
+  lock: () => void;
+  providers: boolean;
+  review?: boolean;
+}) {
   const [data, setData] = useState<Office>();
   const [panel, setPanel] = useState(providers ? "Administration" : "owner");
-  const chat = useChat(data);
+  const chat = useChat(data, review);
   const [tab, setTab] = useState(providers ? 1 : 0);
   const [roomId, setRoom] = useState<number>();
   const [away, setAway] = useState(false);
@@ -147,7 +155,9 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
     setBusy(true);
     setError("");
     try {
-      const next = await invoke<Office>("office", { action });
+      const next = await invoke<Office>(review ? "review_office" : "office", {
+        action,
+      });
       next.teams = next.teams.map((team) => {
         const match = themesKo.indexOf(team.name);
         const original = match >= 0 ? themes[match] : team.name;
@@ -467,13 +477,19 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
           />
           <strong>{name}</strong>
         </button>
-        <button className="stats" onClick={() => open("Organization")}>
-          <b>{teams.length}</b>{" "}
-          {l(teams.length === 1 ? "Department" : "Departments", "부서")} <em />{" "}
-          <b>{people.length}</b>{" "}
-          {l(people.length === 1 ? "Employee" : "Employees", "직원")}
-        </button>
-        <span className="local">● {l("Local", "로컬")}</span>
+        {review ? (
+          <ScenarioSelector chat={chat} />
+        ) : (
+          <button className="stats" onClick={() => open("Organization")}>
+            <b>{teams.length}</b>{" "}
+            {l(teams.length === 1 ? "Department" : "Departments", "부서")}{" "}
+            <em /> <b>{people.length}</b>{" "}
+            {l(people.length === 1 ? "Employee" : "Employees", "직원")}
+          </button>
+        )}
+        <span className="local">
+          ● {review ? l("Offline", "오프라인") : l("Local", "로컬")}
+        </span>
         <select
           aria-label={l("Interface language", "화면 언어")}
           value={language}
@@ -488,9 +504,11 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
             </option>
           ))}
         </select>
-        <small className="usage">
-          {l("Tokens —　 Spent — · Earned —", "토큰 —　지출 — · 수익 —")}
-        </small>
+        {!review && (
+          <small className="usage">
+            {l("Tokens —　 Spent — · Earned —", "토큰 —　지출 — · 수익 —")}
+          </small>
+        )}
         <button
           className="ownerButton"
           aria-expanded={panel === "owner"}
@@ -521,24 +539,32 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
             <path d="M5 10a7 7 0 1 1 14 0v4l2 4H3l2-4zM10 21h4" />
           </svg>
         </button>
-        <button
-          className="plain"
-          onClick={() => open("Administration")}
-          aria-label={settings}
-          data-tip={settings}
-        >
-          ⚙
-        </button>
+        {!review && (
+          <button
+            className="plain"
+            onClick={() => open("Administration")}
+            aria-label={settings}
+            data-tip={settings}
+          >
+            ⚙
+          </button>
+        )}
         <button
           type="button"
           className="plain"
           disabled={busy}
           onClick={lock}
-          aria-label={l("Log out", "로그아웃")}
-          data-tip={l(
-            "Log out and turn off automatic sign-in",
-            "로그아웃 및 자동 로그인 해제",
-          )}
+          aria-label={
+            review ? l("Close review", "검토 종료") : l("Log out", "로그아웃")
+          }
+          data-tip={
+            review
+              ? l("Close review", "검토 종료")
+              : l(
+                  "Log out and turn off automatic sign-in",
+                  "로그아웃 및 자동 로그인 해제",
+                )
+          }
         >
           <svg
             aria-hidden="true"
@@ -612,7 +638,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                 </svg>
               </button>
             )}
-            {!room && (
+            {!room && !review && (
               <button
                 className="planLaunch"
                 disabled={busy || chat.saving || chat.capturing}
@@ -838,7 +864,9 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                     ))}
                   </select>
                 </label>
-                {action(l("Create department", "부서 생성"), () => open("Organization"))}
+                {action(l("Create department", "부서 생성"), () =>
+                  open("Organization"),
+                )}
               </form>
             )}
             {panel === "Organization" && (
@@ -905,7 +933,7 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
                   editing
                     ? l("Save changes", "변경 사항 저장")
                     : l("Save employee", "직원 저장"),
-                  () => editing ? open("profile", selected) : open("roster"),
+                  () => (editing ? open("profile", selected) : open("roster")),
                 )}
               </form>
             )}
@@ -1116,11 +1144,19 @@ function App({ lock, providers }: { lock: () => void; providers: boolean }) {
     </>
   );
 }
-createRoot(document.getElementById("root")!).render(
-  <>
-    <Tooltip />
-    <Login>
-      {(lock, providers) => <App lock={lock} providers={providers} />}
-    </Login>
-  </>,
-);
+async function startDesktop() {
+  const review = await invoke<boolean>("chat_review_mode").catch(() => false);
+  createRoot(document.getElementById("root")!).render(
+    <>
+      <Tooltip />
+      {review ? (
+        <App review lock={() => window.close()} providers={false} />
+      ) : (
+        <Login>
+          {(lock, providers) => <App lock={lock} providers={providers} />}
+        </Login>
+      )}
+    </>,
+  );
+}
+void startDesktop();

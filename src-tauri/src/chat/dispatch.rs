@@ -84,8 +84,12 @@ pub(crate) struct Input<'a> {
     pub thread: &'a str,
     pub key: &'a str,
     pub text: &'a str,
+    pub steer_from: Option<&'a str>,
     pub stop: &'a AtomicBool,
     pub deadline: Instant,
+    pub files: Vec<super::File>,
+    pub stream: bool,
+    pub progress: &'a mut dyn FnMut(&str),
 }
 
 // Budget complete pairs only. The byte allowance is a conservative local
@@ -201,13 +205,43 @@ pub(crate) fn send(
             _ => Error::Storage,
         })?;
     employee::check_connection(&tx, actor, read).map_err(Error::Blocked)?;
-    let history = context(
+    let owner_message: i64 = tx.query_row(
+        "SELECT message_id FROM conversation_messages WHERE turn_id=? AND speaker='owner'",
+        [turn],
+        |r| r.get(0),
+    )?;
+    super::save_files(&tx, owner_message, input.files).map_err(Error::Blocked)?;
+    let mut instructions = Vec::<String>::new();
+    if let Some(key) = input.steer_from {
+        let (prior, body): (String,String) = tx.query_row(
+            "SELECT coalesce(json_extract(s.checkpoint,'$.instructions'),'[]'),m.body
+             FROM conversation_turns t JOIN execution_sessions s ON s.turn_id=t.id
+             JOIN conversation_messages c ON c.turn_id=t.id AND c.speaker='owner'
+             JOIN message m ON m.id=c.message_id
+             WHERE t.thread_id=?1 AND t.client_key=?2 AND
+             (s.status='interrupted' OR (s.status='failed' AND json_extract(s.checkpoint,'$.reviewKo') IS NOT NULL))
+             AND t.id=(SELECT max(id) FROM conversation_turns WHERE thread_id=?1 AND id<?3)",
+             params![input.thread,key,turn], |r| Ok((r.get(0)?,r.get(1)?))
+        ).map_err(|_|Error::Blocked("invalid"))?;
+        instructions = serde_json::from_str(&prior).map_err(|_| Error::Storage)?;
+        instructions.push(body);
+    }
+    let mut history = context(
         &tx,
         input.thread,
         actor,
         input.text.trim(),
-        quote.input_bound,
+        quote
+            .input_bound
+            .checked_sub(instructions.iter().map(|s| s.len() as u64 + 128).sum())
+            .ok_or(Error::Blocked("context"))?,
     )?;
+    if !instructions.is_empty() {
+        tx.execute("UPDATE execution_sessions SET checkpoint=json_set(checkpoint,'$.instructions',json(?)) WHERE id=?",
+            params![serde_json::json!(instructions).to_string(),session])?;
+        let at = history.len() - 1;
+        history.splice(at..at, instructions.into_iter().map(|s| (Role::User, s)));
+    }
     tx.execute(
         "INSERT INTO api_requests(session_id,purpose) VALUES(?,'employee_chat')",
         [session],
@@ -229,7 +263,7 @@ pub(crate) fn send(
         profile,
         messages: &messages,
         format: Format::Text,
-        stream: false,
+        stream: input.stream,
         deadline: input.deadline,
         cancelled: input.stop,
     };
@@ -237,8 +271,9 @@ pub(crate) fn send(
         return Err(Error::Blocked("company"));
     }
     tx.commit()?;
+    (input.progress)("");
     let result = ledger
-        .run(request_id, request, Some(quote), connector, &mut |_| {})
+        .run(request_id, request, Some(quote), connector, input.progress)
         .map_err(Error::Accounting);
     let allowed = scope.current()
         && !input.stop.load(std::sync::atomic::Ordering::Acquire)

@@ -501,7 +501,7 @@ mod tests {
         assert!(!db.table_exists(None, "office").unwrap());
     }
 }
-#[cfg(test)]
+#[cfg(any(test, feature = "chat-review"))]
 impl Session {
     pub(crate) fn fixture_owner(id: i64) -> Self {
         Self(Arc::new(AtomicI64::new(id)))

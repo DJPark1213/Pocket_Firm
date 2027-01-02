@@ -8,29 +8,9 @@ mod inference;
 use companies::State;
 mod providers;
 mod runtime;
-mod store;
 mod storage;
-#[tauri::command]
-fn conversation(
-    request: chat::Request,
-    state: tauri::State<State>,
-) -> Result<serde_json::Value, &'static str> {
-    let storage = state.active()?;
-    let mut db = storage.lock().map_err(|_| "storage")?;
-    chat::run(&mut db, request)
-}
-#[tauri::command]
-fn material(id: i64, state: tauri::State<State>) -> Result<tauri::ipc::Response, &'static str> {
-    let storage = state.active()?;
-    let db = storage.lock().map_err(|_| "storage")?;
-    let bytes: Vec<u8> = db
-        .query_row("SELECT content FROM material WHERE id=?", [id], |r| {
-            r.get(0)
-        })
-        .map_err(|_| "storage")?;
-    Ok(tauri::ipc::Response::new(bytes))
-}
-
+mod store;
+mod chat_commands;
 use tauri::Manager;
 
 #[tauri::command]
@@ -56,6 +36,9 @@ fn office(
     let mut db = storage.lock().map_err(|_| "storage")?;
     store::run(&mut db, action)
 }
+
+#[cfg(test)]
+mod review;
 
 fn main() {
     tauri::Builder::default()
@@ -83,8 +66,8 @@ fn main() {
                 auth::account,
                 companies::companies,
                 office,
-                conversation,
-                material,
+                chat_commands::conversation,
+                chat_commands::material,
                 runtime,
                 providers::providers
             ];

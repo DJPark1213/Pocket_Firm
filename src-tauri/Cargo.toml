@@ -15,9 +15,20 @@ serde_json = "1"
 sha2 = "0.11"
 rusqlite = {version="0.37",features= ["bundled", "backup"] }
 [features]
+chat-review = []
 custom-protocol= ["tauri/custom-protocol"]
 [profile.dev]
 debug = 0
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security_Credentials", "Win32_Networking_WinHttp"] }
+
+[[example]]
+required-features = ["chat-review"]
+name = "chat-review"
+path = "src/review_desktop.rs"
+
+[[example]]
+required-features = ["chat-review"]
+name = "chat-smoke"
+path = "src/review_smoke.rs"

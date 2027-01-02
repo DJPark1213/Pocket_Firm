@@ -818,3 +818,16 @@ Use the [owner review protocol](delivery-register.md) and [technology register](
 ## Milestone numbering revision
 
 Use consecutive numbers 1–20 and a maximum of three numeric components. Use named review steps for smaller subdivisions. The interactive hierarchy is milestone5, daily-use MVP is milestone10 and release is milestone20. Earlier decision references now use current milestone numbers. Git history preserves prior wording. Use ReviewPackage in the [decision matrix](decision-traceability.csv) and the [delivery register](delivery-register.md) for current sequencing. Architecture IDs and acceptance IDs stay unchanged.
+
+## 2.4.3 owner review
+
+1. E7.M · C accepted. Use the actual desktop interface and Rust conversation path in a clearly labeled development-only review environment launched from the terminal. Use disposable SQLite storage, isolated accounting and simulated provider transport with controllable delays, errors and interruptions. This lets the owner evaluate interactions without paid calls or synthetic activity entering real company history, knowledge or budgets. Verify isolation under AC091. Live inference remains gated by AC093.
+
+2. E7.B · C accepted. Show a pending message immediately. Reconcile it with the authoritative SQLite turn returned through Tauri IPC using one stable request key. Use one backend writer, suppress duplicate submissions and preserve editable text with an inline reason on rejection. Recover confirmed state on restart and check uncertain submissions before retrying. Verify under AC089–092. This keeps the composer responsive without duplicate writes or model calls.
+
+3. A5.A.F · C accepted. Keep history readable and drafts editable. Block sending while unavailable. Show a persistent reason and relevant recovery action above the composer. Use green for available, yellow for temporary problems, red for intervention and gray for intentional disablement, with text labels. Direct missing assignments and retired models to employee editing, credentials to key management, and funding or budget limits to their respective controls. Offer retry for network and service failures, showing provider wait times when known. Use confirmed metadata and deterministic checks without inference. Availability can recover automatically. Never substitute models or resend automatically. Verify under AC091–092.
+
+4. A5.A.A1 · C accepted. Discuss possible work through the existing response, with no second classifier call. Do not create assignments, invoke tools, present action cards or claim execution. Revisit proposals in 2.5.
+5. E7.F · C accepted. Keep files and voice local. Warn before sending and require an explicit text-only choice. Indicate omitted conversation history. Never imply inaccessible material was analyzed.
+6. E7.A · C accepted. Use scoped Tauri channels for worker progress and reconcile against authoritative SQLite reads. Allow independent employee conversations across navigation without polling.
+7. E7.O · C accepted. Use targeted security and backend evidence with an interactive bilingual review. Include a development-only selector for normal, slow, streaming, long, network failure, rate limitation, budget, disconnection and interruption scenarios. Complete live approval separately.

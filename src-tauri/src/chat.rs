@@ -47,6 +47,30 @@ fn valid(db: &Connection, to: &str, sending: bool) -> bool {
             .query_row(query, [n], |r| r.get::<_, bool>(0))
             .unwrap_or(false)
 }
+pub(crate) fn save_files(tx: &Connection, id: i64, files: Vec<File>) -> Result<(), &'static str> {
+    if files.len() > 8 {
+        return Err("invalid");
+    }
+    let mut left = LIMIT;
+    for file in files {
+        if file.name.trim().is_empty()
+            || file.name.len() > 1024
+            || file.name.contains(['/', '\\'])
+            || file.name.chars().any(char::is_control)
+            || file.data.len() > left.div_ceil(3) * 4
+        {
+            return Err("invalid");
+        }
+        let bytes = STANDARD.decode(file.data).map_err(|_| "invalid")?;
+        left = left.checked_sub(bytes.len()).ok_or("invalid")?;
+        tx.execute(
+            "INSERT INTO material(message,name,voice,content) VALUES(?,?,?,?)",
+            params![id, file.name, file.voice, bytes],
+        )
+        .map_err(|_| "storage")?;
+    }
+    Ok(())
+}
 pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str> {
     let storage = |_: rusqlite::Error| "storage";
     match request {
@@ -64,8 +88,11 @@ pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str>
             {
                 return Err("invalid");
             }
-            if let Some(id)=recipient.strip_prefix("person:"){
-                crate::providers::employee::require_connection(&tx,id.parse().map_err(|_|"invalid")?)?;
+            if let Some(id) = recipient.strip_prefix("person:") {
+                crate::providers::employee::require_connection(
+                    &tx,
+                    id.parse().map_err(|_| "invalid")?,
+                )?;
             }
             tx.execute(
                 "INSERT INTO message(recipient,body) VALUES(?,?)",
@@ -73,24 +100,7 @@ pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str>
             )
             .map_err(storage)?;
             let id = tx.last_insert_rowid();
-            let mut left = LIMIT;
-            for file in files {
-                if file.name.trim().is_empty()
-                    || file.name.len() > 1024
-                    || file.name.contains(['/', '\\'])
-                    || file.name.chars().any(char::is_control)
-                    || file.data.len() > left.div_ceil(3) * 4
-                {
-                    return Err("invalid");
-                }
-                let bytes = STANDARD.decode(file.data).map_err(|_| "invalid")?;
-                left = left.checked_sub(bytes.len()).ok_or("invalid")?;
-                tx.execute(
-                    "INSERT INTO material(message,name,voice,content) VALUES(?,?,?,?)",
-                    params![id, file.name, file.voice, bytes],
-                )
-                .map_err(storage)?;
-            }
+            save_files(&tx, id, files)?;
             tx.commit().map_err(storage)?;
             Ok(json!(id))
         }
@@ -105,12 +115,15 @@ pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str>
             if !valid(db, &recipient, false) {
                 return Err("invalid");
             }
-            let mut stmt=db.prepare("SELECT id,body,created FROM message WHERE recipient=? AND id<? ORDER BY id DESC LIMIT 50").map_err(storage)?;
+            let mut stmt=db.prepare("SELECT m.id,m.body,m.created,c.speaker,t.client_key,s.status,json_extract(s.checkpoint,'$.omitted')
+                FROM message m LEFT JOIN conversation_messages c ON c.message_id=m.id
+                LEFT JOIN conversation_turns t ON t.id=c.turn_id LEFT JOIN execution_sessions s ON s.turn_id=t.id
+                WHERE m.recipient=? AND m.id<? ORDER BY m.id DESC LIMIT 50").map_err(storage)?;
             let mut materials=db.prepare("SELECT id,name,voice,length(content) FROM material WHERE message=? ORDER BY id").map_err(storage)?;
             let rows=stmt.query_map(params![recipient,before.unwrap_or(i64::MAX)],|r|{
  let id=r.get::<_,i64>(0)?;
  let files=materials.query_map([id],|f|Ok(json!({"id":f.get::<_,i64>(0)?,"name":f.get::<_,String>(1)?,"voice":f.get::<_,bool>(2)?,"size":f.get::<_,i64>(3)?})))?.collect::<Result<Vec<_>,_>>()?;
- Ok(json!({"id":id,"body":r.get::<_,String>(1)?,"created":r.get::<_,i64>(2)?,"files":files}))
+ Ok(json!({"id":id,"body":r.get::<_,String>(1)?,"created":r.get::<_,i64>(2)?,"files":files,"speaker":r.get::<_,Option<String>>(3)?,"key":r.get::<_,Option<String>>(4)?,"status":r.get::<_,Option<String>>(5)?,"omitted":r.get::<_,Option<bool>>(6)?}))
  }).map_err(storage)?;
             let mut list = rows.collect::<Result<Vec<_>, _>>().map_err(storage)?;
             list.reverse();
@@ -143,8 +156,12 @@ mod tests {
             body: "Archived".into(),
             files: vec![],
         };
-        assert_eq!(run(&mut db,send()),Err("notConnected"));
-        db.execute("INSERT INTO message(recipient,body) VALUES('person:1','Archived')",[]).unwrap();
+        assert_eq!(run(&mut db, send()), Err("notConnected"));
+        db.execute(
+            "INSERT INTO message(recipient,body) VALUES('person:1','Archived')",
+            [],
+        )
+        .unwrap();
         store::run(
             &mut db,
             Action::Meet {

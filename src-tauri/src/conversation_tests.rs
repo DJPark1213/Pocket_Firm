@@ -63,6 +63,10 @@ fn chat(
         scope,
         Input {
             thread: h,
+            files: vec![],
+            stream: false,
+            steer_from: None,
+            progress: &mut |_| {},
             key,
             text,
             deadline: Instant::now() + Duration::from_secs(10),

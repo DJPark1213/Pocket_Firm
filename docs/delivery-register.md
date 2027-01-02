@@ -61,7 +61,7 @@ The matrix preserves 472 individually addressable entries. A2 uses G1–G3. A5.A
 
 ## First owner agenda · 2.4.3
 
-The initial backend review covers A5.A.A1, A5.A.F, E7.A, E7.B, E7.F, E7.M, E7.O. Review the following refinements independently. Each remains open. Carry A5 continuity, D1 route checks, D4 spending and E1/E4 identity and flow restrictions into this work.
+The initial backend review covers A5.A.A1, A5.A.F, E7.A, E7.B, E7.F, E7.M, E7.O. [Decisions 1–7 are accepted](architecture-decisions.md#243-owner-review). Carry A5 continuity, D1 route checks, D4 spending and E1/E4 identity and flow restrictions into this work.
 
 | Order | Prior direction | Question to reopen | Proposed starting point |
 |---|---|---|---|

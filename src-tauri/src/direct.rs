@@ -106,7 +106,7 @@ impl Connector for Direct<'_> {
     }
 }
 
-#[cfg(test)]
+#[cfg(any(test, feature = "chat-review"))]
 pub(crate) fn controlled<'a>(
     db: &'a Connection,
     profile: Profile<'a>,

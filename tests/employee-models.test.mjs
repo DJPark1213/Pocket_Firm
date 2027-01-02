@@ -227,10 +227,12 @@ test("connection indicators, direct chat and assignment gate", async () => {
       else await p.addScriptTag({ content: file.text });
     await p.locator(".sprite .aiOffline").first().waitFor();
     assert.equal(await p.locator(".sprite .aiOffline").count(), 1);
-    assert.ok(await p.getByLabel("Message employee").isDisabled());
+    assert.ok(await p.getByLabel("Message employee").isEnabled());
+    assert.ok(await p.locator("aside .send").isDisabled());
     assert.ok(await p.getByLabel("Shared message").isEnabled());
     await p.getByLabel("Recipient").selectOption("person:1");
-    assert.ok(await p.getByLabel("Shared message").isDisabled());
+    assert.ok(await p.getByLabel("Shared message").isEnabled());
+    assert.ok(await p.locator("section .send").isDisabled());
     assert.equal(await p.locator(".aiWarning").count(), 2);
     for (const width of [1440, 960]) {
       await p.setViewportSize({ width, height: 800 });

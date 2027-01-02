@@ -250,7 +250,7 @@ pub async fn companies(
         .await
         .map_err(storage)?
 }
-#[cfg(test)]
+#[cfg(any(test, feature = "chat-review"))]
 impl State {
     pub(crate) fn fixture_open(&self, session: &Session, id: String) -> Result<Value> {
         self.run(session, Request::Open { id })
