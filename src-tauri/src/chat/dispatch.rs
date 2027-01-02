@@ -272,9 +272,52 @@ pub(crate) fn send(
     }
     tx.commit()?;
     (input.progress)("");
+    let mut partial = String::new();
+    let mut last = Instant::now();
+    let mut saved_bytes = 0;
+    let checkpoint = |text: &str| {
+        db.execute(
+            "UPDATE execution_sessions SET checkpoint=json_set(checkpoint,'$.partial',?)
+        WHERE id=? AND status='running'",
+            params![text, session],
+        )
+    };
+    let mut capture = |delta: &str| {
+        if !scope.current() || input.stop.load(std::sync::atomic::Ordering::Acquire) {
+            return;
+        }
+        if !db
+            .query_row(
+                "SELECT status='running' FROM execution_sessions WHERE id=?",
+                [session],
+                |r| r.get::<_, bool>(0),
+            )
+            .unwrap_or(false)
+        {
+            return;
+        }
+        if partial.len() + delta.len() > 65536 {
+            input.stop.store(true, std::sync::atomic::Ordering::Release);
+            return;
+        }
+        partial.push_str(delta);
+        if saved_bytes == 0 || partial.len() - saved_bytes >= 1024 || last.elapsed().as_secs() >= 1
+        {
+            if checkpoint(&partial).is_err() {
+                input.stop.store(true, std::sync::atomic::Ordering::Release);
+                return;
+            }
+            last = Instant::now();
+            saved_bytes = partial.len();
+        }
+        (input.progress)(delta);
+    };
     let result = ledger
-        .run(request_id, request, Some(quote), connector, input.progress)
+        .run(request_id, request, Some(quote), connector, &mut capture)
         .map_err(Error::Accounting);
+    if partial.len() > saved_bytes {
+        checkpoint(&partial)?;
+    }
     let allowed = scope.current()
         && !input.stop.load(std::sync::atomic::Ordering::Acquire)
         && Instant::now() < input.deadline;
@@ -310,10 +353,11 @@ fn save_reply(
     let completed = allowed
         && valid
         && tx.execute(
-            "UPDATE execution_sessions SET status='completed',ended=unixepoch()
+            "UPDATE execution_sessions SET status='completed',ended=unixepoch(),checkpoint=json_remove(checkpoint,'$.partial')
          WHERE id=? AND status='running' AND profile_id IN (
           SELECT em.profile_id FROM employee_models em JOIN employee e ON e.id=em.employee_id
-          WHERE e.id=? AND e.retired=0)",
+          JOIN model_profiles m ON m.id=em.profile_id JOIN provider_connections p ON p.id=m.connection_id
+          WHERE e.id=? AND e.retired=0 AND p.enabled=1 AND p.health='verified' AND p.vault_ref IS NOT NULL)",
             params![session, actor],
         )? == 1;
     if !completed {

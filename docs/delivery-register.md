@@ -2,10 +2,12 @@
 
 Read with the [roadmap](implementation-roadmap.md), [decision matrix](decision-traceability.csv), [technology evaluations](technology-evaluations.md), [gap report](implementation-gaps.md) and [acceptance cases](acceptance-register.csv). The sequence is proposed under the owner's expansion decision. Each milestone has its own exit demonstration. Use at most three numeric components. Track smaller steps as named checks within their package. The first two rows summarize historical work. Existing reviews preserve the original subdivisions.
 
-## Before implementing any package
+## Hybrid review workflow · owner choice C
+
+Plan at the two-number level (2.4, 2.5, 2.6). Group related stages and keep three-number IDs for implementation, evidence and rollback. Commit and push completed stages at transitions. Schedule owner reviews around meaningful demonstrations. The owner can reopen any decision or request a separate review at any time.
 
 1. Select the package and include its prerequisites, affected architecture rows, relevant specification clauses, existing owner exceptions, unresolved gaps and technology evaluations. Earlier applicable safety constraints always apply. ReviewPackage identifies a primary discussion point, never permission to postpone a safeguard. ReviewTiming wins if earlier. Bring forward any decision whose effects appear earlier.
-2. Present **one decision at a time** with its stable ID, previous answer and reason, current evidence, alternatives and tradeoffs, recommendation, cost and affected tests. Ask the owner to keep, revise, defer or reject it. Wait for the response before advancing unless the owner requests a batch. Do not infer agreement from silence. Prior approval remains the baseline until superseded.
+2. Carry forward approved decisions. Present consequential changes, conflicts and unresolved choices together with stable IDs, previous reasoning, evidence, alternatives, tradeoffs, recommendations, costs and affected tests. Ask for explicit decisions on those items. Workflow approval does not approve outstanding design choices.
 3. Record each reply separately in the architecture log and OwnerReview column. On revision, append a dated replacement with rationale, affected packages, changed tests and invalidated evidence. Link it in ReplacementOrReason. On deferral record the trigger and safe interim behavior. Block dependent implementation for unresolved prerequisites. Preserve earlier versions and record reversals.
 4. Before code, provide the exact functions and data contracts, migrations and rollback, UI states and language coverage, AI calls and limits, authority and failure boundaries, targeted tests and personal review steps. Mark genuinely irrelevant fields explicitly. Separate authorizations for money, external effects and installations still apply.
 5. After code, attach the [backend and UI evidence](implementation-roadmap.md#owner-review-for-every-backend-change) and update acceptance results on the tested revision. Record real, simulated and untested stages, terminal demonstration, security, failures, edges and bounded stress. Owner review of implementation remains separate from deciding the design. Commit and push reviewed work at transitions.
@@ -74,3 +76,7 @@ The initial backend review covers A5.A.A1, A5.A.F, E7.A, E7.B, E7.F, E7.M, E7.O.
 | 7 · E7.O | Evidence per increment | What must be demonstrated before UI completion? | Terminal replay and denied sends, then bilingual interaction review within the same package. |
 
 The six-pair history cap, byte heuristic and reply size cap are controlled implementation defaults. Review them under A5.B1/B2 and D3.O before live use. Revisit role differences with A2 before broader specialization.
+
+## Grouped 2.4.4 and 2.4.5 review
+
+D, H, K and L accepted as C. Reuse dispatch::send, Ledger and runtime::recover. Persist partial text in existing session checkpoints, keep drafts scoped locally and gate trial admission against fresh local assignment and allowance evidence. Fail closed on unsupported routes or missing ledger identity. Roll back by disabling the trial and retaining all accounting evidence. Exercise interrupted and stale replies, bounded exposure, overlapping submissions, and the English/Korean controls offline. No provider access authorized.

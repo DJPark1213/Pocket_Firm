@@ -26,7 +26,7 @@ try {
     request: { kind: "read", recipient: "person:1" },
   });
   passed =
-    options.length === 13 &&
+    options.length === 17 &&
     rows.length === 2 &&
     rows[0].key === key &&
     text.length > 0 &&

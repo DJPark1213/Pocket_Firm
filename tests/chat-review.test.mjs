@@ -78,7 +78,7 @@ createRoot(document.getElementById("root")).render(<UI/>);
       draft = p.locator("aside textarea"),
       send = p.locator("aside .send");
     await select.waitFor();
-    assert.equal(await select.locator("option").count(), 13);
+    assert.equal(await select.locator("option").count(), 17);
     await select.selectOption("disconnected");
     await draft.fill("first");
     assert.ok(await send.isDisabled());

@@ -147,3 +147,7 @@ node --test --test-name-pattern="shared rooms" tests/motion.test.mjs
 ## 2.4.3 · Employee conversation review
 
 [Controlled results and owner checklist](reviews/2.4.3.md) · AC091 pending visual acceptance. No live provider calls.
+
+## 2.4.4 · Stop and recovery
+
+[Recovery evidence](reviews/2.4.4.md) · grouped demonstration with live readiness. No external calls.

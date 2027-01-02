@@ -9,6 +9,9 @@ type Message = {
   speaker?: "employee" | "owner";
   key?: string;
   status?: string;
+  partial?: string;
+  uncertain?: boolean;
+  steered?: boolean;
   omitted?: boolean;
   body: string;
   id: number;
@@ -38,6 +41,10 @@ const scenarios = {
   credit: ["No credits", "잔액 부족"],
   retired: ["Retired model", "지원 종료"],
   disabled: ["Disabled", "비활성화"],
+  beforeDispatch: ["Delay before dispatch", "전송 전 대기"],
+  late: ["Late response", "지연 응답"],
+  missingUsage: ["Missing receipt", "사용량 미확정"],
+  workerLoss: ["Worker interrupted", "실행 중단"],
 } as const;
 type Scenario = keyof typeof scenarios;
 type Progress = { key: string; employee: number; delta: string };
@@ -74,6 +81,56 @@ export function useChat(office?: Office, review = false) {
     [recent, setRecent] = useState<Recent[]>([]),
     [version, refresh] = useState(0);
   const [drafts, set] = useState<Record<string, Draft>>({});
+  const [scope, bindScope] = useState("");
+  const written = useRef<Record<string, string>>({});
+  const ready = !!office;
+  useEffect(() => {
+    if (!ready) return;
+    let active = true;
+    request<{ scope: string; drafts: Record<string, string> }>({
+      kind: "drafts",
+    })
+      .then((snapshot) => {
+        if (!active || !snapshot?.scope) return;
+        written.current = snapshot.drafts;
+        set((current) => ({
+          ...Object.fromEntries(
+            Object.entries(snapshot.drafts).map(([id, body]) => [
+              id,
+              { body, files: [] },
+            ]),
+          ),
+          ...current,
+        }));
+        bindScope(snapshot.scope);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [ready]);
+  useEffect(() => {
+    if (!scope) return;
+    const timers = Object.entries(drafts).map(([recipient, { body }]) => {
+      if ((written.current[recipient] ?? "") === body) return;
+      return window.setTimeout(
+        () => {
+          written.current[recipient] = body;
+          request({ kind: "draft", scope, recipient, body }).catch(() => {
+            setErrors((p) => ({
+              ...p,
+              [recipient]: l(
+                "Draft could not be saved locally.",
+                "임시 메시지를 저장하지 못했습니다.",
+              ),
+            }));
+          });
+        },
+        body ? 250 : 0,
+      );
+    });
+    return () => timers.forEach((t) => window.clearTimeout(t));
+  }, [drafts, scope]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [historyError, historyWarn] = useState("");
   const [saving, save] = useState(false);
@@ -942,12 +999,28 @@ export function Thread({ chat }: { chat: Chat }) {
                   {m.status === "running"
                     ? l("Processing", "처리 중")
                     : m.status === "interrupted"
-                      ? l("Updated by follow-up", "추가 지시 반영")
+                      ? m.steered
+                        ? l("Updated by follow-up", "추가 지시 반영")
+                        : l("Interrupted · not resent", "중단됨 · 재전송 안 함")
                       : m.status === "cancelled"
                         ? l("Stopped", "중지됨")
                         : l("No completed reply", "완료된 응답 없음")}
                 </small>
               )}
+            {m.partial && m.key !== turn?.key && (
+              <details className="partialReply">
+                <summary>{l("Partial reply", "미완성 응답")}</summary>
+                <div>{m.partial}</div>
+              </details>
+            )}
+            {m.uncertain && m.speaker === "owner" && (
+              <small>
+                {l(
+                  "Charge pending · check provider usage before retrying.",
+                  "비용 미확정 · 재시도 전 사용량을 확인하세요.",
+                )}
+              </small>
+            )}
             {m.files.map((f) => (
               <FileLink key={f.id} file={f} ko={ko} />
             ))}

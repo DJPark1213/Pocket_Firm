@@ -128,7 +128,7 @@ pub struct Quote<'a> {
     pub fixed_fee: u64,
 }
 impl Quote<'_> {
-    fn cost(&self, input: u64, output: u64) -> Result<i64> {
+    pub(crate) fn cost(&self, input: u64, output: u64) -> Result<i64> {
         let variable = (input as u128 * self.input_rate as u128)
             .checked_add(output as u128 * self.output_rate as u128)
             .ok_or(Error::Pricing)?;
@@ -182,7 +182,8 @@ impl<'a> Ledger<'a> {
     }
     fn gate(&self, tx: &Transaction, amount: i64) -> Result<()> {
         if tx.query_row(
-            "SELECT EXISTS(SELECT 1 FROM spending.charges WHERE pending=1)",
+            "SELECT EXISTS(SELECT 1 FROM spending.charges WHERE pending=1
+               AND (reservation<=0 OR exposure<>reservation OR reason IN ('reserved','dispatched')))",
             [],
             |r| r.get::<_, bool>(0),
         )? {
@@ -199,18 +200,34 @@ impl<'a> Ledger<'a> {
         }
         Ok(())
     }
+    pub(crate) fn preflight(&self, amount: i64) -> Result<Balance> {
+        if amount <= 0 {
+            return Err(Error::Pricing);
+        }
+        let tx = self.begin()?;
+        self.gate(&tx, amount)?;
+        let balance = self.balance()?;
+        tx.commit()?;
+        Ok(balance)
+    }
     fn validate(&self, tx: &Transaction, id: i64, r: &Request) -> Result<()> {
         let Backend::Hosted(p) = r.profile.backend else {
             return Err(Error::Invalid);
         };
         let (assignment, thread, turn) = match r.origin {
             inference::Origin::Assignment(id) => (Some(id), None, None),
-            inference::Origin::Conversation { thread, turn, current } => {
-                if !current() { return Err(Error::Invalid); }
+            inference::Origin::Conversation {
+                thread,
+                turn,
+                current,
+            } => {
+                if !current() {
+                    return Err(Error::Invalid);
+                }
                 (None, Some(thread), Some(turn))
             }
         };
-        let valid:bool=tx.query_row(
+        let valid: bool = tx.query_row(
             "SELECT EXISTS(SELECT 1 FROM api_requests q
             JOIN execution_sessions s ON s.id=q.session_id
             JOIN employee e ON e.id=?1 AND e.retired=0
@@ -227,9 +244,19 @@ impl<'a> Ledger<'a> {
                   JOIN employee_models em ON em.employee_id=h.employee_id
                   WHERE h.id=s.thread_id AND h.employee_id=e.id AND em.profile_id=s.profile_id))
             ))",
-            params![r.employee,id,r.session,r.profile.connection_id,p.name(),r.profile.model,
-                r.profile.effort.unwrap_or(""),assignment,thread,turn],
-            |row|row.get(0),
+            params![
+                r.employee,
+                id,
+                r.session,
+                r.profile.connection_id,
+                p.name(),
+                r.profile.model,
+                r.profile.effort.unwrap_or(""),
+                assignment,
+                thread,
+                turn
+            ],
+            |row| row.get(0),
         )?;
         if !valid {
             return Err(Error::Invalid);

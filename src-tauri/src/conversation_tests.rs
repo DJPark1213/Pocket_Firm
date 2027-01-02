@@ -255,9 +255,15 @@ fn bounded_history_and_failure() {
         ),
         1
     );
+    let pending = Ledger::open(&scope.db).unwrap().balance().unwrap().pending;
+    assert!(pending > 0);
+    chat(&scope, &h, "independent", "hello", price(), |_| {
+        reply("within remaining budget")
+    })
+    .unwrap();
     assert_eq!(
-        chat(&scope, &h, "blocked", "hello", price(), never),
-        Err(ChatError::Accounting(Error::Pending))
+        Ledger::open(&scope.db).unwrap().balance().unwrap().pending,
+        pending
     );
 }
 

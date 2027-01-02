@@ -14,6 +14,12 @@ pub struct File {
 #[derive(Deserialize)]
 #[serde(tag = "kind", rename_all = "lowercase")]
 pub enum Request {
+    Drafts,
+    Draft {
+        scope: String,
+        recipient: String,
+        body: String,
+    },
     Recent,
     Read {
         recipient: String,
@@ -74,6 +80,42 @@ pub(crate) fn save_files(tx: &Connection, id: i64, files: Vec<File>) -> Result<(
 pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str> {
     let storage = |_: rusqlite::Error| "storage";
     match request {
+        Request::Drafts => {
+            db.execute_batch("CREATE TABLE IF NOT EXISTS chat_drafts(recipient TEXT PRIMARY KEY,body TEXT NOT NULL) STRICT;
+                CREATE TEMP TABLE IF NOT EXISTS chat_scope(id INTEGER PRIMARY KEY,token TEXT);
+                INSERT OR IGNORE INTO chat_scope VALUES(1,lower(hex(randomblob(16))));").map_err(storage)?;
+            db.query_row("SELECT json_object('scope',(SELECT token FROM temp.chat_scope),'drafts',json_group_object(recipient,body)) FROM chat_drafts",[],|r|r.get::<_,String>(0))
+                .map_err(storage).and_then(|s|serde_json::from_str(&s).map_err(|_|"storage"))
+        }
+        Request::Draft {
+            scope,
+            recipient,
+            body,
+        } => {
+            let to = recipient.strip_prefix("sidebar:").unwrap_or(&recipient);
+            if !valid(db, to, true)
+                || body.chars().count() > 8000
+                || body.contains('\0')
+                || !db
+                    .query_row("SELECT token=? FROM temp.chat_scope", [scope], |r| {
+                        r.get::<_, bool>(0)
+                    })
+                    .unwrap_or(false)
+            {
+                return Err("invalid");
+            }
+            if body.is_empty() {
+                db.execute("DELETE FROM chat_drafts WHERE recipient=?", [recipient])
+                    .map_err(storage)?;
+            } else {
+                db.execute(
+                    "INSERT OR REPLACE INTO chat_drafts VALUES(?,?)",
+                    params![recipient, body],
+                )
+                .map_err(storage)?;
+            }
+            Ok(Value::Null)
+        }
         Request::Send {
             recipient,
             body,
@@ -115,7 +157,10 @@ pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str>
             if !valid(db, &recipient, false) {
                 return Err("invalid");
             }
-            let mut stmt=db.prepare("SELECT m.id,m.body,m.created,c.speaker,t.client_key,s.status,json_extract(s.checkpoint,'$.omitted')
+            let mut stmt=db.prepare("SELECT m.id,m.body,m.created,c.speaker,t.client_key,s.status,json_extract(s.checkpoint,'$.omitted'),
+                CASE WHEN c.speaker='owner' AND s.status!='completed' THEN json_extract(s.checkpoint,'$.partial') END,
+                EXISTS(SELECT 1 FROM api_requests q JOIN api_attempts a ON a.request_id=q.id WHERE q.session_id=s.id AND a.status='uncertain'),
+                json_extract(s.checkpoint,'$.steered')
                 FROM message m LEFT JOIN conversation_messages c ON c.message_id=m.id
                 LEFT JOIN conversation_turns t ON t.id=c.turn_id LEFT JOIN execution_sessions s ON s.turn_id=t.id
                 WHERE m.recipient=? AND m.id<? ORDER BY m.id DESC LIMIT 50").map_err(storage)?;
@@ -123,7 +168,7 @@ pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str>
             let rows=stmt.query_map(params![recipient,before.unwrap_or(i64::MAX)],|r|{
  let id=r.get::<_,i64>(0)?;
  let files=materials.query_map([id],|f|Ok(json!({"id":f.get::<_,i64>(0)?,"name":f.get::<_,String>(1)?,"voice":f.get::<_,bool>(2)?,"size":f.get::<_,i64>(3)?})))?.collect::<Result<Vec<_>,_>>()?;
- Ok(json!({"id":id,"body":r.get::<_,String>(1)?,"created":r.get::<_,i64>(2)?,"files":files,"speaker":r.get::<_,Option<String>>(3)?,"key":r.get::<_,Option<String>>(4)?,"status":r.get::<_,Option<String>>(5)?,"omitted":r.get::<_,Option<bool>>(6)?}))
+ Ok(json!({"id":id,"body":r.get::<_,String>(1)?,"created":r.get::<_,i64>(2)?,"files":files,"speaker":r.get::<_,Option<String>>(3)?,"key":r.get::<_,Option<String>>(4)?,"status":r.get::<_,Option<String>>(5)?,"omitted":r.get::<_,Option<bool>>(6)?,"partial":r.get::<_,Option<String>>(7)?,"uncertain":r.get::<_,bool>(8)?,"steered":r.get::<_,Option<bool>>(9)?}))
  }).map_err(storage)?;
             let mut list = rows.collect::<Result<Vec<_>, _>>().map_err(storage)?;
             list.reverse();

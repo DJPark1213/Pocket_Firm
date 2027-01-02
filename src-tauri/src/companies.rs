@@ -97,7 +97,18 @@ impl State {
             .ok_or("no_company")
     }
     pub fn close(&self) -> Result<()> {
-        self.current.lock().map_err(storage)?.take();
+        let mut current = self.current.lock().map_err(storage)?;
+        if let Some(db) = current.take() {
+            drop(current);
+            db.lock()
+                .map_err(storage)?
+                .execute(
+                    "UPDATE execution_sessions SET status='interrupted',ended=unixepoch()
+                 WHERE thread_id IS NOT NULL AND status IN ('running','paused')",
+                    [],
+                )
+                .map_err(storage)?;
+        }
         Ok(())
     }
     fn path(&self, id: &str) -> Result<PathBuf> {
@@ -231,6 +242,7 @@ impl State {
                     return Err("missing_company");
                 }
                 let mut company = self.existing(&id)?;
+                self.close()?;
                 runtime::recover(&mut company).map_err(storage)?;
                 *self.current.lock().map_err(storage)? = Some(Arc::new(Mutex::new(company)));
                 Ok(Value::Null)

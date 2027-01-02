@@ -106,6 +106,10 @@ enum Scenario {
     Credit,
     Retired,
     Disabled,
+    BeforeDispatch,
+    Late,
+    MissingUsage,
+    WorkerLoss,
 }
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
@@ -227,10 +231,10 @@ fn stop_turn(
 ) -> Result<(), &'static str> {
     let scope = Scope::open(state, login).map_err(|_| "company")?;
     let h = chat::turns::thread(&scope.db, employee)?;
-    let changed=scope.db.execute("UPDATE execution_sessions SET status=?,ended=unixepoch()
+    let changed=scope.db.execute("UPDATE execution_sessions SET status=?,ended=unixepoch(),checkpoint=json_set(checkpoint,'$.steered',?)
         WHERE turn_id=(SELECT id FROM conversation_turns WHERE thread_id=? AND client_key=?)
         AND (status='running' OR (status='failed' AND json_extract(checkpoint,'$.reviewKo') IS NOT NULL))",
-        rusqlite::params![if steer {"interrupted"} else {"cancelled"},h,key]).map_err(|_|"storage")?;
+        rusqlite::params![if steer {"interrupted"} else {"cancelled"},steer,h,key]).map_err(|_|"storage")?;
     if changed == 1 {
         let _guard = GATE.lock().map_err(|_| "storage")?;
         WAKE.notify_all();
@@ -297,7 +301,7 @@ fn run(
         fixed_fee: if scenario == Budget { 25_000_001 } else { 0 },
     };
     let steering = input.steer_from.is_some();
-    let stream = steering || matches!(scenario, Streaming | Interrupted);
+    let stream = steering || matches!(scenario, Streaming | Interrupted | WorkerLoss);
     let interrupt = !steering && scenario == Interrupted;
     let stopped = || {
         scope.db.query_row("SELECT status IN ('interrupted','cancelled') FROM execution_sessions
@@ -312,6 +316,9 @@ fn run(
         !stopped()
     };
     let transport = |_: Provider, _: &str, _: &[u8], req: &Request| {
+        if scenario == Late {
+            pause(3200);
+        }
         wait(if !steering && scenario == Slow {
             4200
         } else {
@@ -350,8 +357,11 @@ fn run(
         } else {
             reply_chunks(ko)
         };
-        let usage =
-            json!({"prompt_tokens":120,"completion_tokens":if scenario==Long {720}else{48}});
+        let usage = if scenario == MissingUsage {
+            json!({})
+        } else {
+            json!({"prompt_tokens":120,"completion_tokens":if scenario==Long {720}else{48}})
+        };
         let data = if stream {
             let mut data = String::new();
             for chunk in chunks.iter().take(if interrupt { 2 } else { 4 }) {
@@ -392,7 +402,19 @@ fn run(
             key: input.key.clone(),
             employee: input.employee,
             delta: s.to_owned(),
-        })
+        });
+        // Acknowledge the durable owner turn immediately. Another update during
+        // this window invalidates the running session before any reservation.
+        if scenario == WorkerLoss && !s.is_empty() {
+            let _=scope.db.execute("UPDATE execution_sessions SET status='interrupted',ended=unixepoch()
+                WHERE status='running' AND turn_id=(SELECT id FROM conversation_turns WHERE thread_id=? AND client_key=?)",
+                rusqlite::params![h,input.key]);
+        }
+        if scenario == BeforeDispatch && s.is_empty() && !steering {
+            wait(3200);
+        } else if steering && s.is_empty() {
+            wait(650);
+        }
     };
     let result = dispatch::send(
         &scope,
@@ -545,6 +567,177 @@ mod tests {
         drop(workspace);
         assert!(!path.exists());
         println!("4 replies, 6 simulated attempts, disposable database removed");
+    }
+    #[test]
+    fn switch_company_mid_stream() {
+        let (workspace, state, login) = setup().unwrap();
+        let id = crate::auth::token().unwrap();
+        let other = store::open_with_defaults(
+            &workspace.0.join("companies").join(format!("{id}.db")),
+            true,
+        )
+        .unwrap();
+        state
+            .accounts
+            .lock()
+            .unwrap()
+            .execute("INSERT INTO companies VALUES(?,1)", [&id])
+            .unwrap();
+        let previous = state.active().unwrap();
+        let mut switched = false;
+        let result = run(&state, &login, input(Scenario::Streaming, "switch"), |p| {
+            if !p.delta.is_empty() {
+                assert!(!switched);
+                state.fixture_open(&login, id.clone()).unwrap();
+                switched = true;
+            }
+        });
+        assert!(switched && result.is_err());
+        assert_eq!(
+            other
+                .query_row("SELECT count(*) FROM message", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+        let old = previous.lock().unwrap();
+        assert_eq!(
+            old.query_row("SELECT status FROM execution_sessions", [], |r| r
+                .get::<_, String>(0))
+                .unwrap(),
+            "interrupted"
+        );
+        assert_eq!(
+            old.query_row(
+                "SELECT count(*) FROM conversation_messages WHERE speaker='employee'",
+                [],
+                |r| r.get::<_, i64>(0)
+            )
+            .unwrap(),
+            0
+        );
+        println!(
+            "Company change blocked late chunks and saved no employee reply in either database"
+        );
+    }
+    #[test]
+    fn recovery_demo() {
+        let (_workspace, state, login) = setup().unwrap();
+        let key = state
+            .accounts
+            .lock()
+            .unwrap()
+            .query_row("SELECT id FROM companies", [], |r| r.get::<_, String>(0))
+            .unwrap();
+        let drafts = |req| chat::run(&mut state.active().unwrap().lock().unwrap(), req);
+        let scope = drafts(History::Drafts).unwrap()["scope"]
+            .as_str()
+            .unwrap()
+            .to_owned();
+        let save = || History::Draft {
+            scope: scope.clone(),
+            recipient: "sidebar:person:1".into(),
+            body: "next question".into(),
+        };
+        drafts(save()).unwrap();
+        let attempts = || {
+            state
+                .active()
+                .unwrap()
+                .lock()
+                .unwrap()
+                .query_row("SELECT count(*) FROM api_attempts", [], |r| {
+                    r.get::<_, i64>(0)
+                })
+                .unwrap()
+        };
+        assert_eq!(
+            run(
+                &state,
+                &login,
+                input(Scenario::BeforeDispatch, "first"),
+                |_| stop_turn(&state, &login, 1, "first", false).unwrap()
+            ),
+            Err("stopped")
+        );
+        assert_eq!(attempts(), 0);
+        assert_eq!(
+            run(&state, &login, input(Scenario::WorkerLoss, "lost"), |_| {}),
+            Err("stopped")
+        );
+        state.close().unwrap();
+        state.fixture_open(&login, key).unwrap();
+        assert_eq!(
+            drafts(History::Drafts).unwrap()["drafts"]["sidebar:person:1"],
+            "next question"
+        );
+        assert_eq!(drafts(save()), Err("invalid"));
+        let history = || {
+            drafts(History::Read {
+                recipient: "person:1".into(),
+                before: None,
+            })
+            .unwrap()
+        };
+        assert_eq!(history()[1]["partial"], reply_chunks(false)[0]);
+        assert_eq!(history()[1]["status"], "interrupted");
+        assert_eq!(attempts(), 1);
+        run(
+            &state,
+            &login,
+            input(Scenario::MissingUsage, "unknown"),
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(history()[2]["uncertain"], true);
+        run(
+            &state,
+            &login,
+            input(Scenario::Normal, "independent"),
+            |_| {},
+        )
+        .unwrap();
+        assert_eq!(attempts(), 3);
+        println!("Stop before dispatch: 0 attempts. Reopen: draft and partial retained, stale scope rejected, no replay. Missing receipt: pending exposure preserved.");
+    }
+    #[test]
+    fn burst_collapses_before_dispatch() {
+        let (_workspace, state, login) = setup().unwrap();
+        let mut prior = None;
+        for i in 0..8 {
+            let key = format!("burst-{i}");
+            let mut req = input(Scenario::Streaming, &key);
+            req.text = format!("instruction {i}");
+            req.steer_from = prior;
+            let mut text = String::new();
+            let result = run(&state, &login, req, |p| {
+                if i < 7 {
+                    stop_turn(&state, &login, 1, &key, true).unwrap();
+                } else {
+                    text.push_str(&p.delta);
+                }
+            });
+            if i < 7 {
+                assert_eq!(result, Err("stopped"));
+            } else {
+                result.unwrap();
+                for n in 0..8 {
+                    assert!(text.contains(&format!("instruction {n}")));
+                }
+            }
+            prior = Some(key);
+        }
+        let db = state.active().unwrap();
+        let counts: (i64, i64) = db
+            .lock()
+            .unwrap()
+            .query_row(
+                "SELECT count(*),(SELECT count(*) FROM api_attempts) FROM conversation_turns",
+                [],
+                |r| Ok((r.get(0)?, r.get(1)?)),
+            )
+            .unwrap();
+        assert_eq!(counts, (8, 1));
+        println!("8 durable instructions, one simulated dispatch");
     }
     #[test]
     fn steering_and_stop() {

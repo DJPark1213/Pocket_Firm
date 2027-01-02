@@ -831,3 +831,11 @@ Use consecutive numbers 1–20 and a maximum of three numeric components. Use na
 5. E7.F · C accepted. Keep files and voice local. Warn before sending and require an explicit text-only choice. Indicate omitted conversation history. Never imply inaccessible material was analyzed.
 6. E7.A · C accepted. Use scoped Tauri channels for worker progress and reconcile against authoritative SQLite reads. Allow independent employee conversations across navigation without polling.
 7. E7.O · C accepted. Use targeted security and backend evidence with an interactive bilingual review. Include a development-only selector for normal, slow, streaming, long, network failure, rate limitation, budget, disconnection and interruption scenarios. Complete live approval separately.
+## Milestone 2.4 · owner decisions for recovery and readiness
+
+The owner selected C for all four remaining questions. Group the offline review of 2.4.4 and 2.4.5. Live provider calls including metadata require separate explicit approval.
+
+- D · Send ordinary messages immediately. On steering, interrupt once and consolidate rapid follow-ups after 650 ms of quiet. Preserve individual owner messages and ordered context.
+- H · Count the full bounded pending exposure against both budgets. Continue within the remaining allowance. Deny unknown or untrustworthy exposure. Reconcile once against an authoritative receipt.
+- K · Restore drafts and partial output, reconcile durable state on restart and never replay interactive sends automatically.
+- L · Stop interactive conversations on logout or company change. Preserve isolated records and charges. Independent background authority remains deferred to the worker milestones.

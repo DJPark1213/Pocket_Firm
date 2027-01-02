@@ -157,9 +157,18 @@ fn backend_demo_accounting() {
         ),
         1
     );
-    assert_eq!(send(&book, 4, q, 200, "{}").err(), Some(Error::Pending));
+    assert_eq!(book.preflight(CAP - 24 - 250).unwrap().pending, 250);
+    assert_eq!(book.preflight(CAP - 24 - 249), Err(Error::Budget));
+    db.execute("UPDATE spending.charges SET exposure=0 WHERE pending=1", [])
+        .unwrap();
+    assert_eq!(book.preflight(1), Err(Error::Pending));
+    db.execute(
+        "UPDATE spending.charges SET exposure=reservation WHERE pending=1",
+        [],
+    )
+    .unwrap();
     println!(
-        "Missing usage {:?}, next dispatch blocked",
+        "Missing usage {:?}, bounded exposure held, inconsistent exposure blocked",
         book.balance().unwrap()
     );
     book.reconcile(3, 7).unwrap();
@@ -460,11 +469,18 @@ fn receipt_and_retry_limits() {
     );
     let other = root.company(2, Provider::Anthropic);
     let second = Ledger::open(&other).unwrap();
-    assert_eq!(
-        send(&second, 1, quote(Provider::Anthropic), 200, "{}").err(),
-        Some(Error::Pending)
-    );
-    println!("PASS confirmation replaces estimate, retry count and age limits, malformed response blocks both companies");
+    let before = second.balance().unwrap();
+    send(
+        &second,
+        1,
+        quote(Provider::Anthropic),
+        200,
+        r#"{"prompt_tokens":1,"completion_tokens":2}"#,
+    )
+    .unwrap();
+    assert_eq!(second.balance().unwrap().pending, before.pending);
+    assert_eq!(second.balance().unwrap().remaining, before.remaining - 5);
+    println!("PASS another company can use only remaining allowance while exposure stays reserved");
 }
 #[test]
 fn missing_or_substituted_ledger_blocks_dispatch() {
