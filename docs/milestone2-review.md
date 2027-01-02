@@ -151,3 +151,7 @@ node --test --test-name-pattern="shared rooms" tests/motion.test.mjs
 ## 2.4.4 · Stop and recovery
 
 [Recovery evidence](reviews/2.4.4.md) · grouped demonstration with live readiness. No external calls.
+
+## 2.4.5 · Live readiness
+
+[Offline evidence and trial procedure](reviews/2.4.5.md) · AC093 open pending explicit live authorization.

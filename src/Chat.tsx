@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Office } from "./Board";
+import { ChatTrial } from "./ChatTrial";
 
 type Draft = { body: string; files: { file: File; voice: boolean }[] };
 type Recent = { recipient: string; body: string; created: number };
@@ -494,6 +495,9 @@ export function useChat(office?: Office, review = false) {
       saving: saving || sending,
       review,
       fixture,
+      trialEmployee:
+        !review && employee?.assignment?.connected ? employee.id : undefined,
+      reload: () => refresh((n) => n + 1),
       scenario,
       setScenario,
       pendingTurn,
@@ -950,11 +954,20 @@ export function Thread({ chat }: { chat: Chat }) {
           </span>
         ) : (
           l(
-            "Saved on this device only. No delivery or AI replies.",
-            "이 기기에만 저장됩니다. 전송 및 AI 응답은 없습니다.",
+            "Regular messages stay on this device. AI trials require separate approval.",
+            "일반 메시지는 이 기기에 저장됩니다. AI 테스트는 별도 승인이 필요합니다.",
           )
         )}
       </p>
+      {chat.trialEmployee && (
+        <ChatTrial
+          key={to}
+          employee={chat.trialEmployee}
+          name={chat.names[to]}
+          ko={ko}
+          refresh={chat.reload}
+        />
+      )}
       <div
         role="log"
         onScroll={(e) => {

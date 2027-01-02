@@ -11,6 +11,7 @@ mod runtime;
 mod storage;
 mod store;
 mod chat_commands;
+mod trial;
 use tauri::Manager;
 
 #[tauri::command]
@@ -68,6 +69,7 @@ fn main() {
                 office,
                 chat_commands::conversation,
                 chat_commands::material,
+                trial::chat_trial,
                 runtime,
                 providers::providers
             ];

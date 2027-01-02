@@ -29,3 +29,5 @@ Closing the window preserves trusted sign-in. Reopening goes to company selectio
 milestone2 will introduce a restartable reporting assignment with scoped file access, provider controls and spending limits. The [expanded roadmap](docs/implementation-roadmap.md#release-boundaries) has one accepted milestone out of ten through daily use and twenty overall. Review [individual decisions](docs/delivery-register.md) before each implementation package.
 
 Run `npm run review:chat` for the [isolated employee chat review](docs/reviews/2.4.3.md). It uses scripted replies and disposable storage.
+
+[Chat recovery](docs/reviews/2.4.4.md) and [direct trial readiness](docs/reviews/2.4.5.md) are available for review. Use **Check AI readiness** in the desktop employee conversation for a local check. Live trials are locked by default.

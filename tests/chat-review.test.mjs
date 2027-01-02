@@ -177,3 +177,91 @@ createRoot(document.getElementById("root")).render(<UI/>);
     await browser.close();
   }
 });
+
+test("offline readiness, bounded preview and single-use owner confirmation with simulated IPC", async () => {
+  const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
+  const browser = await chromium.launch({
+    headless: true,
+    executablePath: existsSync(edge) ? edge : undefined,
+  });
+  try {
+    const p = await browser.newPage({ viewport: { width: 960, height: 740 } });
+    p.setDefaultTimeout(3500);
+    await p.route("**/*", (r) => r.abort());
+    await p.setContent('<div id="root"></div>');
+    const built = await build({
+      stdin: {
+        loader: "tsx",
+        resolveDir: process.cwd(),
+        contents: `
+import {createRoot} from "react-dom/client";
+import {ChatTrial} from "./src/ChatTrial";
+import "./src/shell.css";
+window.steps=[];
+window.__TAURI_INTERNALS__={invoke:async(cmd,{action})=>{
+  if(cmd!=="chat_trial")throw Error("unexpected");
+  window.steps.push(action.kind);
+  if(action.kind==="initialize"){window.installed=true;return;}
+  if(action.kind==="preview"){
+    if(!window.installed)throw "setup";
+    if(action.cap<5376)throw "cap";
+    return {token:"demo",enabled:!!window.allow,maximum:5376,model:"claude-haiku-4-5-20251001",provider:"anthropic",input:4096,output:256,remaining:25000000,pending:0};
+  }
+  if(action.kind==="approve"&&action.token==="demo"&&window.allow)
+    return {status:"completed",input:16,output:5,cost:41,basis:"estimated"};
+  throw Error("unexpected");
+}};
+const root=createRoot(document.getElementById('root'));
+window.render=(ko)=>root.render(<ChatTrial key={String(ko)} name="Test" employee={42} ko={ko} refresh={()=>{}}/>);
+window.render(false);
+`,
+      },
+      bundle: true,
+      write: false,
+      jsx: "automatic",
+      outdir: "test-results",
+    });
+    for (const f of built.outputFiles)
+      if (f.path.endsWith(".css")) await p.addStyleTag({ content: f.text });
+      else await p.addScriptTag({ content: f.text });
+    const click = (name) =>
+      p.getByRole("button", { name, exact: true }).press("Enter");
+    await click("Check AI readiness");
+    await click("Check offline");
+    await click("Create local ledger");
+    await p.getByText(/Live trials are locked/).waitFor();
+    assert.equal(await p.getByText(/Approve one paid call/).count(), 0);
+    await p.locator("select").last().selectOption("5000");
+    await click("Check offline");
+    await p.getByText(/higher limit/).waitFor();
+    await p.evaluate(() => (window.allow = true));
+    await p.locator("select").last().selectOption("6000");
+    await click("Check offline");
+    await p.getByText(/0.005376/).waitFor();
+    assert.equal(
+      await p.evaluate(() => window.steps.includes("approve")),
+      false,
+    );
+    await click("Approve one paid call");
+    await p.getByText(/0.000041/).waitFor();
+    assert.equal(
+      await p.evaluate(
+        () => window.steps.filter((s) => s === "approve").length,
+      ),
+      1,
+    );
+    await click("Close");
+    await p.evaluate(() => window.render(true));
+    await click("AI 준비 상태 확인");
+    await click("오프라인 확인");
+    await p.getByText(/최대 API 사용료/).waitFor();
+    assert.equal(
+      await p
+        .locator("dialog")
+        .evaluate((el) => el.scrollWidth > el.clientWidth),
+      false,
+    );
+  } finally {
+    await browser.close();
+  }
+});

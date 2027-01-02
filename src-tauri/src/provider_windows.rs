@@ -255,6 +255,9 @@ pub(super) fn post_chat(
     ));
     let len = u32::try_from(body.len()).map_err(|_| Failure::Invalid)?;
     request.check_stop()?;
+    if let crate::inference::Origin::Conversation{current,..}=request.origin {
+        if !current(){return Err(Failure::Cancelled);}
+    }
     unsafe {
         // Once dispatch starts a lost acknowledgement may still be billable.
         if WinHttpSendRequest(

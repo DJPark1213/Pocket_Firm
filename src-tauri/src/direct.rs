@@ -74,19 +74,55 @@ impl Connector for Direct<'_> {
         }
     }
     fn send(&self, r: &Request<'_>, delta: &mut dyn FnMut(&str)) -> Result<Response, Failure> {
+        self.send_bounded(r, delta, None)
+    }
+}
+
+pub(crate) struct Trial<'a> {
+    pub connector: Direct<'a>,
+    pub maximum: u32,
+    pub reference: &'a str,
+}
+impl Connector for Trial<'_> {
+    fn profile(&self) -> Profile<'_> {
+        self.connector.profile()
+    }
+    fn capabilities(&self) -> Capabilities<'_> {
+        Capabilities {
+            max_output: Some(self.maximum),
+            ..self.connector.capabilities()
+        }
+    }
+    fn send(&self, r: &Request<'_>, delta: &mut dyn FnMut(&str)) -> Result<Response, Failure> {
+        self.connector
+            .send_bounded(r, delta, Some((self.maximum, self.reference)))
+    }
+}
+impl Direct<'_> {
+    fn send_bounded(
+        &self,
+        r: &Request<'_>,
+        delta: &mut dyn FnMut(&str),
+        expected: Option<(u32, &str)>,
+    ) -> Result<Response, Failure> {
         if r.profile != self.profile {
             return Err(Failure::ProfileMismatch);
         }
         r.check_stop()?;
         let p = provider(self.profile)?;
         let reference = credential_ref(self.db, p, r.profile)?;
+        let maximum = match expected {
+            Some((_, id)) if id != reference => return Err(Failure::Denied),
+            Some((limit, _)) => limit,
+            None => self.capabilities().max_output.ok_or(Failure::Unsupported)?,
+        };
         let mut body =
             json!({"model":r.profile.model,"stream":r.stream,"messages":completion::messages(r)});
         let limit = match p {
             Provider::OpenAI | Provider::Meta => "max_completion_tokens",
             _ => "max_tokens",
         };
-        body[limit] = json!(self.capabilities().max_output.ok_or(Failure::Unsupported)?);
+        body[limit] = json!(maximum);
         if p == Provider::OpenAI {
             body["store"] = json!(false);
         }
@@ -100,9 +136,23 @@ impl Connector for Direct<'_> {
         let key = (self.read)(p, &reference).map_err(|_| Failure::Denied)?;
         validate(p, &key).map_err(|_| Failure::Denied)?;
         r.check_stop()?;
+        if let Origin::Conversation { current, .. } = r.origin {
+            if !current() {
+                return Err(Failure::Cancelled);
+            }
+        }
         let (status, reader) = (self.post)(p, &key, &bytes, r)?;
         drop(key);
-        completion::response(status, reader, r, delta)
+        completion::response(status, reader, r, &mut |chunk| {
+            if expected.is_some()
+                && matches!(r.origin, Origin::Conversation{current,..} if !current())
+            {
+                r.cancelled
+                    .store(true, std::sync::atomic::Ordering::Release);
+                return;
+            }
+            delta(chunk);
+        })
     }
 }
 
@@ -112,7 +162,12 @@ pub(crate) fn controlled<'a>(
     profile: Profile<'a>,
     post: &'a Transport<'a>,
 ) -> Direct<'a> {
-    Direct { db, profile, read: |_,_| Ok("synthetic-test-secret".into()), post }
+    Direct {
+        db,
+        profile,
+        read: |_, _| Ok("synthetic-test-secret".into()),
+        post,
+    }
 }
 
 #[cfg(test)]

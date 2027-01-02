@@ -562,3 +562,12 @@ aside .formActions > button.fire {
   padding:7px 10px; border-radius:8px; font-weight:600;
 }
 .thread .resumeReply button:hover:enabled { background:#efe4f6 }
+
+.thread .trialLaunch { align-self:flex-start; margin:0 0 10px; font-size:12px; padding:6px 10px }
+.materials.trial label {display:grid; gap:6px; font-size:13px; margin:14px 0}
+.materials.trial select {width:100%; min-width:0; color:#30243c; background:white; border:1px solid #ddd1da; border-radius:8px; padding:10px}
+.materials.trial strong {font-size:14px; overflow-wrap:anywhere}
+.materials.trial .trialActions {display:flex; justify-content:flex-end; gap:8px; margin-top:18px}
+.trialActions button:last-child {background:#593a70; color:white}
+.partialReply {font-size:12px;margin:8px 0}
+.partialReply summary {cursor:pointer}

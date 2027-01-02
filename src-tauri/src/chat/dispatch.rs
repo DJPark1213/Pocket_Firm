@@ -71,7 +71,7 @@ impl<'a> Scope<'a> {
             db,
         })
     }
-    fn current(&self) -> bool {
+    pub(crate) fn current(&self) -> bool {
         self.login.owner() == Some(self.owner)
             && self
                 .state
@@ -85,6 +85,7 @@ pub(crate) struct Input<'a> {
     pub key: &'a str,
     pub text: &'a str,
     pub steer_from: Option<&'a str>,
+    pub trial_cap: Option<i64>,
     pub stop: &'a AtomicBool,
     pub deadline: Instant,
     pub files: Vec<super::File>,
@@ -205,6 +206,9 @@ pub(crate) fn send(
             _ => Error::Storage,
         })?;
     employee::check_connection(&tx, actor, read).map_err(Error::Blocked)?;
+    if input.trial_cap.is_some() && !input.files.is_empty() {
+        return Err(Error::Blocked("trial"));
+    }
     let owner_message: i64 = tx.query_row(
         "SELECT message_id FROM conversation_messages WHERE turn_id=? AND speaker='owner'",
         [turn],
@@ -226,16 +230,42 @@ pub(crate) fn send(
         instructions = serde_json::from_str(&prior).map_err(|_| Error::Storage)?;
         instructions.push(body);
     }
-    let mut history = context(
-        &tx,
-        input.thread,
-        actor,
-        input.text.trim(),
-        quote
-            .input_bound
-            .checked_sub(instructions.iter().map(|s| s.len() as u64 + 128).sum())
-            .ok_or(Error::Blocked("context"))?,
-    )?;
+    let mut history = if let Some(cap) = input.trial_cap {
+        if !instructions.is_empty()
+            || input.text.len() > 160
+            || !input.text.is_ascii()
+            || quote.input_bound < 4096
+        {
+            return Err(Error::Blocked("trial"));
+        }
+        let maximum = quote
+            .cost(
+                quote.input_bound,
+                connector
+                    .capabilities()
+                    .max_output
+                    .ok_or(Error::Blocked("trial"))?
+                    .into(),
+            )
+            .map_err(Error::Accounting)?;
+        if maximum <= 0 || maximum > cap {
+            return Err(Error::Blocked("cap"));
+        }
+        tx.execute("UPDATE execution_sessions SET checkpoint=json_object('brief','trial-v1','omitted',1,'maximum',?,'approvedCap',?,'owner',?,'provider',?,'model',?,'approvedAt',unixepoch()) WHERE id=?",
+            params![maximum,cap,scope.owner,provider.name(),profile.model,session])?;
+        vec![(Role::User, input.text.to_owned())]
+    } else {
+        context(
+            &tx,
+            input.thread,
+            actor,
+            input.text.trim(),
+            quote
+                .input_bound
+                .checked_sub(instructions.iter().map(|s| s.len() as u64 + 128).sum())
+                .ok_or(Error::Blocked("context"))?,
+        )?
+    };
     if !instructions.is_empty() {
         tx.execute("UPDATE execution_sessions SET checkpoint=json_set(checkpoint,'$.instructions',json(?)) WHERE id=?",
             params![serde_json::json!(instructions).to_string(),session])?;
@@ -255,7 +285,13 @@ pub(crate) fn send(
         employee: actor,
         origin: Origin::Conversation {
             thread: input.thread,
-            current: &|| scope.current(),
+            current: &|| {
+                scope.current() && (input.trial_cap.is_none() || db.query_row(
+                "SELECT EXISTS(SELECT 1 FROM execution_sessions s JOIN employee_models e ON e.profile_id=s.profile_id
+                 JOIN model_profiles m ON m.id=e.profile_id JOIN provider_connections c ON c.id=m.connection_id
+                 WHERE s.id=? AND e.employee_id=? AND s.status='running' AND c.enabled=1 AND c.health='verified')",
+                 params![session,actor],|r|r.get::<_,bool>(0)).unwrap_or(false))
+            },
             turn,
         },
         session,

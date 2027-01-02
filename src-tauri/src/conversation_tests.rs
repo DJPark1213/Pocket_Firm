@@ -66,6 +66,7 @@ fn chat(
             files: vec![],
             stream: false,
             steer_from: None,
+            trial_cap: None,
             progress: &mut |_| {},
             key,
             text,
