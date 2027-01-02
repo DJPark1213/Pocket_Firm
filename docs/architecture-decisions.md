@@ -839,3 +839,44 @@ The owner selected C for all four remaining questions. Group the offline review 
 - H · Count the full bounded pending exposure against both budgets. Continue within the remaining allowance. Deny unknown or untrustworthy exposure. Reconcile once against an authoritative receipt.
 - K · Restore drafts and partial output, reconcile durable state on restart and never replay interactive sends automatically.
 - L · Stop interactive conversations on logout or company change. Preserve isolated records and charges. Independent background authority remains deferred to the worker milestones.
+
+## 2.4.6 — Normal live employee conversations
+
+Owner selected C for all 19 decisions. [Interactive design review](prototypes/Pocket-Firm-Conversations.html) precedes implementation. The AC093 authorization covered only the two isolated calls. No further provider access or spending is authorized by this record.
+
+| ID | Agreed behavior |
+| --- | --- |
+| A · Activation | Owner revision — live chat defaults on for eligible employees. Retain individual exclusions and later explicit opt-outs. Migrate unchanged legacy off defaults once. Never replay local messages. Show local/live status and provide a company kill switch. |
+| B · Spending | Scoped standing approval starts at $0.05 per message, $1 daily and $10 monthly. Above the message threshold ask once for that request. Enforce period limits and the independent $25 development ceiling. No automatic recharge. |
+| C · Ownership | Finance controls limits. Providers shows connection and usage, profiles show employee cost and conversations show relevant receipts from one ledger. Funding stays in 2.7. |
+| D · Routes | Verify each chat route separately, starting with OpenAI and Anthropic. Gate Gemini, Grok, Meta Llama and Muse and each OpenRouter route independently. Keep Jev specialized. A valid key alone is insufficient. |
+| E · Registry | Backend verifies exact route, capabilities, context, streaming, retirement, pricing confidence, freshness, input, output, cache, reasoning and extras. Block automatic spend on stale or unknown rates. Prioritize GPT-6 Luna verification before eligibility. |
+| F · Identity | Assemble company, department, role, working style, relevant context and owner prompt locally. Support distinct lead and specialist behavior. Defer advanced editing. |
+| G · Context | Prioritize corrections and current objectives. Start with 10% instructions, 20% objectives, 50% recent exchanges and 20% relevant history. Redistribute spare space. No summary call. |
+| H · Retention | Preserve full history locally. Show omissions, allow pins and explicit restoration. Defer approved summaries to Database. |
+| I · Threads | Migrate existing history into a private thread per employee. Resume latest active thread. Support new, rename, archive and reopen with independent context and local first-message titles. |
+| J · Switching | Attribute replies and model transitions. Recompute limits and costs. Recheck disclosure across providers with fresh context or explicitly selected eligible history. |
+| K · Output | Quick 1024, Standard 4096, Detailed 8192 and configurable Extended with approval. Clamp to model and spending bounds. Expose reasoning effort when supported. |
+| L · Discussion | Clarify and advise only. No claims of execution, tools, assignments or classifier calls. Structured proposals follow in 2.5. |
+| M · Materials | Preview opt-in text and source with sensitivity, permission and cost checks. Keep unsupported files and audio local. Require explicit text-only send when excluded. Defer image, PDF, transcription, video and repository ingestion. |
+| N · Interface | Keep the pixel office and sidebar. Support Markdown, lists, tables, safe links, copyable code, streaming, steering, stop, regenerate, timestamps, composer focus, expandable content and expanded chat with shared tooltips. |
+| O · Receipts | Show compact cost with expandable model, token, cache and timing details. Distinguish estimated, confirmed, pending and unavailable. |
+| P · Legacy | Old local messages stay readable and private. Default to fresh context. Allow explicit review of selected or all eligible messages. |
+| Q · Recipient | Direct chat needs an accountable employee. Department chat needs a designated lead and scoped context, company chat a configured executive and assistant chat a real integration. Explain missing recipients. Shared rooms remain local. |
+| R · Disclosure | Bind reusable approval to provider, model, company, department, recipient, history, material policy and spending bounds. Preview exact outbound context without credentials. Protect unknown and sensitive content. |
+| S · Evidence | Run targeted role, context, migration, rollback, concurrency, failure, security, disconnect, reassignment and bounded stress checks. Separately authorize capped live multi-turn, streaming, steering and usage verification. |
+
+**2.4.6 design revision.** Use stored department themes and the existing Work, Profile, Chat order. Label the outbound preview “What the AI sees” and explain which messages leave the device. Keep routine costs in the ledger. Show inline estimates and receipts for significant work only. The prototype uses the approval threshold or Extended mode as a provisional trigger. Keep Finance in settings and preserve the active chat and draft during spending decisions.
+
+### 2.4.6 — Conversation context review
+
+Owner approved A option C and B–F. This supersedes the always-visible request preview shortcut. [Interactive prototype](prototypes/Pocket-Firm-Conversations.html)
+
+- A. Manage context automatically with optional owner overrides scoped to the conversation.
+- B. Right-click or use message actions to pin, unpin, exclude, restore or correct. Keep the original local record and identify superseded content. Start fresh without deleting history. Defer Save to Database proposals until knowledge ingestion exists.
+- C. Protect company policy, security boundaries and employee identity/instructions. Include permitted objectives, corrections and pins, relevant history and the current message in priority order. A pin cannot grant access.
+- D. Hide the initial context button. Put New chat, Rename, Pinned messages, Manage context, Start fresh and Archive in the conversation menu. Show automatic selection, recent and earlier history, exclusions and materials. Put the next request preview and technical details one level deeper.
+- E. Stay silent for ordinary selection and routine omissions. Flag pins that cannot fit, clarify detected contradictions, obtain consent for provider changes involving history, estimate unusual spend and request access for restricted information. Never silently share protected data.
+- F. Use deterministic recency, corrections, pins, thread boundaries and capacity checks. No additional model call. Revisit semantic retrieval, approved summaries and knowledge relationships under the Database processing budget.
+
+Owner revision · Offer normal employee chat across assigned text-capable models except Jev. Preserve route verification, provider consent, fixed OpenRouter upstream, spending approval and exclusions. Place response length inside the sticky composer alongside Material, Voice and Send.

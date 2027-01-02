@@ -426,6 +426,7 @@ fn run(
             // Drain the scripted receipt to settle simulated usage. The status guard prevents publishing stopped replies.
             stop: &AtomicBool::new(false),
             steer_from: input.steer_from.as_deref(),
+            live: None,
             trial_cap: None,
             stream,
             progress,

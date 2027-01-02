@@ -66,6 +66,7 @@ fn chat(
             files: vec![],
             stream: false,
             steer_from: None,
+            live: None,
             trial_cap: None,
             progress: &mut |_| {},
             key,
@@ -398,4 +399,185 @@ fn reject_substituted_origins() {
         ),
         0
     );
+}
+#[test]
+fn normal_chat_controls() {
+    use crate::chat::preferences as pref;
+    let (_sandbox, state, login, h) = setup();
+    let scope = Scope::open(&state, &login).unwrap();
+    let db = &scope.db;
+    pref::ensure(db, "person:42").unwrap();
+    assert!(pref::allowed(db, 42));
+    db.execute_batch("DELETE FROM chat_defaults; UPDATE chat_limits SET enabled=0;")
+        .unwrap();
+    pref::setup(db).unwrap();
+    assert!(pref::allowed(db, 42));
+    db.execute("UPDATE chat_limits SET enabled=0", []).unwrap();
+    pref::setup(db).unwrap();
+    assert_eq!(pref::guard(db, 42, 500), Err("disabled"));
+    db.execute("UPDATE chat_limits SET enabled=1", []).unwrap();
+    assert_eq!(pref::guard(db, 42, 1000001), Err("budget"));
+    db.execute(
+        "INSERT INTO message(recipient,body) VALUES('person:42','PRIVATE_SENTINEL')",
+        [],
+    )
+    .unwrap();
+    let old = db.last_insert_rowid();
+    let text = "Draft the outline";
+    let snapshot = pref::preview(db, 42, text).unwrap();
+    assert!(!snapshot.to_string().contains("PRIVATE_SENTINEL"));
+    let q = price();
+    let transport = |_: Provider, _: &str, bytes: &[u8], _: &Request| {
+        let v: Value = serde_json::from_slice(bytes).unwrap();
+        assert!(!v.to_string().contains("PRIVATE_SENTINEL"));
+        assert!(v.to_string().contains(text));
+        Ok((
+            200,
+            Box::new(Cursor::new(
+                reply("Review the outline").to_string().into_bytes(),
+            )) as Box<dyn Read>,
+        ))
+    };
+    let connector = direct::controlled(db, q.profile, &transport);
+    dispatch(
+        &scope,
+        Input {
+            thread: &h,
+            files: vec![],
+            stream: false,
+            steer_from: None,
+            live: Some((50001, &snapshot)),
+            trial_cap: None,
+            progress: &mut |_| {},
+            key: "live-test",
+            text,
+            deadline: Instant::now() + Duration::from_secs(10),
+            stop: &RUN,
+        },
+        &connector,
+        q,
+        |_, _| Ok("synthetic-test-secret".into()),
+    )
+    .unwrap();
+    let view = pref::preview(db, 42, "Next").unwrap().to_string();
+    assert!(view.contains("Review the outline"), "{view}");
+    let id = scalar(db, "SELECT max(id) FROM message");
+    let edit = |op, id, body: &str| pref::manage(db, 42, op, id, body);
+    let first = edit("list", 0, "").unwrap();
+    assert!(first["items"][0]["receipt"]["cost"].is_number());
+    edit("correct", id, "Updated").unwrap();
+    edit("pin", id, "").unwrap();
+    assert!(pref::preview(db, 42, "Next")
+        .unwrap()
+        .to_string()
+        .contains("Updated"));
+    edit("exclude", id, "").unwrap();
+    assert!(!pref::preview(db, 42, "Next")
+        .unwrap()
+        .to_string()
+        .contains("Updated"));
+    edit("restore", id, "").unwrap();
+    assert!(pref::preview(db, 42, "Next")
+        .unwrap()
+        .to_string()
+        .contains("Updated"));
+    db.execute(
+        "UPDATE employee_models SET profile_id=profile_id WHERE employee_id=42",
+        [],
+    )
+    .unwrap();
+    assert!(pref::preview(db, 42, "same profile")
+        .unwrap()
+        .to_string()
+        .contains("Updated"));
+    db.execute("UPDATE employee SET role='New role' WHERE id=42", [])
+        .unwrap();
+    assert_eq!(pref::history(db, 42, "Changed").unwrap().len(), 2);
+    edit("restore", id, "").unwrap();
+    db.execute("INSERT INTO model_profiles(connection_id,model) SELECT connection_id,'different' FROM model_profiles LIMIT 1",[]).unwrap();
+    db.execute("UPDATE employee_models SET profile_id=(SELECT max(id) FROM model_profiles) WHERE employee_id=42",[]).unwrap();
+    assert_eq!(pref::history(db, 42, "Changed").unwrap().len(), 2);
+    let opened = edit("new", 0, "").unwrap();
+    let blank = opened["topics"][0]["id"].as_i64().unwrap();
+    for _ in 0..5 {
+        let current = edit("new", 0, "").unwrap();
+        assert_eq!(current["topics"][0]["id"], blank);
+        assert_eq!(current["topics"].as_array().unwrap().len(), 2);
+    }
+    assert_eq!(opened["topics"][0]["empty"], true);
+    db.execute(
+        "INSERT INTO topics(recipient,title,active) VALUES('person:42','',0)",
+        [],
+    )
+    .unwrap();
+    assert_eq!(
+        edit("list", 0, "").unwrap()["topics"]
+            .as_array()
+            .unwrap()
+            .len(),
+        2
+    );
+    db.execute(
+        "INSERT INTO topics(recipient,title,active,archived) VALUES('person:42','Old',0,1)",
+        [],
+    )
+    .unwrap();
+    let archived = db.last_insert_rowid();
+    assert_eq!(edit("deleteOther", blank, ""), Err("changed"));
+    let after = edit("deleteOther", archived, "").unwrap();
+    assert_eq!(after["topics"][0]["id"], blank);
+    assert_eq!(after["topics"].as_array().unwrap().len(), 2);
+    println!(
+        "PASS reusable empty chat, cleanup of old blanks, archived deletion preserves active chat"
+    );
+    assert_eq!(edit("restore", old, ""), Err("message"));
+    assert_eq!(pref::history(db, 42, "New").unwrap().len(), 2);
+    let original = first["topics"][0]["id"].as_i64().unwrap();
+    db.execute(
+        "INSERT INTO message(recipient,body) VALUES('person:42','Keep this')",
+        [],
+    )
+    .unwrap();
+    assert_eq!(edit("delete", original, ""), Err("changed"));
+    edit("open", original, "").unwrap();
+    db.execute(
+        "INSERT INTO material(message,name,voice,content) VALUES(?,'sample',0,x'01')",
+        [old],
+    )
+    .unwrap();
+    let before = pref::usage(db).unwrap();
+    let tx = db.unchecked_transaction().unwrap();
+    edit("delete", original, "").unwrap();
+    tx.rollback().unwrap();
+    assert_eq!(scalar(db, "SELECT count(*) FROM material"), 1);
+    let tx = db.unchecked_transaction().unwrap();
+    edit("delete", original, "").unwrap();
+    tx.commit().unwrap();
+    assert_eq!(scalar(db, "SELECT count(*) FROM material"), 0);
+    assert_eq!(
+        scalar(
+            db,
+            "SELECT count(*) FROM message WHERE recipient='person:42'"
+        ),
+        1
+    );
+    assert_eq!(
+        scalar(db, "SELECT count(*) FROM message WHERE body='Keep this'"),
+        1
+    );
+    assert_eq!(
+        scalar(
+            db,
+            "SELECT count(*) FROM message_context WHERE correction IS NOT NULL"
+        ),
+        0
+    );
+    assert_eq!(scalar(db, "SELECT count(*) FROM usage_ledger"), 1);
+    assert_eq!(pref::usage(db).unwrap(), before);
+    println!("PASS deletion rollback, stale target rejection, other topic and billing retained");
+    for _ in 0..200 {
+        assert!(pref::guard(db, 42, 1_000_001).is_err())
+    }
+    assert_eq!(scalar(db, "SELECT count(*) FROM api_attempts"), 1);
+    println!("PASS local history withheld, one simulated reply, correction, pin, exclusion, restore, fresh thread, 200 budget denials");
 }

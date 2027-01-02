@@ -92,7 +92,7 @@ createRoot(document.getElementById("root")).render(<UI/>);
     await p.getByText("Working 1", { exact: false }).waitFor();
     assert.equal(await p.getByText(/WRONG/).count(), 0);
     await p.evaluate(() => window.switchPerson(2));
-    await p.locator("aside .chatReady").waitFor();
+    await p.getByText(/Working 1/).waitFor({state:"hidden"}); assert.equal(await p.locator("aside .chatReady").count(), 0);
     await draft.fill("second");
     await draft.press("Enter");
     await p.getByText(/Working 2/).waitFor();
@@ -265,3 +265,72 @@ window.render(false);
     await browser.close();
   }
 });
+
+
+test("normal employee chat is quiet when ready and asks only for elevated spend",async()=>{
+ const b=await chromium.launch({headless:true})
+ try{
+ const p=await b.newPage();p.setDefaultTimeout(3000)
+ await p.route("**/*",r=>r.fulfill({contentType:'text/html',body:'<div id=root></div>'}));await p.goto('http://localhost/');p.on('pageerror',e=>console.log(e.message))
+ await p.setContent('<div id="root"></div>')
+ const built=await build({stdin:{resolveDir:process.cwd(),loader:"tsx",contents:`
+ import {createRoot} from "react-dom/client"
+ import {useChat,Thread,Composer} from "./src/Chat"
+ import {Finance} from "./src/LiveChat"
+ import "./src/office.css";import "./src/shell.css"
+ const office={language:"en",teams:[{id:1,name:"Engineering"}],people:[{id:1,team:1,name:"Minji",assignment:{model:"demo",connected:true}}]}
+ let enabled=false
+ window.sent=[]
+ window.__TAURI_INTERNALS__={transformCallback:()=>1,unregisterCallback:()=>{},invoke:async(cmd,{action:a,request,progress})=>{
+ if(cmd==="conversation")return request.kind==="read"?[{id:1,speaker:"owner",body:"Pilot",created:1,files:[]}]:[]
+ if(a.kind==="settings")return {enabled,disabled:[],threshold:50000,daily:1e6,monthly:1e7,usage:[0,0]}
+ if(a.kind==="save"){enabled=a.enabled;return}
+ if(a.kind==="manage"&&a.op==="deleteOther")window.other=a.id;
+ if(a.kind==="manage"&&a.op==="delete")window.deleted=a.id;
+ if(a.kind==="manage")return a.op==="preview"?[{role:"Owner",text:a.body}]:{items:[{id:1,body:"Pilot"}],topics:[{id:12,title:"Release"},{id:14,title:"Old",archived:true},{id:15,title:'',empty:true}]}
+ if(a.kind==="prepare")return {ask:a.output===16384,model:"demo",maximum:90000,token:"one",provider:"demo"}
+ if(a.kind==="send"){window.sent.push(a.text);progress.onmessage({employee:1,key:a.key,delta:"reply"});return}
+ throw Error(cmd)
+ }}
+ function Demo(){const c=useChat(office).employee(1);return <main><section><Finance office={office}/></section><aside className="thread"><Thread chat={c}/><Composer chat={c}/></aside></main>}
+ createRoot(document.getElementById('root')).render(<Demo/>)
+ `},bundle:true,write:false,jsx:"automatic",outdir:"test-results"})
+ for(const f of built.outputFiles)if(f.path.endsWith(".css"))await p.addStyleTag({content:f.text});else await p.addScriptTag({content:f.text})
+ const click=name=>p.getByRole('button',{name,exact:true}).click()
+ await p.getByText('Local only',{exact:true}).waitFor()
+ await p.getByLabel('Enable paid employee chat').check()
+ await click('Save spending controls')
+ const mode=p.getByLabel('Response length');await mode.waitFor()
+ for(const width of [960,1440]){
+ await p.setViewportSize({width,height:760})
+ const fit=await mode.evaluate(el=>{const row=el.closest('.composeRow'),box=el.getBoundingClientRect(),draft=row.querySelector('textarea').getBoundingClientRect();const controls=[...row.querySelectorAll('button,select')].map(n=>n.getBoundingClientRect());return [box.top-draft.bottom,row.scrollWidth-row.clientWidth,controls.every(n=>n.top===box.top&&n.height===box.height)]})
+ assert.ok(fit[0]>=0&&fit[0]<=5&&fit[1]<=1&&fit[2],JSON.stringify(fit))
+ }
+ assert.equal(await p.getByText(/Ready|Live preview|What the AI sees|Local only/).count(),0)
+ await p.locator('.bubble').click({button:'right'})
+ await p.getByRole('button',{name:'Pin',exact:true}).waitFor()
+ await p.keyboard.press('Escape')
+ const draft=p.locator('.composer textarea')
+ await draft.fill('first')
+ await click('Conversation options');await click('Manage context');await click('View next AI request')
+ await p.locator('dialog[open]').getByText(/first/).waitFor()
+ await p.keyboard.press('Escape');await draft.press('Enter')
+ await p.waitForFunction(()=>window.sent.length===1)
+ await mode.selectOption('16384');await draft.fill('second');await draft.press('Enter')
+ await click('Cancel');await p.waitForFunction(()=>document.querySelector('.composer textarea').value==='second')
+ assert.deepEqual(await p.evaluate(()=>window.sent),['first'])
+ await draft.press('Enter');await click('Approve once')
+ await p.waitForFunction(()=>window.sent.length===2)
+ assert.deepEqual(await p.evaluate(()=>window.sent),['first','second'])
+ await click('Conversation options');await click('Delete conversation');await click('Cancel')
+ assert.equal(await p.evaluate(()=>window.deleted),undefined)
+ await click('Conversation options');await click('Delete conversation');await click('Delete permanently')
+ assert.equal(await p.evaluate(()=>window.deleted),12)
+ await click('Release ⌄')
+ assert.equal(await p.locator('.topicRow').count(),2)
+ await click('Delete Old');await click('Cancel');assert.equal(await p.evaluate(()=>window.other),undefined)
+ await click('Delete Old');await click('Delete permanently')
+ assert.equal(await p.evaluate(()=>window.other),14)
+ await p.getByRole('button',{name:'Delete Release'}).waitFor()
+ }finally{await b.close()}
+})

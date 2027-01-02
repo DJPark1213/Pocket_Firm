@@ -1,3 +1,4 @@
+import { Finance } from "./LiveChat";
 import { Tooltip } from "./Tooltip";
 import Providers, { ConnectionAlert, EmployeeModel } from "./Providers";
 import { useViewport } from "./Viewport";
@@ -798,15 +799,17 @@ function App({
               <>
                 {(tab === 1
                   ? ko
-                    ? ["AI 제공자", "리소스", "연동"]
-                    : ["AI providers", "Resources", "Integrations"]
+                    ? ["AI 제공자", "재무", "리소스", "연동"]
+                    : ["AI providers", "Finance", "Resources", "Integrations"]
                   : ko
                     ? ["저장소", "데이터베이스", "보안"]
                     : ["Storage", "Database", "Security"]
                 ).map((text, i) => (
                   <details key={text} open={!i}>
                     <summary>{text}</summary>
-                    {tab === 1 && i === 0 ? (
+                    {tab === 1 && i === 1 && !review ? (
+                      <Finance office={data} />
+                    ) : tab === 1 && i === 0 ? (
                       <Providers
                         ko={ko}
                         onChange={() => void save({ kind: "load" })}
@@ -840,8 +843,8 @@ function App({
                 </label>
                 <article>
                   {l(
-                    "This computer stores your office in SQLite. Manage API keys under Systems. AI execution is off.",
-                    "이 컴퓨터의 SQLite에 사무실을 저장합니다. 시스템에서 API 키를 관리하세요. AI 실행은 비활성 상태입니다.",
+                    "This computer stores your office in SQLite. Manage API keys under Systems. Manage live chat in Finance.",
+                    "이 컴퓨터의 SQLite에 사무실을 저장합니다. 시스템에서 API 키를 관리하세요. 재무에서 실시간 대화를 관리하세요.",
                   )}
                 </article>
                 {action(l("Save settings", "설정 저장"), () => open(""))}

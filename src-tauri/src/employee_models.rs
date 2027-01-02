@@ -12,7 +12,7 @@ pub(crate) enum Selection {
 
 // Only fixed text routes supported by the current connectors are assignable.
 pub(super) fn supported(p: Provider, id: &str) -> bool {
-    if id.is_empty()
+    if id.rsplit('/').next().is_some_and(|v|v.to_ascii_lowercase().starts_with("jev")) || id.is_empty()
         || id.len() > 200
         || !id.bytes().all(|c| c.is_ascii_graphic())
         || model_status::deprecated(p, id)

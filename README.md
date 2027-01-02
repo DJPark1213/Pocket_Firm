@@ -30,4 +30,4 @@ milestone2 will introduce a restartable reporting assignment with scoped file ac
 
 Run `npm run review:chat` for the [isolated employee chat review](docs/reviews/2.4.3.md). It uses scripted replies and disposable storage.
 
-[Chat recovery](docs/reviews/2.4.4.md) and [direct trial readiness](docs/reviews/2.4.5.md) are available for review. Use **Check AI readiness** in the desktop employee conversation for a local check. Live trials are locked by default.
+[Chat recovery](docs/reviews/2.4.4.md) and [direct trial readiness](docs/reviews/2.4.5.md) are available for review. [Normal employee chat](docs/reviews/2.4.6.md) is on by default for eligible employees. Review limits or disable paid messages under Settings → Systems → Finance.

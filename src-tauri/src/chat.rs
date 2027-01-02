@@ -1,3 +1,5 @@
+pub(crate) mod rates;
+pub(crate) mod preferences;
 #[allow(dead_code)] // Wired to the controlled dispatcher in 2.4.2.
 pub(crate) mod turns;
 use base64::{engine::general_purpose::STANDARD, Engine};
@@ -157,13 +159,14 @@ pub fn run(db: &mut Connection, request: Request) -> Result<Value, &'static str>
             if !valid(db, &recipient, false) {
                 return Err("invalid");
             }
+            preferences::setup(db)?;
             let mut stmt=db.prepare("SELECT m.id,m.body,m.created,c.speaker,t.client_key,s.status,json_extract(s.checkpoint,'$.omitted'),
                 CASE WHEN c.speaker='owner' AND s.status!='completed' THEN json_extract(s.checkpoint,'$.partial') END,
                 EXISTS(SELECT 1 FROM api_requests q JOIN api_attempts a ON a.request_id=q.id WHERE q.session_id=s.id AND a.status='uncertain'),
                 json_extract(s.checkpoint,'$.steered')
                 FROM message m LEFT JOIN conversation_messages c ON c.message_id=m.id
                 LEFT JOIN conversation_turns t ON t.id=c.turn_id LEFT JOIN execution_sessions s ON s.turn_id=t.id
-                WHERE m.recipient=? AND m.id<? ORDER BY m.id DESC LIMIT 50").map_err(storage)?;
+                WHERE m.recipient=? AND m.id<? AND NOT EXISTS(SELECT 1 FROM message_context x JOIN topics h ON h.id=x.topic WHERE x.id=m.id AND h.active=0) ORDER BY m.id DESC LIMIT 50").map_err(storage)?;
             let mut materials=db.prepare("SELECT id,name,voice,length(content) FROM material WHERE message=? ORDER BY id").map_err(storage)?;
             let rows=stmt.query_map(params![recipient,before.unwrap_or(i64::MAX)],|r|{
  let id=r.get::<_,i64>(0)?;

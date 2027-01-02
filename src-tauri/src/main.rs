@@ -70,6 +70,7 @@ fn main() {
                 chat_commands::conversation,
                 chat_commands::material,
                 trial::chat_trial,
+                trial::live_chat,
                 runtime,
                 providers::providers
             ];

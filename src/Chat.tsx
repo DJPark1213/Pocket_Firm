@@ -1,7 +1,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Channel, invoke } from "@tauri-apps/api/core";
 import type { Office } from "./Board";
-import { ChatTrial } from "./ChatTrial";
+import {
+  RouteSetup,
+  Receipt,
+  authorize,
+  liveCall,
+  useLimits,
+  useTopics,
+} from "./LiveChat";
 
 type Draft = { body: string; files: { file: File; voice: boolean }[] };
 type Recent = { recipient: string; body: string; created: number };
@@ -85,6 +92,8 @@ export function useChat(office?: Office, review = false) {
   const [scope, bindScope] = useState("");
   const written = useRef<Record<string, string>>({});
   const ready = !!office;
+  const limits = useLimits(ready && !review);
+  const [modes, mode] = useState<Record<string, number>>({});
   useEffect(() => {
     if (!ready) return;
     let active = true;
@@ -182,23 +191,75 @@ export function useChat(office?: Office, review = false) {
   function channel(to: string, personal = false) {
     const employee = office?.people.find((p) => "person:" + p.id === to);
     const fixture = review && !!employee;
+    const live =
+      !!employee &&
+      !review &&
+      !!limits?.enabled &&
+      !limits.disabled.includes(employee.id);
+    const policyPending = !!employee && !review && !limits;
+    const remote = live || fixture;
+    const output = modes[to] ?? 4096;
     const unavailable =
       fixture &&
       ["disabled", "disconnected", "invalidKey", "credit", "retired"].includes(
         scenario,
       );
     const blocked =
-      !!employee && (!employee.assignment?.connected || unavailable);
+      !!employee &&
+      (!employee.assignment?.connected || unavailable || policyPending);
     const pendingTurn = pending[to];
     const sending = !!pendingTurn && !pendingTurn.interrupted;
-    const issue = blocked
-      ? unavailable
-        ? scenario
-        : "disconnected"
-      : problems[to] === "interrupted"
-        ? ""
-        : problems[to];
+    const issue = policyPending
+      ? "policy"
+      : blocked
+        ? unavailable
+          ? scenario
+          : "disconnected"
+        : problems[to] === "interrupted"
+          ? ""
+          : problems[to];
     const reasons: Record<string, string> = {
+      policy: l("Checking chat settings…", "대화 설정 확인 중…"),
+      upstream: l(
+        "Choose an OpenRouter provider for this model.",
+        "이 모델에 사용할 OpenRouter 제공자를 선택하세요.",
+      ),
+      unsupported: l(
+        "This model does not support text chat.",
+        "이 모델은 텍스트 대화를 지원하지 않습니다.",
+      ),
+      pricing: l(
+        "Confirm the rates before sending.",
+        "전송하기 전에 요금을 확인하세요.",
+      ),
+      expired: l(
+        "Live pricing has expired. Sending is blocked.",
+        "가격 정보가 만료되어 전송할 수 없습니다.",
+      ),
+      catalog: l(
+        "Refresh the model catalog before sending.",
+        "모델 목록을 새로 고치세요.",
+      ),
+      pinned: l(
+        "Pinned information exceeds the limit. Shorten it or unpin messages.",
+        "고정한 내용이 너무 깁니다. 고정을 해제하세요.",
+      ),
+      changed: l(
+        "Conversation changed. Review before sending again.",
+        "대화가 변경되었습니다. 확인 후 다시 전송하세요.",
+      ),
+      incomplete: l(
+        "Incomplete reply. Check history before retrying.",
+        "불완전한 응답입니다. 기록을 확인하세요.",
+      ),
+      ledger: l(
+        "Spending ledger unavailable. Sending blocked.",
+        "지출 원장을 사용할 수 없습니다.",
+      ),
+      connection: l(
+        "Check the employee’s assigned model and key.",
+        "직원의 모델 및 키를 확인하세요.",
+      ),
       disconnected: l(
         "AI not connected. Connect a model in Edit employee before sending.",
         "AI 미연결. 직원 수정에서 모델을 연결한 후 전송하세요.",
@@ -287,11 +348,18 @@ export function useChat(office?: Office, review = false) {
         return false;
       stopping.current.add(to);
       try {
-        await invoke("review_stop", {
-          employee: employee.id,
-          key: pendingTurn.key,
-          steer,
-        });
+        if (!review)
+          await liveCall({
+            kind: "stop",
+            employee: employee.id,
+            key: pendingTurn.key,
+          });
+        else
+          await invoke("review_stop", {
+            employee: employee.id,
+            key: pendingTurn.key,
+            steer,
+          });
         inflight.current.delete(to);
         setPending((p) => ({ ...p, [to]: undefined }));
         return true;
@@ -322,7 +390,7 @@ export function useChat(office?: Office, review = false) {
         return false;
       if (
         !paused &&
-        fixture &&
+        remote &&
         (!draft.body.trim() || (draft.files.length && !textOnly))
       )
         return false;
@@ -330,24 +398,27 @@ export function useChat(office?: Office, review = false) {
         fixture && !resume
           ? (pendingTurn?.key ?? retryParent.current.get(to))
           : undefined;
-      if (!paused) change({ body: "", files: [] });
+      if (!paused) change({ body: "", files: live ? draft.files : [] });
       const restoreDraft = () =>
         set((all) => {
           const next = all[key];
           const body = [draft.body, next?.body].filter(Boolean).join("\n");
           return {
             ...all,
-            [key]: { body, files: [...draft.files, ...(next?.files ?? [])] },
+            [key]: {
+              body,
+              files: [...(live ? [] : draft.files), ...(next?.files ?? [])],
+            },
           };
         });
       if (sending && !(await stopReply(true))) {
         restoreDraft();
         return false;
       }
-      const id = paused?.key ?? (fixture ? crypto.randomUUID() : "local");
+      const id = paused?.key ?? (remote ? crypto.randomUUID() : "local");
       retryParent.current.delete(to);
       inflight.current.set(to, id);
-      if (fixture) {
+      if (remote) {
         setProblems((p) => ({ ...p, [to]: "" }));
         setPending((p) => ({
           ...p,
@@ -359,13 +430,13 @@ export function useChat(office?: Office, review = false) {
       warn("");
       try {
         const files = await Promise.all(
-          (paused ? [] : draft.files).map(async (f) => ({
+          (paused || live ? [] : draft.files).map(async (f) => ({
             name: f.file.name,
             voice: f.voice,
             data: await encode(f.file),
           })),
         );
-        if (fixture && employee) {
+        if (remote && employee) {
           const progress = new Channel<Progress>();
           progress.onmessage = (event) => {
             if (
@@ -388,6 +459,23 @@ export function useChat(office?: Office, review = false) {
                 : p;
             });
           };
+          if (live) {
+            const input = {
+              employee: employee.id,
+              key: id,
+              text:
+                sending && pendingTurn
+                  ? pendingTurn.body + "\n\n" + draft.body
+                  : draft.body,
+              output,
+            };
+            const token = await authorize(input, l);
+            await invoke("live_chat", {
+              action: { kind: "send", ...input, token },
+              progress,
+            });
+            return true;
+          }
           if (paused) {
             await invoke("review_continue", {
               employee: employee.id,
@@ -414,13 +502,17 @@ export function useChat(office?: Office, review = false) {
         refresh((n) => n + 1);
         return true;
       } catch (err) {
-        if (fixture) {
+        if (remote) {
           if (
             inflight.current.get(to) !== id ||
             stopping.current.has(to) ||
             err === "stopped"
           )
             return false;
+          if (err === "declined") {
+            restoreDraft();
+            return false;
+          }
           const code =
             typeof err === "string" && Object.hasOwn(reasons, err)
               ? err
@@ -469,7 +561,7 @@ export function useChat(office?: Office, review = false) {
       } finally {
         if (inflight.current.get(to) === id) {
           inflight.current.delete(to);
-          if (fixture) {
+          if (remote) {
             setPending((p) =>
               p[to]?.interrupted ? p : { ...p, [to]: undefined },
             );
@@ -495,8 +587,17 @@ export function useChat(office?: Office, review = false) {
       saving: saving || sending,
       review,
       fixture,
-      trialEmployee:
-        !review && employee?.assignment?.connected ? employee.id : undefined,
+      policyPending,
+      live,
+      remote,
+      output,
+      setOutput: (n: number) => mode((x) => ({ ...x, [to]: n })),
+      employeeId: review ? undefined : employee?.id,
+      provider: employee?.assignment?.provider,
+      model: employee?.assignment?.model,
+      hasDraft: [drafts[to], drafts["sidebar:" + to]].some(
+        (d) => d?.body || d?.files.length,
+      ),
       reload: () => refresh((n) => n + 1),
       scenario,
       setScenario,
@@ -632,16 +733,16 @@ export function Composer({
   const sendLocked =
     waiting || recording || (saving && !chat.pendingTurn?.accepted);
   const blocked = chat.blocked;
-  const localOnly = chat.fixture && draft.files.length > 0;
+  const localOnly = chat.remote && draft.files.length > 0;
   async function submit(explicit = false) {
     if (sendLocked || blocked || (localOnly && !explicit)) return;
-    if (chat.fixture && draft.body.trim()) thread?.(to);
+    if (chat.remote && draft.body.trim()) thread?.(to);
     if (
       (await send(localOnly && explicit)) &&
       alive.current &&
       current.current === to
     ) {
-      if (chat.fixture) return;
+      if (chat.remote) return;
       thread?.(to);
     }
   }
@@ -651,6 +752,56 @@ export function Composer({
         <div className="chips">
           {error && <span role="status">{error}</span>}
           {recording && l("Recording · 2 min max", "녹음 중 · 최대 2분")}
+          {chat.live &&
+            draft.files.map(
+              ({ file, voice }, i) =>
+                !voice &&
+                file.size <= 8000 &&
+                /\.(txt|md|js|ts|tsx|py|rs|css|html|json)$/i.test(
+                  file.name,
+                ) && (
+                  <button
+                    key={"text" + i}
+                    disabled={locked}
+                    onClick={async () => {
+                      try {
+                        const value = new TextDecoder("utf-8", {
+                          fatal: true,
+                        }).decode(await file.arrayBuffer());
+                        if (
+                          !value.trim() ||
+                          value.includes("\0") ||
+                          /(?:PRIVATE KEY|sk-[A-Za-z0-9_-]{16,}|(?:api[_-]?key|password|secret)\s*[:=])/i.test(
+                            value,
+                          ) ||
+                          draft.body.length + value.length + 50 > 8000
+                        )
+                          throw Error();
+                        change({
+                          body:
+                            draft.body +
+                            "\n\n" +
+                            l("Quoted material", "인용 자료") +
+                            "\n" +
+                            value,
+                          files: draft.files.filter((_, j) => i !== j),
+                        });
+                        editor.current?.focus();
+                      } catch {
+                        warn(
+                          l(
+                            "Check file size, format or sensitive text.",
+                            "파일 크기, 형식 및 민감한 정보를 확인하세요.",
+                          ),
+                        );
+                      }
+                    }}
+                  >
+                    {l("Insert text to review", "내용 삽입 후 검토")} ·{" "}
+                    {file.name}
+                  </button>
+                ),
+            )}
           {draft.files.map(({ file }, i) => (
             <button
               disabled={locked}
@@ -739,6 +890,7 @@ export function Composer({
         )}
         <button
           disabled={blocked || locked}
+          aria-label={l("Add material", "자료 추가")}
           data-tip={l(
             "Attach local files · 10 MiB total",
             "파일 첨부 · 총 10 MiB",
@@ -748,7 +900,7 @@ export function Composer({
             modal.current?.showModal();
           }}
         >
-          ＋ {l("Material", "자료")}
+          ＋ <span className="materialLabel">{l("Material", "자료")}</span>
         </button>
         <textarea
           ref={editor}
@@ -773,6 +925,24 @@ export function Composer({
             }
           }}
         />
+        {chat.live && (
+          <select
+            className="responseMode"
+            aria-label={l("Response length", "응답 길이")}
+            value={chat.output}
+            onChange={(e) => chat.setOutput(Number(e.target.value))}
+          >
+            {[1024, 4096, 8192, 16384].map((n, i) => (
+              <option key={n} value={n}>
+                {
+                  (chat.ko
+                    ? ["간단히", "표준", "자세히", "확장"]
+                    : ["Quick", "Standard", "Detailed", "Extended"])[i]
+                }
+              </option>
+            ))}
+          </select>
+        )}
         {chat.generating ? (
           <button
             type="button"
@@ -796,6 +966,7 @@ export function Composer({
               (chat.capturing && !recording)
             }
             className={recording ? "recording" : ""}
+            aria-label={recording ? l("Stop", "중지") : l("Voice", "음성")}
             onClick={voice}
           >
             <svg
@@ -809,13 +980,15 @@ export function Composer({
               <rect x="9" y="2" width="6" height="13" rx="3" />
               <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" />
             </svg>
-            {recording ? l("Stop", "중지") : l("Voice", "음성")}
+            <span className="voiceLabel">
+              {recording ? l("Stop", "중지") : l("Voice", "음성")}
+            </span>
           </button>
         )}
         <button
           className="send"
           disabled={
-            blocked || sendLocked || (chat.fixture && !draft.body.trim())
+            blocked || sendLocked || (chat.remote && !draft.body.trim())
           }
           onClick={() => void submit(true)}
         >
@@ -834,6 +1007,19 @@ export function Composer({
         <div className="aiWarning" role="alert" data-issue={chat.issue}>
           <i className="aiOffline" />
           {chat.reason}
+          {chat.employeeId &&
+            chat.provider &&
+            chat.model &&
+            ["pricing", "upstream"].includes(chat.issue) && (
+              <RouteSetup
+                employee={chat.employeeId}
+                provider={chat.provider}
+                model={chat.model}
+                ko={chat.ko}
+                rates={chat.issue === "pricing"}
+                done={chat.resetScenario}
+              />
+            )}
           {chat.fixture && (
             <button type="button" onClick={chat.resetScenario}>
               {l("Reset simulation", "모의 설정 복원")}
@@ -898,12 +1084,87 @@ function FileLink({ file, ko }: { file: Attachment; ko: boolean }) {
     </button>
   );
 }
+// Only render text and a small set of local formatting primitives. No HTML execution.
+function ResponseText({ body, ko }: { body: string; ko: boolean }) {
+  const parts = body.split(String.fromCharCode(96).repeat(3));
+  const inline = (s: string) =>
+    s
+      .split(/(\*\*[^*\n]+\*\*)/g)
+      .map((v, i) => (i % 2 ? <strong key={i}>{v.slice(2, -2)}</strong> : v));
+  return (
+    <div className="replyText">
+      {parts.map((s, i) => {
+        if (i % 2) {
+          const code = s.replace(/^[a-zA-Z0-9#+.-]*\n/, "");
+          return (
+            <div key={i}>
+              <button onClick={() => void navigator.clipboard.writeText(code)}>
+                {ko ? "코드 복사" : "Copy code"}
+              </button>
+              <pre>{code}</pre>
+            </div>
+          );
+        }
+        const lines = s.split("\n");
+        const cells = (line: string) =>
+          line
+            .trim()
+            .replace(/^\||\|$/g, "")
+            .split("|")
+            .map((v) => v.trim());
+        const blocks = [];
+        for (let j = 0; j < lines.length; j++) {
+          const line = lines[j];
+          if (
+            line.includes("|") &&
+            lines[j + 1]?.includes("|") &&
+            cells(lines[j + 1]).every((v) => /^:?-{3,}:?$/.test(v))
+          ) {
+            const rows = [cells(line)];
+            j++;
+            while (lines[j + 1]?.includes("|")) rows.push(cells(lines[++j]));
+            blocks.push(
+              <div key={j} className="chatTable">
+                <table>
+                  <tbody>
+                    {rows.map((row, k) => (
+                      <tr key={k}>
+                        {row.map((v, c) =>
+                          k ? (
+                            <td key={c}>{inline(v)}</td>
+                          ) : (
+                            <th key={c}>{inline(v)}</th>
+                          ),
+                        )}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>,
+            );
+          } else
+            blocks.push(
+              <div key={j}>
+                {/^#{1,4} /.test(line) ? (
+                  <strong>{inline(line.replace(/^#+ /, ""))}</strong>
+                ) : (
+                  inline(line.replace(/^[-*] /, "• ") || " ")
+                )}
+              </div>,
+            );
+        }
+        return <div key={i}>{blocks}</div>;
+      })}
+    </div>
+  );
+}
 export function Thread({ chat }: { chat: Chat }) {
   const { to, version, ko, l } = chat;
   const [rows, list] = useState<Message[]>([]),
     [more, older] = useState(false),
     [error, fail] = useState(false);
   const end = useRef<HTMLDivElement>(null);
+  const topics = useTopics(chat);
   const turn = chat.pendingTurn;
   const follow = useRef(true);
   useEffect(() => {
@@ -931,42 +1192,31 @@ export function Thread({ chat }: { chat: Chat }) {
   }, [to, version]);
   return (
     <>
-      <p className="notice">
-        {chat.fixture ? (
-          <span className="simulation">
-            {l(
-              "Simulated · No charges · Temporary history",
-              "모의 응답 · 무료 · 임시 기록",
-            )}
-            {!chat.issue && !turn && (
-              <small className="chatReady">{l("● Ready", "● 준비됨")}</small>
-            )}
-            <small
-              data-tip={l(
-                "Only recent completed turns fit. Files, voice and legacy messages are excluded.",
-                "최근 완료된 대화만 사용합니다. 파일, 음성 및 이전 기록은 제외됩니다.",
+      {topics.controls}
+      {!chat.live && !chat.policyPending && (
+        <p className="notice">
+          {chat.fixture ? (
+            <span className="simulation">
+              {l(
+                "Simulated · No charges · Temporary history",
+                "모의 응답 · 무료 · 임시 기록",
               )}
-            >
-              {rows.some((m) => m.omitted)
-                ? l("Earlier context omitted", "이전 맥락 일부 제외")
-                : l("Recent text only", "최근 텍스트만")}
-            </small>
-          </span>
-        ) : (
-          l(
-            "Regular messages stay on this device. AI trials require separate approval.",
-            "일반 메시지는 이 기기에 저장됩니다. AI 테스트는 별도 승인이 필요합니다.",
-          )
-        )}
-      </p>
-      {chat.trialEmployee && (
-        <ChatTrial
-          key={to}
-          employee={chat.trialEmployee}
-          name={chat.names[to]}
-          ko={ko}
-          refresh={chat.reload}
-        />
+
+              <small
+                data-tip={l(
+                  "Only recent completed turns fit. Files, voice and legacy messages are excluded.",
+                  "최근 완료된 대화만 사용합니다. 파일, 음성 및 이전 기록은 제외됩니다.",
+                )}
+              >
+                {rows.some((m) => m.omitted)
+                  ? l("Earlier context omitted", "이전 맥락 일부 제외")
+                  : l("Recent text only", "최근 텍스트만")}
+              </small>
+            </span>
+          ) : (
+            l("Local only", "로컬 전용")
+          )}
+        </p>
       )}
       <div
         role="log"
@@ -1001,9 +1251,39 @@ export function Thread({ chat }: { chat: Chat }) {
           <div
             className={m.speaker === "employee" ? "bubble reply" : "bubble"}
             key={m.id}
+            onContextMenu={
+              chat.employeeId
+                ? (e) => {
+                    e.preventDefault();
+                    topics.actions(m.id);
+                  }
+                : undefined
+            }
           >
+            {chat.employeeId && (
+              <button
+                className="messageOptions"
+                aria-label={l("Message options", "메시지 옵션")}
+                onClick={() => topics.actions(m.id)}
+              >
+                ⋯
+              </button>
+            )}
             <b>{m.speaker === "employee" ? chat.names[to] : l("YOU", "나")}</b>
-            <div>{m.body}</div>
+            {m.speaker === "employee" ? (
+              <ResponseText body={m.body} ko={ko} />
+            ) : (
+              <div>{m.body}</div>
+            )}
+            <Receipt data={topics.item(m.id)?.receipt} l={l} />
+            {topics.item(m.id)?.pin && !topics.item(m.id)?.excluded && (
+              <small>★ {l("Pinned", "고정됨")}</small>
+            )}
+            {topics.item(m.id)?.correction && (
+              <small>
+                {l("Correction", "수정")} · {topics.item(m.id)?.correction}
+              </small>
+            )}
             {m.speaker === "owner" &&
               m.status &&
               m.status !== "completed" &&

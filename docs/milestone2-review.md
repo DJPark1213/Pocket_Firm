@@ -155,3 +155,7 @@ node --test --test-name-pattern="shared rooms" tests/motion.test.mjs
 ## 2.4.5 · Live readiness
 
 [Offline and authorized live evidence](reviews/2.4.5.md) · AC093 passed for two isolated direct calls. Estimated $0.000104 combined. No permission for repeats.
+
+## 2.4.6 · Employee chat and context
+
+[Offline evidence](reviews/2.4.6.md) · Owner accepted 2.4.6. AC096 live coverage remains partial. Additional paid testing is deferred.

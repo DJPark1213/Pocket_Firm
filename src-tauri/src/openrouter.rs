@@ -11,6 +11,7 @@ pub(crate) struct Gateway<'a> {
     profile: Profile<'a>,
     upstream: &'a str,
     maximum: Option<u32>,
+    price: Option<Value>,
     key: String,
     post: Post,
 }
@@ -53,12 +54,32 @@ pub(crate) fn connect<'a>(
     Ok(Gateway {
         profile,
         upstream,
+        price: None,
         maximum: super::completion::output_maximum(db, profile),
         key,
         post: super::platform::chat,
     })
 }
 
+#[cfg(windows)]
+pub(crate) fn bounded<'a>(
+    db: &Connection,
+    profile: Profile<'a>,
+    upstream: &'a str,
+    reference: &str,
+    max: u32,
+    rates: [u64; 3],
+) -> Result<Gateway<'a>, Failure> {
+    if verified(db, profile, upstream)? != reference {
+        return Err(Failure::Denied);
+    }
+    let mut g = connect(db, profile, upstream)?;
+    g.maximum = Some(max);
+    g.price = Some(
+        json!({"prompt":rates[0] as f64/1e6,"completion":rates[1] as f64/1e6,"request":rates[2] as f64/1e6}),
+    );
+    Ok(g)
+}
 fn verified(db: &Connection, profile: Profile<'_>, upstream: &str) -> Result<String, Failure> {
     if profile.backend != Backend::Hosted(OpenRouter)
         || upstream.is_empty()
@@ -95,6 +116,7 @@ pub(crate) fn controlled<'a>(
     Ok(Gateway {
         profile,
         upstream,
+        price: None,
         maximum: super::completion::output_maximum(db, profile),
         key: "synthetic-test-secret".into(),
         post,
@@ -119,7 +141,7 @@ impl Connector for Gateway<'_> {
         }
         let maximum = self.maximum.ok_or(Failure::Unsupported)?;
         let messages = messages(r);
-        let body = json!({
+        let mut body = json!({
             "model": self.profile.model,
             "messages": messages,
             "stream": r.stream,
@@ -130,8 +152,11 @@ impl Connector for Gateway<'_> {
                 "require_parameters": true,
                 "data_collection": "deny"
             }
-        })
-        .to_string();
+        });
+        if let Some(limit) = &self.price {
+            body["provider"]["max_price"] = limit.clone();
+        }
+        let body = body.to_string();
         if body.len() > 8 * 1024 * 1024 {
             return Err(Failure::Invalid);
         }
@@ -159,6 +184,7 @@ mod tests {
                 effort: None,
             },
             upstream: "supplier",
+            price: None,
             maximum: Some(32),
             key: "synthetic-only".into(),
             post,
@@ -195,6 +221,27 @@ mod tests {
         "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":10,\"completion_tokens\":3,\"prompt_tokens_details\":{\"cached_tokens\":2},\"completion_tokens_details\":{\"reasoning_tokens\":1},\"cost\":0.000012}}\n\n",
         "data: [DONE]\n\n");
         Ok((200, Box::new(Cursor::new(s))))
+    }
+    #[test]
+    fn live_gateway_bounds() {
+        let cancel = AtomicBool::new(false);
+        let req = request(&cancel);
+        let mut connector = gateway(|key, bytes, r| {
+            let mut data: Value = serde_json::from_slice(bytes).unwrap();
+            let price = data["provider"]
+                .as_object_mut()
+                .unwrap()
+                .remove("max_price")
+                .unwrap();
+            assert_eq!(
+                price,
+                json!({"prompt":0.125,"completion":0.5,"request":0.0})
+            );
+            stream(key, &serde_json::to_vec(&data).unwrap(), r)
+        });
+        connector.price = Some(json!({"prompt":0.125,"completion":0.5,"request":0.0}));
+        let result = execute(&connector, &req, &mut |_| {}).unwrap();
+        assert_eq!(result.text, "Hi!");
     }
     #[test]
     #[ignore = "interactive offline demonstration"]

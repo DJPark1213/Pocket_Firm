@@ -1,0 +1,226 @@
+.chatTools,
+.chatFinance label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  flex-wrap: wrap;
+}
+#root .chatTools > button,
+#root .messageOptions {
+  background: transparent;
+  color: inherit;
+  border: 0;
+  padding: 4px;
+  font-size: 12px;
+  min-height: 0;
+}
+.chatTools > button:first-child {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-align: left;
+  min-width: 0;
+}
+.chatFinance input[type="number"] {
+  margin-left: auto;
+  width: 102px;
+}
+.chatFinance input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  accent-color: #613975;
+}
+.chatFinance label {
+  margin: 10px 0;
+}
+.chatFinance h4 {
+  margin: 13px 0 5px;
+}
+.chatDialog {
+  width: min(410px, 95vw);
+  max-height: 80dvh;
+  overflow: auto;
+  background: #fbf6f0;
+  color: #35243d;
+  border: none;
+  padding: 20px;
+  border-radius: 14px;
+  box-shadow: 0 10px 40px #21152966;
+  overflow-wrap: anywhere;
+}
+.chatDialog::backdrop {
+  background: #19112699;
+}
+.chatDialog h3 {
+  margin: 4px 0 14px;
+}
+.chatDialog p {
+  white-space: pre-wrap;
+}
+#root .chatDialog button,
+.chatDialog button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 11px;
+  margin: 4px 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#root .chatDialog .closeLive {
+  float: right;
+  width: auto;
+  padding: 5px 10px;
+}
+.chatDialog textarea {
+  width: 100%;
+}
+#root .messageOptions {
+  float: right;
+  opacity: 0;
+}
+#root .bubble:hover .messageOptions,
+#root .messageOptions:focus {
+  opacity: 1;
+}
+@media (pointer: coarse) {
+  #root .messageOptions {
+    opacity: 1;
+  }
+}
+
+#root aside.chatExpanded {
+  width: min(720px, 75vw);
+}
+.chatTable,
+.replyText pre {
+  overflow: auto;
+  max-height: 320px;
+}
+.replyText pre {
+  background: #30243c;
+  color: #fff5e5;
+  padding: 10px;
+  border-radius: 7px;
+  white-space: pre;
+}
+.chatTable table {
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+}
+.chatTable td,
+.chatTable th {
+  padding: 5px;
+  text-align: left;
+  border: 1px solid #ded0e1;
+}
+.chatTable th {
+  background: #f3ebf6;
+}
+
+#root .chatDialog button.deleteTopic {
+  color: #a52e39;
+  border-color: #e7b5b8;
+  background: #fff2f1;
+}
+
+.topicRow {
+  display: flex;
+  gap: 7px;
+  align-items: stretch;
+}
+#root .chatDialog .topicRow button:first-child {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+#root .chatDialog button.trashTopic {
+  display: grid;
+  place-items: center;
+  width: 42px;
+  flex: none;
+  color: #9a4353;
+}
+#root .chatDialog button.trashTopic:hover {
+  background: #ffe7e6;
+}
+
+#root .composeRow select.responseMode {
+  margin: 0;
+  display: block;
+  flex: none;
+  width: auto;
+  max-width: 100px;
+  font-size: 12px;
+  padding: 4px 6px;
+  border-radius: 7px;
+}
+#root aside .employeeComposer:has(.responseMode) {
+  margin-top: 5px;
+  padding: 7px 8px;
+}
+#root .employeeComposer .composeRow:has(.responseMode) {
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+}
+#root .employeeComposer .composeRow:has(.responseMode) textarea {
+  margin: 0;
+  height: 46px;
+  padding: 3px 4px;
+}
+#root .employeeComposer .composeRow:has(.responseMode) > :is(button, select) {
+  margin: 0;
+  box-sizing: border-box;
+  min-width: 0;
+  height: 32px;
+  padding: 0 7px;
+  border-radius: 7px;
+  font:
+    600 12px/1 "Segoe UI",
+    "Malgun Gothic",
+    sans-serif;
+}
+#root
+  .employeeComposer
+  .composeRow:has(.responseMode)
+  > :is(button:first-child, select, button:has(svg)):not(.recording) {
+  border: 1px solid transparent;
+  color: #614670;
+  background-color: transparent;
+}
+#root
+  .employeeComposer
+  .composeRow:has(.responseMode)
+  > :is(button:first-child, select, button:has(svg)):is(
+    :hover,
+    :focus-visible
+  ) {
+  background-color: #f3edf5;
+}
+#root
+  .employeeComposer
+  .composeRow:has(.responseMode)
+  > button:nth-last-child(2) {
+  justify-self: end;
+}
+#root .employeeComposer .composeRow:has(.responseMode) .send {
+  padding: 0 13px;
+}
+#root .employeeComposer .composeRow:has(.responseMode) .voiceLabel {
+  display: none;
+}
+@container (max-width:270px) {
+  .composeRow:has(.responseMode) .materialLabel {
+    display: none;
+  }
+}
+@container (max-width:520px) {
+  .composeRow:has(.responseMode) .voiceLabel {
+    display: none;
+  }
+}
