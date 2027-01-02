@@ -154,4 +154,4 @@ node --test --test-name-pattern="shared rooms" tests/motion.test.mjs
 
 ## 2.4.5 · Live readiness
 
-[Offline evidence and trial procedure](reviews/2.4.5.md) · AC093 open pending explicit live authorization.
+[Offline and authorized live evidence](reviews/2.4.5.md) · AC093 passed for two isolated direct calls. Estimated $0.000104 combined. No permission for repeats.
